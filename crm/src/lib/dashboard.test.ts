@@ -1,0 +1,74 @@
+// Rodar com: npm.cmd --prefix crm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "./dashboard.ts";
+
+const fases: FaseDash[] = [
+  { id: "f1", nome: "Primeiro contato", tipo: "aberta", alertaDias: 1 },
+  { id: "f3", nome: "Proposta enviada", tipo: "aberta", alertaDias: 3 },
+  { id: "fv", nome: "Vendido", tipo: "vendido", alertaDias: null },
+  { id: "fp", nome: "Perdido", tipo: "perdido", alertaDias: null },
+];
+const hoje = new Date(2026, 10, 14, 10); // 14/11/2026
+const nov = periodoDoMes(2026, 11);
+const out = periodoDoMes(2026, 10);
+
+const negocio = (p: Partial<NegocioDash>): NegocioDash => ({
+  id: Math.random().toString(),
+  valor: null,
+  faseId: "f1",
+  vendedorId: "ana",
+  criadoEm: new Date(2026, 10, 2),
+  faseDesde: new Date(2026, 10, 2),
+  ultimaResposta: hoje,
+  origem: null,
+  cliente: "Cliente",
+  contatoId: "c",
+  ...p,
+});
+
+const lista = [
+  negocio({ faseId: "fv", valor: 10000, faseDesde: new Date(2026, 10, 5), vendedorId: "ana", origem: "Meta" }), // venda em nov
+  negocio({ faseId: "fv", valor: 5000, faseDesde: new Date(2026, 10, 20), vendedorId: "bia", origem: "Google" }), // venda em nov
+  negocio({ faseId: "fv", valor: 8000, faseDesde: new Date(2026, 9, 10), criadoEm: new Date(2026, 9, 1) }), // venda em out
+  negocio({ faseId: "f3", valor: 3000, ultimaResposta: new Date(2026, 10, 8), origem: "Indicação" }), // parado há 6 dias
+  negocio({ faseId: "fp", valor: 9999, ultimaResposta: new Date(2026, 0, 1) }), // perdido nunca fica parado
+];
+
+test("vendas do mês contam pela data em que o negócio entrou em Vendido", () => {
+  const r = resumoDashboard(lista, fases, 4, nov, out, hoje);
+  assert.equal(r.vendasMes, 15000);
+  assert.equal(r.vendasQuantidade, 2);
+  assert.equal(r.variacao, 88); // 15.000 contra 8.000 → +87,5% → 88%
+});
+
+test("leads novos do mês e quanto veio de anúncio (Meta e Google)", () => {
+  const r = resumoDashboard(lista, fases, 4, nov, out, hoje);
+  assert.equal(r.leadsNovos, 4); // o de outubro não conta
+  assert.equal(r.pctAnuncio, 50); // 2 de 4
+});
+
+test("taxa de fechamento = vendas ÷ orçamentos enviados; sem orçamento enviado não dá para calcular", () => {
+  assert.equal(resumoDashboard(lista, fases, 4, nov, out, hoje).taxaFechamento, 50);
+  assert.equal(resumoDashboard(lista, fases, 0, nov, out, hoje).taxaFechamento, null);
+});
+
+test("parados e valor em risco ignoram Vendido e Perdido", () => {
+  const r = resumoDashboard(lista, fases, 4, nov, out, hoje);
+  assert.equal(r.parados.length, 1);
+  assert.equal(r.parados[0].dias, 6);
+  assert.equal(r.valorEmRisco, 3000);
+});
+
+test("ranking da equipe pelas vendas do mês, maior valor primeiro", () => {
+  const r = resumoDashboard(lista, fases, 4, nov, out, hoje);
+  assert.deepEqual(r.equipe, [
+    { vendedorId: "ana", vendas: 1, valor: 10000 },
+    { vendedorId: "bia", vendas: 1, valor: 5000 },
+  ]);
+});
+
+test("sem vendas no mês anterior a variação fica vazia (não divide por zero)", () => {
+  const r = resumoDashboard([negocio({ faseId: "fv", valor: 100, faseDesde: new Date(2026, 10, 3) })], fases, 1, nov, out, hoje);
+  assert.equal(r.variacao, null);
+});

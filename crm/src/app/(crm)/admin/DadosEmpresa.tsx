@@ -38,7 +38,7 @@ export default function DadosEmpresa({ empresasIniciais, lojaId, souDono }: { em
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-4 rounded-xl border border-linha bg-white p-6">
+    <section className="flex flex-col gap-4 rounded-xl border border-linha bg-white p-6">
       <div>
         <h2 className="text-base font-bold">Dados da empresa</h2>
         <p className="text-[13px] text-cinza">Aparecem no orçamento enviado ao cliente. Se a loja tiver mais de um CNPJ, cadastre todos e escolha no orçamento.</p>

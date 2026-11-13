@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Páginas que abrem sem login.
-const PUBLICAS = ["/entrar", "/cadastro", "/auth"];
+const PUBLICAS = ["/entrar", "/cadastro", "/auth", "/convite"];
 
 // Roda antes de cada página: renova o login (cookies) e manda quem não está logado para /entrar.
 // A proteção de verdade dos dados é o RLS no banco; isto só evita mostrar telas vazias.

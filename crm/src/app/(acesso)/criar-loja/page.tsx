@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import FormCriarLoja from "./FormCriarLoja";
 
@@ -6,7 +7,9 @@ import FormCriarLoja from "./FormCriarLoja";
 async function ComDadosDoCadastro() {
   const supabase = await supabaseServidor();
   const { data } = await supabase.auth.getClaims();
-  const meta = (data?.claims.user_metadata ?? {}) as { nome?: string; loja?: string };
+  const meta = (data?.claims.user_metadata ?? {}) as { nome?: string; loja?: string; convite?: string };
+  // Quem se cadastrou por convite não cria loja: vai aceitar o convite.
+  if (meta.convite && /^[0-9a-f-]{36}$/i.test(meta.convite)) redirect(`/convite/${meta.convite}`);
   return <FormCriarLoja nome={meta.nome ?? ""} loja={meta.loja ?? ""} />;
 }
 

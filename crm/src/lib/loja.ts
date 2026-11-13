@@ -8,6 +8,10 @@ export type MinhaLoja = {
   lojaNome: string;
   meuNome: string;
   papel: "dono" | "vendedor";
+  // Permissões já resolvidas para quem está logado (o dono pode tudo). O banco também confere cada uma.
+  podeEditarFunil: boolean;
+  podeExportar: boolean;
+  limiteDesconto: number | null; // null = sem limite
 };
 
 /**
@@ -23,13 +27,25 @@ export const minhaLoja = cache(async (): Promise<MinhaLoja> => {
   // shortcut: usa a loja mais antiga da pessoa; escolher entre várias lojas chega se alguém trabalhar em mais de uma.
   const { data: membro } = await supabase
     .from("membros")
-    .select("nome, papel, loja:lojas(id, nome)")
+    .select("nome, papel, loja:lojas(id, nome, vendedor_edita_funil, vendedor_exporta, desconto_max_vendedor)")
     .eq("usuario_id", usuarioId)
     .order("criado_em")
     .limit(1)
     .maybeSingle();
   if (!membro?.loja) redirect("/criar-loja");
 
-  const loja = membro.loja as unknown as { id: string; nome: string };
-  return { usuarioId, lojaId: loja.id, lojaNome: loja.nome, meuNome: membro.nome, papel: membro.papel };
+  const loja = membro.loja as unknown as {
+    id: string; nome: string; vendedor_edita_funil: boolean; vendedor_exporta: boolean; desconto_max_vendedor: number | null;
+  };
+  const dono = membro.papel === "dono";
+  return {
+    usuarioId,
+    lojaId: loja.id,
+    lojaNome: loja.nome,
+    meuNome: membro.nome,
+    papel: membro.papel,
+    podeEditarFunil: dono || loja.vendedor_edita_funil,
+    podeExportar: dono || loja.vendedor_exporta,
+    limiteDesconto: dono || loja.desconto_max_vendedor == null ? null : Number(loja.desconto_max_vendedor),
+  };
 });

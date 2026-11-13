@@ -40,6 +40,35 @@
     cartões de orçamento e catálogo, ficha com fase e vendedor. Mensagens ficam "aguardando WhatsApp" até a etapa 5.
   - Teste de isolamento ampliado (empresas, produtos, orçamentos, catálogos, mensagens) passou.
 - A **etapa 5** passa a ser só a **conexão com o WhatsApp oficial** (enviar e receber de verdade, áudio, PDF anexo).
+- **2026-11-14 — Etapa 6 concluída (feita antes da 5).**
+  - Admin: equipe (papéis, remover; a loja nunca fica sem dono), convites por link (7 dias, só o e-mail convidado aceita),
+    permissões dos vendedores garantidas pelo banco (ver só os próprios leads, editar funil, limite de desconto, exportar).
+  - Dashboard: vendas do mês com comparação, leads novos e % de anúncios, taxa de fechamento, parados e valor em risco,
+    funil agora, ranking da equipe e "Retomar hoje"; filtros por mês e vendedor (contas com testes).
+  - Contatos com "Exportar planilha"; Funil só leitura sem permissão; orçamento não perde itens se a gravação falhar.
+  - Revisão de segurança com correções (tabela acima). Teste de isolamento com vendedor convidado passou.
+- **Próximo:** etapa 5 (WhatsApp oficial) e as pendências de publicação (CAPTCHA, limites de pedidos, hospedagem).
+
+## Revisão de segurança (2026-11-14, skill security-audit em modo focado + segundo agente independente)
+
+Escopo: quem pode ver ou alterar dados de cada loja (RLS), convites, permissões de vendedor, Storage e rotas.
+**Resultado: nenhuma loja consegue ler ou alterar dados de outra; nenhum visitante sem login lê dados.**
+
+| Achado | Gravidade | Correção |
+|---|---|---|
+| "Ver só os próprios leads" escondia só negócios; vendedor ainda via contatos, conversas e orçamentos dos colegas | média (dentro da loja) | RLS com `ve_contato` / `ve_orcamento` (migração `…211944`) |
+| Limite de desconto burlável baixando o preço ou somando desconto do item + geral | média (dentro da loja) | `desconto_total_item` no gatilho do banco + mesma conta na tela |
+| Histórico das conversas editável; mensagem falsa "do cliente"; autor e data da fase forjáveis | baixa | sem UPDATE/DELETE em mensagens; envio só como loja → cliente em nome de quem está logado; `fase_desde` e `criado_por` definidos pelo banco |
+| Redirecionamento para outro site no link de confirmação de e-mail (`/\t/…`) | baixa | `auth/callback` confere a origem com `new URL` |
+| Funções de permissão respondiam sobre outra loja (só 2 configurações, sem dados) | informativa | `eh_membro` no começo de `ve_negocio` e `pode_editar_funil` |
+| "Exportar contatos" só esconde o botão | informativa | texto do Admin deixa isso claro |
+| Convite confia no e-mail da conta | resolvido | "Secure email change" ligado (conferido no painel); "Confirm email" ligado (o cadastro exigiu confirmar o e-mail). Senha mínima no Supabase passou de 6 para 8, igual à tela |
+
+**Pendências antes de publicar o CRM para as lojas (rate limit):**
+- Login/cadastro: o Supabase Auth já tem limites de tentativas; conferir os valores em Authentication → Rate Limits.
+- Ligar CAPTCHA (Turnstile ou hCaptcha, suportados pelo Supabase) no login e no cadastro, contra criação de contas em massa.
+- Configurar limite de pedidos por pessoa na hospedagem quando o app for publicado. Hoje não há limite no app/API;
+  o risco é menor porque um usuário logado só alcança os dados da própria loja (RLS).
 
 ## Banco de dados (Supabase)
 

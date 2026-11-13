@@ -63,6 +63,17 @@ export function calcularOrcamento(itens: ItemCalculo[], descontoGeralPct: number
   return { subtotal, descontoItens, descontoGeral, total, parcela: centavos(total / Math.max(1, parcelas)) };
 }
 
+/**
+ * Desconto total de um item em %, contando preço baixado, desconto do item e desconto geral somados.
+ * Igual à função do banco (desconto_total_item), que é quem garante o limite do vendedor.
+ * Ex.: catálogo 1.000, vendido a 900 com 5% no item e 5% geral → 18,8%.
+ */
+export function descontoTotalItem(precoCatalogo: number | null, precoUnit: number, descontoPct: number, descontoGeralPct: number): number {
+  const referencia = precoCatalogo && precoCatalogo > 0 ? precoCatalogo : precoUnit;
+  if (referencia <= 0) return descontoGeralPct;
+  return (1 - (precoUnit / referencia) * (1 - descontoPct / 100) * (1 - descontoGeralPct / 100)) * 100;
+}
+
 /** CNPJ válido: 14 dígitos com os dois dígitos verificadores corretos. */
 export function cnpjValido(cnpj: string): boolean {
   const d = soDigitos(cnpj);

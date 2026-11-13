@@ -89,9 +89,36 @@ function NovoContato({ lojaId, origens, aoCriar, aoFechar }: PropsNovo) {
   );
 }
 
-type Props = { contatosIniciais: Contato[]; origens: Tag[]; lojaId: string };
+type Props = { contatosIniciais: Contato[]; origens: Tag[]; lojaId: string; lojaNome: string; podeExportar: boolean };
 
-export default function ListaContatos({ contatosIniciais, origens, lojaId }: Props) {
+// Célula da planilha: entre aspas, e sem deixar começar com = + - @ (o Excel trataria como fórmula).
+const celula = (valor: string) => {
+  const seguro = /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor;
+  return `"${seguro.replace(/"/g, '""')}"`;
+};
+
+function baixarPlanilha(contatos: Contato[], lojaNome: string) {
+  const cabecalho = ["Nome", "WhatsApp", "Origem", "Interesse", "Etapa", "Responsável", "Último contato", "Observação"];
+  const linhas = contatos.map((c) => [
+    c.nome,
+    formatarTelefone(c.telefone),
+    c.origem ?? "",
+    c.interesse ? INTERESSES[c.interesse as keyof typeof INTERESSES] : "",
+    c.etapa ?? "",
+    c.responsavel ?? "",
+    new Date(c.ultimoContato).toLocaleDateString("pt-BR"),
+    c.observacao,
+  ]);
+  // Ponto e vírgula e o marcador UTF-8 no início: o Excel em português abre com acentos e colunas certas.
+  const csv = "﻿" + [cabecalho, ...linhas].map((l) => l.map(celula).join(";")).join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  link.download = `contatos-${lojaNome.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+export default function ListaContatos({ contatosIniciais, origens, lojaId, lojaNome, podeExportar }: Props) {
   const [contatos, setContatos] = useState(contatosIniciais);
   const [busca, setBusca] = useState("");
   const [criando, setCriando] = useState(false);
@@ -113,6 +140,17 @@ export default function ListaContatos({ contatosIniciais, origens, lojaId }: Pro
             aria-label="Buscar contato por nome ou telefone"
             className="h-[38px] w-72 rounded-lg border border-linha bg-white px-3 text-sm outline-azul"
           />
+          {podeExportar && (
+            <button
+              type="button"
+              onClick={() => baixarPlanilha(visiveis, lojaNome)}
+              disabled={visiveis.length === 0}
+              className="h-[38px] rounded-lg border border-linha bg-white px-3.5 text-[13px] font-semibold disabled:opacity-50"
+              title="Baixa os contatos da lista (com os filtros aplicados) numa planilha"
+            >
+              Exportar planilha
+            </button>
+          )}
           <button type="button" onClick={() => setCriando(true)} className="h-[38px] rounded-lg bg-azul px-4 text-sm font-semibold text-white">
             + Novo contato
           </button>

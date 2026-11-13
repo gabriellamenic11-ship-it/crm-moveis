@@ -48,5 +48,5 @@ export default async function ContatosPage() {
     };
   });
 
-  return <ListaContatos contatosIniciais={lista} origens={tags.data as Tag[]} lojaId={loja.lojaId} />;
+  return <ListaContatos contatosIniciais={lista} origens={tags.data as Tag[]} lojaId={loja.lojaId} lojaNome={loja.lojaNome} podeExportar={loja.podeExportar} />;
 }

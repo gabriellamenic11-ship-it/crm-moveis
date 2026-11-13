@@ -1,0 +1,67 @@
+// Contas do Dashboard, sem dependência de tela — testadas em dashboard.test.ts.
+import { diasDesde, estaParado } from "./regras.ts";
+
+export type NegocioDash = {
+  id: string;
+  valor: number | null;
+  faseId: string;
+  vendedorId: string | null;
+  criadoEm: Date;
+  faseDesde: Date; // quando entrou na fase atual (para saber quando foi vendido)
+  ultimaResposta: Date;
+  origem: string | null;
+  cliente: string;
+  contatoId: string;
+};
+
+export type FaseDash = { id: string; nome: string; tipo: "aberta" | "vendido" | "perdido"; alertaDias: number | null };
+
+export type Periodo = { inicio: Date; fim: Date }; // fim exclusivo
+
+const dentro = (d: Date, p: Periodo) => d >= p.inicio && d < p.fim;
+const soma = (lista: NegocioDash[]) => lista.reduce((s, n) => s + (n.valor ?? 0), 0);
+
+/** Período do mês de uma data (do dia 1 até o dia 1 do mês seguinte). */
+export function periodoDoMes(ano: number, mes: number): Periodo {
+  return { inicio: new Date(ano, mes - 1, 1), fim: new Date(ano, mes, 1) };
+}
+
+export const ORIGENS_DE_ANUNCIO = ["Meta", "Google"];
+
+export function resumoDashboard(negocios: NegocioDash[], fases: FaseDash[], orcamentosEnviados: number, periodo: Periodo, anterior: Periodo, hoje = new Date()) {
+  const tipoDe = new Map(fases.map((f) => [f.id, f.tipo]));
+  const vendidosEm = (p: Periodo) => negocios.filter((n) => tipoDe.get(n.faseId) === "vendido" && dentro(n.faseDesde, p));
+
+  const vendidos = vendidosEm(periodo);
+  const vendasMes = soma(vendidos);
+  const vendasAnterior = soma(vendidosEm(anterior));
+  const leadsNovos = negocios.filter((n) => dentro(n.criadoEm, periodo));
+  const deAnuncio = leadsNovos.filter((n) => n.origem && ORIGENS_DE_ANUNCIO.includes(n.origem)).length;
+
+  const alertaDe = new Map(fases.map((f) => [f.id, f.alertaDias]));
+  const parados = negocios
+    .filter((n) => estaParado(alertaDe.get(n.faseId) ?? null, n.ultimaResposta, hoje))
+    .map((n) => ({ ...n, dias: diasDesde(n.ultimaResposta, hoje) }))
+    .sort((a, b) => b.dias - a.dias);
+
+  const porVendedor = new Map<string | null, { vendas: number; valor: number }>();
+  for (const n of vendidos) {
+    const atual = porVendedor.get(n.vendedorId) ?? { vendas: 0, valor: 0 };
+    porVendedor.set(n.vendedorId, { vendas: atual.vendas + 1, valor: atual.valor + (n.valor ?? 0) });
+  }
+
+  return {
+    vendasMes,
+    vendasQuantidade: vendidos.length,
+    // Variação contra o mês anterior em %; null quando o mês anterior não teve vendas (não dá para comparar).
+    variacao: vendasAnterior > 0 ? Math.round(((vendasMes - vendasAnterior) / vendasAnterior) * 100) : null,
+    leadsNovos: leadsNovos.length,
+    pctAnuncio: leadsNovos.length ? Math.round((deAnuncio / leadsNovos.length) * 100) : null,
+    // Taxa de fechamento: vendas do período ÷ orçamentos enviados no período.
+    taxaFechamento: orcamentosEnviados ? Math.round((vendidos.length / orcamentosEnviados) * 100) : null,
+    parados,
+    valorEmRisco: soma(parados),
+    funil: fases.map((f) => ({ ...f, quantidade: negocios.filter((n) => n.faseId === f.id).length })),
+    equipe: [...porVendedor.entries()].map(([vendedorId, v]) => ({ vendedorId, ...v })).sort((a, b) => b.valor - a.valor),
+  };
+}

@@ -25,7 +25,9 @@ export default function Entrar() {
         : "E-mail ou senha incorretos.");
       return;
     }
-    router.replace("/negocios");
+    // Veio pelo link de convite: volta para a página do convite para aceitar.
+    const convite = new URLSearchParams(window.location.search).get("convite");
+    router.replace(convite && /^[0-9a-f-]{36}$/i.test(convite) ? `/convite/${convite}` : "/negocios");
     router.refresh();
   }
 

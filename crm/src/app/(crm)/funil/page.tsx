@@ -19,5 +19,5 @@ export default async function FunilPage() {
   }
 
   const lista: Fase[] = fases.data.map((f) => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo }));
-  return <EditorFunil fasesIniciais={lista} tagsIniciais={tags.data as Tag[]} lojaId={loja.lojaId} />;
+  return <EditorFunil fasesIniciais={lista} tagsIniciais={tags.data as Tag[]} lojaId={loja.lojaId} podeEditar={loja.podeEditarFunil} />;
 }

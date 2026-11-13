@@ -6,7 +6,7 @@ import { Erro } from "@/components/Campo";
 import FotoProduto from "@/components/FotoProduto";
 import { FORMAS_PAGAMENTO, numeroOrcamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
 import { useRouter } from "next/navigation";
-import { calcularOrcamento, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
+import { calcularOrcamento, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { dataDaquiA } from "@/lib/criar-orcamento";
 
@@ -20,12 +20,13 @@ type Props = {
   lojaNome: string;
   usuarioId: string;
   fasePropostaId: string | null;
+  limiteDesconto: number | null; // limite do vendedor (null = sem limite, ou é o dono)
 };
 
 const VALIDADES = [7, 15, 30];
 const numeroCampo = "h-8 rounded-md border border-linha bg-white px-2 text-center text-sm font-semibold";
 
-export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId }: Props) {
+export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto }: Props) {
   const router = useRouter();
   const [o, setO] = useState(inicial);
   const [busca, setBusca] = useState("");
@@ -57,6 +58,14 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
   function validar(): string | null {
     if (!o.clienteNome.trim()) return "Preencha o nome do cliente.";
     if (o.descontoGeralPct < 0 || o.descontoGeralPct > 100) return "O desconto geral deve ser de 0% a 100%.";
+    if (limiteDesconto != null) {
+      // Mesma conta do banco: preço abaixo do catálogo + desconto do item + desconto geral, somados.
+      const precoCatalogo = (id: string | null) => catalogo.find((p) => p.id === id)?.preco ?? null;
+      const passou = o.itens.find((i) => descontoTotalItem(precoCatalogo(i.produtoId), i.precoUnit, i.descontoPct, o.descontoGeralPct) > limiteDesconto + 0.005);
+      if (passou || o.descontoGeralPct > limiteDesconto) {
+        return `Desconto acima do limite de ${limiteDesconto}% para vendedores${passou ? ` em "${passou.descricao}" (contando preço baixado e descontos somados)` : ""}. Peça ao dono da loja para dar esse desconto.`;
+      }
+    }
     if (o.frete < 0) return "O frete não pode ser negativo.";
     for (const i of o.itens) {
       if (!i.descricao.trim()) return "Todo item precisa de uma descrição.";
@@ -67,7 +76,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     return null;
   }
 
-  // Salva o orçamento e troca a lista de itens pela da tela.
+  // Salva o orçamento. Itens: primeiro grava os da tela (novos e alterados) e só depois apaga os que saíram,
+  // assim uma falha no meio do caminho nunca deixa o orçamento sem itens.
   async function salvar(): Promise<boolean> {
     const problema = validar();
     if (problema) {
@@ -88,12 +98,12 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       frete: o.frete,
     };
     const passo1 = await supabase.from("orcamentos").update(dados).eq("id", o.id);
-    const passo2 = passo1.error ? passo1 : await supabase.from("orcamento_itens").delete().eq("orcamento_id", o.id);
-    const passo3 =
-      passo2.error || o.itens.length === 0
-        ? passo2
-        : await supabase.from("orcamento_itens").insert(
+    const passo2 =
+      passo1.error || o.itens.length === 0
+        ? passo1
+        : await supabase.from("orcamento_itens").upsert(
             o.itens.map((i, ordem) => ({
+              id: i.chave, // itens já salvos mantêm o id; os novos usam o id gerado na tela
               loja_id: lojaId,
               orcamento_id: o.id,
               produto_id: i.produtoId,
@@ -104,9 +114,20 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
               ordem,
             })),
           );
+    const removidos = supabase.from("orcamento_itens").delete().eq("orcamento_id", o.id);
+    const passo3 = passo2.error
+      ? passo2
+      : o.itens.length === 0
+        ? await removidos
+        : await removidos.not("id", "in", `(${o.itens.map((i) => i.chave).join(",")})`);
     setSalvando(false);
-    if (passo3.error) {
-      setErro("Não foi possível salvar o orçamento. Confira sua internet e tente de novo.");
+    const falha = passo1.error ?? passo2.error ?? passo3.error;
+    if (falha) {
+      setErro(
+        falha.message.includes("DESCONTO_ACIMA_DO_LIMITE")
+          ? `Desconto acima do limite de ${limiteDesconto}% para vendedores. Peça ao dono da loja para dar esse desconto.`
+          : "Não foi possível salvar o orçamento. Confira sua internet e tente de novo.",
+      );
       return false;
     }
     setAlterado(false);

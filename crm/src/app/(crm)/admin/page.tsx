@@ -2,29 +2,60 @@ import type { Metadata } from "next";
 import { minhaLoja } from "@/lib/loja";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
+import Equipe, { type Convite, type Pessoa } from "./Equipe";
+import Permissoes, { type ConfigLoja } from "./Permissoes";
 
 export const metadata: Metadata = { title: "Admin · Móvel CRM" };
 
 export default async function AdminPage() {
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
-  const { data, error } = await supabase
-    .from("empresas")
-    .select("id, razao_social, cnpj")
-    .eq("loja_id", loja.lojaId)
-    .order("criada_em");
-  if (error) throw new Error(`Não foi possível carregar os dados da empresa: ${error.message}`);
+  const souDono = loja.papel === "dono";
 
-  const empresas: Empresa[] = data.map((e) => ({ id: e.id, razaoSocial: e.razao_social, cnpj: e.cnpj }));
+  const [empresas, membros, convites, config] = await Promise.all([
+    supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
+    supabase.from("membros").select("usuario_id, nome, papel, email").eq("loja_id", loja.lojaId).order("criado_em"),
+    // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
+    supabase.from("convites").select("id, email, papel, token, expira_em").eq("loja_id", loja.lojaId).is("aceito_em", null).order("criado_em", { ascending: false }),
+    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, vendedor_exporta").eq("id", loja.lojaId).single(),
+  ]);
+  const falha = empresas.error ?? membros.error ?? convites.error ?? config.error;
+  if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
+    throw new Error(`Não foi possível carregar o Admin: ${falha?.message}`);
+  }
 
   return (
     <div className="flex flex-col gap-5 px-8 py-7">
       <header className="flex flex-col gap-1.5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-cinza">{loja.lojaNome}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-cinza">{loja.lojaNome}{souDono ? "" : " · só o dono altera estas configurações"}</p>
         <h1 className="text-[28px] font-bold tracking-tight">Admin</h1>
       </header>
-      <DadosEmpresa empresasIniciais={empresas} lojaId={loja.lojaId} souDono={loja.papel === "dono"} />
-      <p className="text-sm text-cinza">Equipe, convites e permissões dos vendedores chegam na etapa 6.</p>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-[min(100%,560px)] flex-[1.6] flex-col gap-4">
+          <Equipe
+            pessoasIniciais={membros.data.map((m): Pessoa => ({ id: m.usuario_id, nome: m.nome, papel: m.papel, email: m.email }))}
+            convitesIniciais={convites.data.map((c): Convite => ({ id: c.id, email: c.email, papel: c.papel, token: c.token, expiraEm: c.expira_em }))}
+            lojaId={loja.lojaId}
+            euId={loja.usuarioId}
+            souDono={souDono}
+          />
+          <DadosEmpresa
+            empresasIniciais={empresas.data.map((e): Empresa => ({ id: e.id, razaoSocial: e.razao_social, cnpj: e.cnpj }))}
+            lojaId={loja.lojaId}
+            souDono={souDono}
+          />
+        </div>
+        <Permissoes
+          inicial={{
+            veSoProprios: config.data.vendedor_ve_so_proprios,
+            editaFunil: config.data.vendedor_edita_funil,
+            descontoMax: config.data.desconto_max_vendedor == null ? null : Number(config.data.desconto_max_vendedor),
+            exporta: config.data.vendedor_exporta,
+          } satisfies ConfigLoja}
+          lojaId={loja.lojaId}
+          souDono={souDono}
+        />
+      </div>
     </div>
   );
 }

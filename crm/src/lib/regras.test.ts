@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   calcularOrcamento,
   cnpjValido,
+  descontoTotalItem,
   formatarCnpj,
   combinaBusca,
   diasDesde,
@@ -76,6 +77,15 @@ test("orçamento: desconto geral em % vale sobre o valor já com desconto dos it
 
 test("orçamento vazio dá zero e não divide por zero", () => {
   assert.deepEqual(calcularOrcamento([], 0, 0, 0), { subtotal: 0, descontoItens: 0, descontoGeral: 0, total: 0, parcela: 0 });
+});
+
+test("desconto total do item soma preço baixado, desconto do item e desconto geral", () => {
+  const arred = (n: number) => Math.round(n * 10) / 10;
+  assert.equal(arred(descontoTotalItem(1000, 1000, 10, 0)), 10);
+  assert.equal(arred(descontoTotalItem(1000, 500, 0, 0)), 50); // baixou o preço pela metade
+  assert.equal(arred(descontoTotalItem(1000, 900, 5, 5)), 18.8);
+  assert.equal(arred(descontoTotalItem(null, 300, 10, 5)), 14.5); // item avulso: compara com o próprio preço
+  assert.equal(arred(descontoTotalItem(1000, 1100, 0, 0)), -10); // vendeu acima do catálogo: não é desconto
 });
 
 test("valida e formata CNPJ", () => {

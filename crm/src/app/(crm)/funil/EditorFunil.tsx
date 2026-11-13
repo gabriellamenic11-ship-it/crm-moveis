@@ -13,9 +13,9 @@ const GRUPOS = { andamento: "Andamento", origem: "Origem (de onde o lead veio)" 
 const COR_FIXA = { vendido: "bg-ganho", perdido: "bg-perdido" } as const;
 const CORES_ABERTAS = ["bg-[#8fb3de]", "bg-[#4f86c6]", "bg-azul", "bg-marinho", "bg-alerta"];
 
-type Props = { fasesIniciais: Fase[]; tagsIniciais: Tag[]; lojaId: string };
+type Props = { fasesIniciais: Fase[]; tagsIniciais: Tag[]; lojaId: string; podeEditar: boolean };
 
-export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId }: Props) {
+export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeEditar }: Props) {
   const router = useRouter();
   const [fases, setFases] = useState<FaseEditavel[]>(fasesIniciais);
   const [salvas, setSalvas] = useState<FaseEditavel[]>(fasesIniciais); // como estava no último "Salvar"
@@ -163,7 +163,11 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId }: Pro
   );
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-7">
+    // Sem permissão (o dono desligou "editar funil" para vendedores), tudo aparece só para consulta.
+    <fieldset disabled={!podeEditar} className="flex min-w-0 flex-col gap-5 px-8 py-7">
+      {!podeEditar && (
+        <p className="rounded-lg bg-azul-claro px-3 py-2 text-[13px] text-marinho">Só o dono da loja pode mudar as etapas e as tags do funil. Você pode consultar.</p>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-cinza">Configuração da loja</p>
@@ -230,6 +234,6 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId }: Pro
           ))}
         </section>
       </div>
-    </div>
+    </fieldset>
   );
 }

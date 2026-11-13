@@ -7,6 +7,8 @@ do $$
 declare
   usuario_a uuid := gen_random_uuid();
   usuario_b uuid := gen_random_uuid();
+  usuario_c uuid := gen_random_uuid(); -- vendedor convidado para a loja A
+  token_convite uuid;
   loja_a uuid;
   loja_b uuid;
   fase_a uuid;
@@ -19,7 +21,8 @@ declare
 begin
   insert into auth.users (id, email, aud, role) values
     (usuario_a, 'teste-a@exemplo.invalid', 'authenticated', 'authenticated'),
-    (usuario_b, 'teste-b@exemplo.invalid', 'authenticated', 'authenticated');
+    (usuario_b, 'teste-b@exemplo.invalid', 'authenticated', 'authenticated'),
+    (usuario_c, 'teste-c@exemplo.invalid', 'authenticated', 'authenticated');
 
   -- ===== Logado como A: cria a loja A com um cliente e um negócio =====
   perform set_config('request.jwt.claims', json_build_object('sub', usuario_a, 'role', 'authenticated')::text, true);
@@ -40,7 +43,7 @@ begin
   -- Catálogo, empresa e orçamento da loja A
   insert into public.empresas (loja_id, razao_social, cnpj) values (loja_a, 'Loja A Ltda', '12345678000190');
   insert into public.produtos (loja_id, nome, sku, preco) values (loja_a, 'Mesa A', 'MESA-A', 1000) returning id into produto_a;
-  insert into public.orcamentos (loja_id, negocio_id, cliente_nome, validade) values (loja_a, negocio_a, 'Cliente A', current_date + 7)
+  insert into public.orcamentos (loja_id, negocio_id, cliente_nome, validade, criado_por) values (loja_a, negocio_a, 'Cliente A', current_date + 7, usuario_a)
     returning id into orcamento_a;
   insert into public.orcamento_itens (loja_id, orcamento_id, produto_id, descricao, quantidade, preco_unit)
     values (loja_a, orcamento_a, produto_a, 'Mesa A', 1, 1000);
@@ -48,11 +51,32 @@ begin
   if n <> 1 then raise exception 'FALHOU: o primeiro orçamento da loja A deveria ser o nº 1, foi %', n; end if;
   insert into public.catalogos_fornecedor (loja_id, fornecedor, titulo, arquivo, tamanho_bytes)
     values (loja_a, 'Fornecedor A', 'Catálogo A', loja_a::text || '/teste.pdf', 1000);
-  insert into public.mensagens (loja_id, contato_id, texto) values (loja_a, contato_a, 'Olá, cliente A!');
+  insert into public.mensagens (loja_id, contato_id, texto, enviado_por) values (loja_a, contato_a, 'Olá, cliente A!', usuario_a);
+
+  -- Dono A: vendedores só veem os próprios leads e não editam o funil; o negócio A é da Ana; convida o vendedor C.
+  update public.lojas set vendedor_ve_so_proprios = true, vendedor_edita_funil = false where id = loja_a;
+  update public.negocios set vendedor_id = usuario_a where id = negocio_a;
+  insert into public.convites (loja_id, email, papel) values (loja_a, 'teste-c@exemplo.invalid', 'vendedor') returning token into token_convite;
 
   -- ===== Logado como B: tenta ver e mexer na loja A =====
-  perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated', 'email', 'teste-b@exemplo.invalid')::text, true);
   loja_b := public.criar_loja('Loja Teste B', 'Bruno');
+
+  -- Convites da loja A: B não vê e não consegue usar o convite que é para outro e-mail.
+  select count(*) into n from public.convites;
+  if n <> 0 then raise exception 'FALHOU: B enxerga convites da loja A'; end if;
+  begin
+    perform public.aceitar_convite(token_convite);
+    raise exception 'FALHOU: B aceitou um convite feito para outro e-mail';
+  exception when others then
+    if sqlerrm like 'FALHOU%' then raise; end if; -- só aceita o erro esperado do convite
+  end;
+  begin
+    perform public.alterar_papel(loja_a, usuario_a, 'vendedor');
+    raise exception 'FALHOU: B mudou o papel de alguém da loja A';
+  exception when others then
+    if sqlerrm like 'FALHOU%' then raise; end if;
+  end;
 
   select count(*) into n from public.lojas;
   if n <> 1 then raise exception 'FALHOU: B enxerga % loja(s), deveria ver só a dele', n; end if;
@@ -92,13 +116,13 @@ begin
   if n <> 0 then raise exception 'FALHOU: B enxerga mensagens das conversas da loja A'; end if;
 
   begin
-    insert into public.mensagens (loja_id, contato_id, texto) values (loja_a, contato_a, 'mensagem intrusa');
+    insert into public.mensagens (loja_id, contato_id, texto, enviado_por) values (loja_a, contato_a, 'mensagem intrusa', usuario_b);
     raise exception 'FALHOU: B escreveu na conversa de um cliente da loja A';
   exception when insufficient_privilege then null;
   end;
 
   begin
-    insert into public.mensagens (loja_id, contato_id, texto) values (loja_b, contato_a, 'mensagem intrusa');
+    insert into public.mensagens (loja_id, contato_id, texto, enviado_por) values (loja_b, contato_a, 'mensagem intrusa', usuario_b);
     raise exception 'FALHOU: B ligou uma mensagem dele a um cliente da loja A';
   exception when foreign_key_violation then null;
   end;
@@ -122,7 +146,7 @@ begin
   end;
 
   -- B monta o próprio orçamento: numeração começa em 1 e não pode usar produto nem negócio da loja A
-  insert into public.orcamentos (loja_id, cliente_nome, validade) values (loja_b, 'Cliente B', current_date + 7) returning id into orcamento_b;
+  insert into public.orcamentos (loja_id, cliente_nome, validade, criado_por) values (loja_b, 'Cliente B', current_date + 7, usuario_b) returning id into orcamento_b;
   select numero into n from public.orcamentos where id = orcamento_b;
   if n <> 1 then raise exception 'FALHOU: o primeiro orçamento da loja B deveria ser o nº 1, foi %', n; end if;
 
@@ -164,6 +188,115 @@ begin
   exception when foreign_key_violation then null; -- bloqueado pela chave composta: correto
   end;
 
+  -- ===== Vendedor C aceita o convite da loja A e testa as permissões =====
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_c, 'role', 'authenticated', 'email', 'teste-c@exemplo.invalid')::text, true);
+  if public.aceitar_convite(token_convite) <> loja_a then raise exception 'FALHOU: o convite não levou C para a loja A'; end if;
+  begin
+    perform public.aceitar_convite(token_convite);
+    raise exception 'FALHOU: o mesmo convite foi usado duas vezes';
+  exception when others then
+    if sqlerrm like 'FALHOU%' then raise; end if;
+  end;
+
+  select count(*) into n from public.negocios;
+  if n <> 0 then raise exception 'FALHOU: com "ver só os próprios", o vendedor C viu o negócio da Ana'; end if;
+  update public.negocios set nota = 'mexido' where id = negocio_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C alterou o negócio da Ana'; end if;
+
+  update public.fases set nome = 'mudada' where loja_id = loja_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C mudou o funil sem permissão'; end if;
+  begin
+    insert into public.tags (loja_id, grupo, nome) values (loja_a, 'origem', 'Nova');
+    raise exception 'FALHOU: o vendedor C criou tag sem permissão';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- "Ver só os próprios leads" também esconde o cliente, a conversa e o orçamento do negócio da Ana.
+  select count(*) into n from public.contatos where id = contato_a;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C viu o cliente de um negócio da Ana'; end if;
+  select count(*) into n from public.mensagens where contato_id = contato_a;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C leu a conversa de um cliente da Ana'; end if;
+  select count(*) into n from public.orcamentos where id = orcamento_a;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C viu o orçamento da Ana'; end if;
+  select count(*) into n from public.orcamento_itens where orcamento_id = orcamento_a;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C viu os itens do orçamento da Ana'; end if;
+  begin
+    insert into public.orcamento_itens (loja_id, orcamento_id, descricao, quantidade, preco_unit)
+      values (loja_a, orcamento_a, 'Item intruso', 1, 100);
+    raise exception 'FALHOU: o vendedor C colocou item no orçamento da Ana';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.orcamentos (loja_id, negocio_id, cliente_nome, validade, criado_por)
+      values (loja_a, negocio_a, 'Cliente A', current_date + 7, usuario_c);
+    raise exception 'FALHOU: o vendedor C criou orçamento num negócio da Ana';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Limite de desconto (10%): vale para desconto no item, desconto geral somado e preço baixado.
+  insert into public.orcamentos (loja_id, cliente_nome, validade, criado_por)
+    values (loja_a, 'Cliente do C', current_date + 7, usuario_c) returning id into orcamento_b;
+  insert into public.orcamento_itens (loja_id, orcamento_id, produto_id, descricao, quantidade, preco_unit, desconto_pct)
+    values (loja_a, orcamento_b, produto_a, 'Mesa A', 1, 1000, 10); -- exatamente 10%: permitido
+  begin
+    insert into public.orcamento_itens (loja_id, orcamento_id, descricao, quantidade, preco_unit, desconto_pct)
+      values (loja_a, orcamento_b, 'Item com desconto alto', 1, 100, 50);
+    raise exception 'FALHOU: o vendedor C deu 50%% de desconto no item (limite é 10%%)';
+  exception when others then
+    if sqlerrm not like 'DESCONTO_ACIMA_DO_LIMITE%' then raise; end if;
+  end;
+  begin
+    insert into public.orcamento_itens (loja_id, orcamento_id, produto_id, descricao, quantidade, preco_unit)
+      values (loja_a, orcamento_b, produto_a, 'Mesa A', 1, 500);
+    raise exception 'FALHOU: o vendedor C vendeu a mesa de 1.000 por 500 baixando o preço (limite é 10%%)';
+  exception when others then
+    if sqlerrm not like 'DESCONTO_ACIMA_DO_LIMITE%' then raise; end if;
+  end;
+  begin
+    update public.orcamentos set desconto_geral_pct = 5 where id = orcamento_b; -- 10% no item + 5% geral = 14,5%
+    raise exception 'FALHOU: o vendedor C somou desconto geral ao do item passando de 10%%';
+  exception when others then
+    if sqlerrm not like 'DESCONTO_ACIMA_DO_LIMITE%' then raise; end if;
+  end;
+
+  -- Conversas: não dá para forjar mensagem do cliente, nem mudar ou apagar mensagens já enviadas.
+  begin
+    insert into public.mensagens (loja_id, contato_id, texto, direcao, enviado_por)
+      values (loja_a, contato_a, 'falsa', 'entrada', usuario_c);
+    raise exception 'FALHOU: o vendedor C registrou uma mensagem falsa como se fosse do cliente';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.remover_membro(loja_a, usuario_a);
+    raise exception 'FALHOU: o vendedor C removeu o dono da equipe';
+  exception when others then
+    if sqlerrm like 'FALHOU%' then raise; end if;
+  end;
+
+  -- Dono A não pode deixar a loja sem dono
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_a, 'role', 'authenticated')::text, true);
+  begin
+    perform public.alterar_papel(loja_a, usuario_a, 'vendedor');
+    raise exception 'FALHOU: a loja ficou sem dono';
+  exception when others then
+    if sqlerrm not like 'ULTIMO_DONO%' then raise; end if;
+  end;
+  select count(*) into n from public.negocios;
+  if n <> 1 then raise exception 'FALHOU: o dono deveria ver o negócio da loja (viu %)', n; end if;
+
+  -- Nem o dono reescreve o histórico da conversa nem forja a data em que o negócio mudou de fase.
+  begin
+    update public.mensagens set texto = 'reescrita' where contato_id = contato_a;
+    raise exception 'FALHOU: a mensagem enviada foi reescrita';
+  exception when insufficient_privilege then null;
+  end;
+  update public.negocios set fase_desde = '2000-01-01' where id = negocio_a;
+  select count(*) into n from public.negocios where id = negocio_a and fase_desde < '2001-01-01';
+  if n <> 0 then raise exception 'FALHOU: a data da fase foi forjada'; end if;
+
   -- ===== Visitante sem login =====
   perform set_config('request.jwt.claims', '', true);
   execute 'set local role anon';
@@ -176,6 +309,6 @@ begin
   -- ===== Limpeza: apaga as lojas e os usuários de teste =====
   execute 'reset role';
   delete from public.lojas where id in (loja_a, loja_b);
-  delete from auth.users where id in (usuario_a, usuario_b);
+  delete from auth.users where id in (usuario_a, usuario_b, usuario_c);
 end
 $$;
