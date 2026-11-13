@@ -1,23 +1,5 @@
 // Regras do negócio, sem dependência de tela — testadas em regras.test.ts.
 
-export type Fase = {
-  id: string;
-  nome: string;
-  // Dias sem resposta até o lead contar como "parado". null = sem alerta.
-  alertaDias: number | null;
-};
-
-// Fases aprovadas em 2026-11-12. Na etapa 3 passam a vir do banco (aba Funil, editável por loja).
-export const FASES: Fase[] = [
-  { id: "primeiro-contato", nome: "Primeiro contato", alertaDias: 1 },
-  { id: "em-contato", nome: "Em contato", alertaDias: 5 },
-  { id: "proposta-enviada", nome: "Proposta enviada", alertaDias: 3 },
-  { id: "em-negociacao", nome: "Em negociação", alertaDias: 3 },
-  { id: "follow-up", nome: "Follow-up", alertaDias: 2 },
-  { id: "vendido", nome: "Vendido", alertaDias: null },
-  { id: "perdido", nome: "Perdido", alertaDias: null },
-];
-
 const UM_DIA = 24 * 60 * 60 * 1000;
 
 /** Dias de calendário entre `data` e `hoje` (ignora o horário). */
@@ -27,14 +9,16 @@ export function diasDesde(data: Date, hoje: Date = new Date()): number {
   return Math.round((fim.getTime() - inicio.getTime()) / UM_DIA);
 }
 
-/** O lead está parado quando passou o prazo de alerta da fase sem resposta do cliente. */
-export function estaParado(faseId: string, ultimaResposta: Date, hoje: Date = new Date()): boolean {
-  const limite = FASES.find((f) => f.id === faseId)?.alertaDias;
-  return limite != null && diasDesde(ultimaResposta, hoje) >= limite;
+/**
+ * O lead está parado quando passou o prazo de alerta da fase sem resposta do cliente.
+ * `alertaDias` vem da fase (aba Funil); null = fase sem alerta (Vendido, Perdido).
+ */
+export function estaParado(alertaDias: number | null, ultimaResposta: Date, hoje: Date = new Date()): boolean {
+  return alertaDias != null && diasDesde(ultimaResposta, hoje) >= alertaDias;
 }
 
 const semAcento = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const soDigitos = (texto: string) => texto.replace(/\D/g, "");
+export const soDigitos = (texto: string) => texto.replace(/\D/g, "");
 
 /**
  * Busca de cliente: por nome (sem diferenciar maiúsculas e acentos) ou por telefone.
@@ -48,6 +32,17 @@ export function combinaBusca(cliente: { nome: string; telefone: string }, termo:
     return soDigitos(cliente.telefone).includes(digitos);
   }
   return semAcento(cliente.nome).includes(semAcento(t));
+}
+
+/** Telefone válido para o banco: só dígitos, com DDD (10 ou 11) e DDI opcional (até 13). */
+export function telefoneValido(telefone: string): boolean {
+  return /^[0-9]{10,13}$/.test(soDigitos(telefone));
+}
+
+/** "11987421180" → "(11) 98742-1180". Formatos desconhecidos voltam como vieram. */
+export function formatarTelefone(digitos: string): string {
+  const m = digitos.match(/^(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : digitos;
 }
 
 export function textoDias(dias: number): string {

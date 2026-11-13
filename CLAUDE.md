@@ -37,6 +37,10 @@ Leia esses arquivos antes de propor telas ou escrever código. Atualize-os confo
   Leia `crm/AGENTS.md` e a documentação em `crm/node_modules/next/dist/docs/` antes de usar APIs do Next.
 - Cores aprovadas como tokens em `crm/src/app/globals.css` (`bg-marinho`, `bg-azul`, `text-alerta`…).
 - Regras do negócio (fases, alerta de parado, formatação) em `crm/src/lib/regras.ts`, com testes em `regras.test.ts` (`npm --prefix crm test`).
+- Banco: Supabase (projeto "Lumi CRM"). Migrações em `crm/supabase/migrations/`; **toda tabela nova precisa de RLS por loja**
+  (`eh_membro(loja_id)`) e grants explícitos. A CLI do Supabase não conecta nesta rede: aplicar as migrações colando no SQL Editor.
+  Depois de mudar permissões, rodar `crm/supabase/testes/isolamento_lojas.sql` (resultado esperado: "Success").
+- Chaves em `crm/.env.local` (fora do GitHub): só a publishable. Nunca usar a secret/service_role no app.
 - Como abrir a prévia: `ferramentas/README.md`.
 
 ## Skills deste projeto (`.claude/skills/`)

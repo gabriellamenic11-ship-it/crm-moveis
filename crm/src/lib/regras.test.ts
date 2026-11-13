@@ -1,7 +1,16 @@
-// Rodar com: npm test
+// Rodar com: npm.cmd test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { combinaBusca, diasDesde, estaParado, formatarReal, formatarData, textoDias } from "./regras.ts";
+import {
+  combinaBusca,
+  diasDesde,
+  estaParado,
+  formatarData,
+  formatarReal,
+  formatarTelefone,
+  telefoneValido,
+  textoDias,
+} from "./regras.ts";
 
 const hoje = new Date(2026, 10, 12, 9, 0); // 12/11/2026, 09:00
 
@@ -11,28 +20,33 @@ test("diasDesde conta dias de calendário, ignorando o horário", () => {
   assert.equal(diasDesde(new Date(2026, 9, 30), hoje), 13); // vira o mês
 });
 
-test("proposta enviada fica parada a partir de 3 dias sem resposta", () => {
-  assert.equal(estaParado("proposta-enviada", new Date(2026, 10, 10), hoje), false); // 2 dias
-  assert.equal(estaParado("proposta-enviada", new Date(2026, 10, 9), hoje), true); // 3 dias
+test("com alerta de 3 dias, o lead fica parado a partir do 3º dia sem resposta", () => {
+  assert.equal(estaParado(3, new Date(2026, 10, 10), hoje), false); // 2 dias
+  assert.equal(estaParado(3, new Date(2026, 10, 9), hoje), true); // 3 dias
 });
 
-test("vendido, perdido e fase desconhecida nunca ficam parados", () => {
-  const antigo = new Date(2026, 0, 1);
-  assert.equal(estaParado("vendido", antigo, hoje), false);
-  assert.equal(estaParado("perdido", antigo, hoje), false);
-  assert.equal(estaParado("nao-existe", antigo, hoje), false);
+test("fase sem alerta (Vendido, Perdido) nunca fica parada", () => {
+  assert.equal(estaParado(null, new Date(2026, 0, 1), hoje), false);
 });
 
 test("busca cliente por nome (sem acento) ou por telefone em qualquer formato", () => {
-  const lucia = { nome: "Lúcia Bastos", telefone: "(11) 98742-1180" };
+  const lucia = { nome: "Lúcia Bastos", telefone: "11987421180" };
   assert.equal(combinaBusca(lucia, ""), true);
   assert.equal(combinaBusca(lucia, "lucia"), true);
   assert.equal(combinaBusca(lucia, "BAST"), true);
   assert.equal(combinaBusca(lucia, "Carla"), false);
   assert.equal(combinaBusca(lucia, "98742-1180"), true);
-  assert.equal(combinaBusca(lucia, "11987421180"), true);
   assert.equal(combinaBusca(lucia, "(11) 98742"), true);
   assert.equal(combinaBusca(lucia, "99999"), false);
+});
+
+test("valida e formata telefone brasileiro", () => {
+  assert.equal(telefoneValido("(11) 98742-1180"), true);
+  assert.equal(telefoneValido("1133334444"), true); // fixo
+  assert.equal(telefoneValido("98742-1180"), false); // sem DDD
+  assert.equal(formatarTelefone("11987421180"), "(11) 98742-1180");
+  assert.equal(formatarTelefone("1133334444"), "(11) 3333-4444");
+  assert.equal(formatarTelefone("5511987421180"), "5511987421180");
 });
 
 test("escreve dia no singular e no plural", () => {

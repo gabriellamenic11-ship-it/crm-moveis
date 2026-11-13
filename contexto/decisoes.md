@@ -21,6 +21,18 @@
 - **2026-11-13 — Etapa 1 aprovada (base do app).** Código em `crm/` (Next.js + Tailwind): menu lateral, cores aprovadas e tela Negócios
   com 7 fases, tags, alerta de parados, kanban e lista, arrastar cartões entre fases (com rolagem automática perto da borda),
   "mãozinha" no fundo, troca de fase pela lista e busca por nome ou telefone. Dados ainda de exemplo.
+- **2026-11-13 — Etapa 2 aprovada (banco e login).** Supabase com tabelas lojas, membros, fases, contatos e negócios,
+  RLS por loja em todas (teste `crm/supabase/testes/isolamento_lojas.sql` passou), cadastro da loja com confirmação de e-mail,
+  login/sair, "+ Novo negócio" e mudança de fase salvos no banco, colunas ocupando a tela toda e "mãozinha" nos botões.
+  Migrações em `crm/supabase/migrations/`, aplicadas pelo SQL Editor do Supabase (a CLI não conectou nesta rede).
+
+## Banco de dados (Supabase)
+
+- **2026-11-13** — Projeto Supabase **"Lumi CRM"** (nome provisório; "Lumi" é candidato a nome do produto), região **West US (Oregon)**.
+  Motivo: o painel do Supabase só oferece regiões gerais (Americas/Europe/Asia-Pacific), sem opção de São Paulo. Pode ficar um pouco mais lento.
+- O projeto foi criado com "Automatically expose new tables" marcado. A primeira migração desfaz isso
+  (`alter default privileges ... revoke`), e cada tabela recebe acesso explícito, com RLS por loja.
+- A senha do banco fica só com o usuário. As chaves do projeto ficam em `crm/.env.local`, fora do GitHub.
 
 ## Plano de implementação (aprovado em 2026-11-12)
 

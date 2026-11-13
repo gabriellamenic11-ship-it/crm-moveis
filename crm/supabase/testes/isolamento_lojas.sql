@@ -1,0 +1,87 @@
+-- Teste de isolamento entre lojas. Rodar no SQL Editor do Supabase.
+-- Cria duas lojas de teste (A e B), tenta "invadir" a loja A estando logado na B e apaga tudo no final.
+-- Resultado esperado: "Success. No rows returned". Qualquer falha aparece como erro começando com "FALHOU".
+-- Se der erro, nada fica salvo (o bloco inteiro é desfeito).
+
+do $$
+declare
+  usuario_a uuid := gen_random_uuid();
+  usuario_b uuid := gen_random_uuid();
+  loja_a uuid;
+  loja_b uuid;
+  fase_a uuid;
+  contato_a uuid;
+  negocio_a uuid;
+  n int;
+begin
+  insert into auth.users (id, email, aud, role) values
+    (usuario_a, 'teste-a@exemplo.invalid', 'authenticated', 'authenticated'),
+    (usuario_b, 'teste-b@exemplo.invalid', 'authenticated', 'authenticated');
+
+  -- ===== Logado como A: cria a loja A com um cliente e um negócio =====
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+
+  loja_a := public.criar_loja('Loja Teste A', 'Ana');
+  select id into fase_a from public.fases where loja_id = loja_a order by ordem limit 1;
+  insert into public.contatos (loja_id, nome, telefone) values (loja_a, 'Cliente A', '11900000001') returning id into contato_a;
+  insert into public.negocios (loja_id, contato_id, fase_id) values (loja_a, contato_a, fase_a) returning id into negocio_a;
+
+  select count(*) into n from public.fases;
+  if n <> 7 then raise exception 'FALHOU: a loja A deveria ter 7 fases, tem %', n; end if;
+
+  -- ===== Logado como B: tenta ver e mexer na loja A =====
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
+  loja_b := public.criar_loja('Loja Teste B', 'Bruno');
+
+  select count(*) into n from public.lojas;
+  if n <> 1 then raise exception 'FALHOU: B enxerga % loja(s), deveria ver só a dele', n; end if;
+  select count(*) into n from public.membros;
+  if n <> 1 then raise exception 'FALHOU: B enxerga % membro(s), deveria ver só ele', n; end if;
+  select count(*) into n from public.contatos;
+  if n <> 0 then raise exception 'FALHOU: B enxerga % contato(s) da loja A', n; end if;
+  select count(*) into n from public.negocios;
+  if n <> 0 then raise exception 'FALHOU: B enxerga % negócio(s) da loja A', n; end if;
+  select count(*) into n from public.fases where loja_id = loja_a;
+  if n <> 0 then raise exception 'FALHOU: B enxerga as fases da loja A'; end if;
+
+  update public.negocios set nota = 'invadido' where id = negocio_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: B alterou um negócio da loja A'; end if;
+
+  delete from public.contatos where id = contato_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: B apagou um contato da loja A'; end if;
+
+  update public.lojas set nome = 'invadida' where id = loja_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: B renomeou a loja A'; end if;
+
+  begin
+    insert into public.contatos (loja_id, nome, telefone) values (loja_a, 'Intruso', '11900000002');
+    raise exception 'FALHOU: B criou um contato dentro da loja A';
+  exception when insufficient_privilege then null; -- bloqueado pelo RLS: correto
+  end;
+
+  begin
+    insert into public.negocios (loja_id, contato_id, fase_id)
+      select loja_b, contato_a, id from public.fases where loja_id = loja_b limit 1;
+    raise exception 'FALHOU: B ligou um negócio dele a um cliente da loja A';
+  exception when foreign_key_violation then null; -- bloqueado pela chave composta: correto
+  end;
+
+  -- ===== Visitante sem login =====
+  perform set_config('request.jwt.claims', '', true);
+  execute 'set local role anon';
+  begin
+    perform count(*) from public.negocios;
+    raise exception 'FALHOU: visitante sem login leu negócios';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- ===== Limpeza: apaga as lojas e os usuários de teste =====
+  execute 'reset role';
+  delete from public.lojas where id in (loja_a, loja_b);
+  delete from auth.users where id in (usuario_a, usuario_b);
+end
+$$;

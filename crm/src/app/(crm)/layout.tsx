@@ -1,0 +1,21 @@
+import { Suspense } from "react";
+import Menu from "@/components/Menu";
+import { minhaLoja } from "@/lib/loja";
+
+async function MenuDaLoja() {
+  const loja = await minhaLoja();
+  return <Menu lojaNome={loja.lojaNome} meuNome={loja.meuNome} papel={loja.papel} />;
+}
+
+export default function LayoutCrm({ children }: LayoutProps<"/">) {
+  return (
+    <>
+      <Suspense fallback={<nav className="w-58 shrink-0 bg-marinho" />}>
+        <MenuDaLoja />
+      </Suspense>
+      <main className="flex min-w-0 flex-1 flex-col overflow-auto">
+        <Suspense fallback={<p className="px-8 py-7 text-sm text-cinza">Carregando…</p>}>{children}</Suspense>
+      </main>
+    </>
+  );
+}

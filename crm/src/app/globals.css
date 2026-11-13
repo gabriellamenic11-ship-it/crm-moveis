@@ -25,3 +25,27 @@ body {
   background: var(--color-fundo);
   color: var(--color-texto);
 }
+
+/* O Tailwind 4 tira a "mãozinha" dos botões; aqui ela volta para tudo que é clicável. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Reação ao passar o mouse: botões azuis escurecem um pouco, os demais ficam levemente sombreados. */
+@layer components {
+  button:not(:disabled):hover {
+    filter: brightness(0.93);
+  }
+  button {
+    transition: filter 120ms ease;
+  }
+}

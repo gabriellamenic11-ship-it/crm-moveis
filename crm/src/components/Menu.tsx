@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ABAS } from "@/lib/abas";
+import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 // Desenhos dos ícones (traço 24x24), um por aba.
 const ICONES: Record<string, React.ReactNode> = {
@@ -52,8 +53,22 @@ function ItemMenu({ rota, nome }: { rota: string; nome: string }) {
   );
 }
 
-export default function Menu() {
+function iniciais(nome: string) {
+  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
+}
+
+type Props = { lojaNome: string; meuNome: string; papel: "dono" | "vendedor" };
+
+export default function Menu({ lojaNome, meuNome, papel }: Props) {
+  const router = useRouter();
   const principais = ABAS.filter((a) => a.rota !== "admin");
+
+  async function sair() {
+    await supabaseNavegador().auth.signOut();
+    router.replace("/entrar");
+    router.refresh();
+  }
+
   return (
     <nav className="flex w-58 shrink-0 flex-col gap-7 bg-marinho px-4 py-6">
       <div className="flex items-center gap-2.5 px-2">
@@ -62,7 +77,7 @@ export default function Menu() {
         </div>
         <div>
           <div className="text-[15px] font-bold text-white">Móvel CRM</div>
-          <div className="text-xs text-menu-icone">Casa Bela Planejados</div>
+          <div className="text-xs text-menu-icone">{lojaNome}</div>
         </div>
       </div>
 
@@ -75,13 +90,16 @@ export default function Menu() {
       <div className="mt-auto flex flex-col gap-2">
         <ItemMenu rota="admin" nome="Admin" />
         <div className="flex items-center gap-2.5 border-t border-white/15 p-3">
-          <div className="flex size-8 items-center justify-center rounded-full bg-azul-claro text-xs font-bold text-marinho">
-            RM
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-azul-claro text-xs font-bold text-marinho">
+            {iniciais(meuNome)}
           </div>
-          <div>
-            <div className="text-[13px] font-semibold text-white">Renata Moura</div>
-            <div className="text-xs text-menu-icone">Vendedora</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-semibold text-white">{meuNome}</div>
+            <div className="text-xs text-menu-icone">{papel === "dono" ? "Dono da loja" : "Vendedor"}</div>
           </div>
+          <button type="button" onClick={sair} className="text-xs font-semibold text-menu-texto hover:text-white">
+            Sair
+          </button>
         </div>
       </div>
     </nav>
