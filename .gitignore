@@ -1,0 +1,34 @@
+# Arquivo pessoal — fica só no computador
+contexto/sobre-mim.md
+
+# Senhas, credenciais e chaves
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.*
+*.secret
+
+# Configurações pessoais do Claude Code e editores
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
+.vscode/
+.idea/
+
+# Dependências e builds (quando houver código)
+node_modules/
+dist/
+build/
+.cache/
+coverage/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
