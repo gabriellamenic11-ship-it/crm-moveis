@@ -1,4 +1,4 @@
-// Formatos dos dados usados nas telas (convertidos do banco em (crm)/negocios/page.tsx).
+// Formatos dos dados usados nas telas (convertidos do banco nas páginas do servidor).
 
 export type Fase = {
   id: string;
@@ -16,9 +16,14 @@ export type Negocio = {
   faseId: string;
   nota: string;
   andamento: string | null;
+  vendedorId: string | null;
   vendedor: string | null;
   entrada: string; // data ISO
   ultimaResposta: string; // data ISO
 };
 
-export const ORIGENS = ["Meta", "Google", "Site", "Indicação"] as const;
+export type Tag = { id: string; grupo: "andamento" | "origem"; nome: string };
+
+export type Membro = { id: string; nome: string };
+
+export const INTERESSES = { planejado: "Planejado", convencional: "Convencional" } as const;

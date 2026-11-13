@@ -29,6 +29,10 @@ begin
 
   select count(*) into n from public.fases;
   if n <> 7 then raise exception 'FALHOU: a loja A deveria ter 7 fases, tem %', n; end if;
+  select count(*) into n from public.tags;
+  if n <> 7 then raise exception 'FALHOU: a loja A deveria ter 7 tags, tem %', n; end if;
+  -- Clique duplo em "Criar minha loja" não pode criar outra loja.
+  if public.criar_loja('Loja Teste A de novo', 'Ana') <> loja_a then raise exception 'FALHOU: criou loja duplicada'; end if;
 
   -- ===== Logado como B: tenta ver e mexer na loja A =====
   perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
@@ -44,6 +48,18 @@ begin
   if n <> 0 then raise exception 'FALHOU: B enxerga % negócio(s) da loja A', n; end if;
   select count(*) into n from public.fases where loja_id = loja_a;
   if n <> 0 then raise exception 'FALHOU: B enxerga as fases da loja A'; end if;
+  select count(*) into n from public.tags where loja_id = loja_a;
+  if n <> 0 then raise exception 'FALHOU: B enxerga as tags da loja A'; end if;
+
+  update public.fases set nome = 'invadida' where loja_id = loja_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: B renomeou fases da loja A'; end if;
+
+  begin
+    insert into public.tags (loja_id, grupo, nome) values (loja_a, 'origem', 'Intrusa');
+    raise exception 'FALHOU: B criou uma tag na loja A';
+  exception when insufficient_privilege then null;
+  end;
 
   update public.negocios set nota = 'invadido' where id = negocio_a;
   get diagnostics n = row_count;

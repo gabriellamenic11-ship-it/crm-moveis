@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Esqueleto from "@/components/Esqueleto";
 import Menu from "@/components/Menu";
 import { minhaLoja } from "@/lib/loja";
 
@@ -14,7 +15,7 @@ export default function LayoutCrm({ children }: LayoutProps<"/">) {
         <MenuDaLoja />
       </Suspense>
       <main className="flex min-w-0 flex-1 flex-col overflow-auto">
-        <Suspense fallback={<p className="px-8 py-7 text-sm text-cinza">Carregando…</p>}>{children}</Suspense>
+        <Suspense fallback={<Esqueleto />}>{children}</Suspense>
       </main>
     </>
   );

@@ -25,6 +25,11 @@
   RLS por loja em todas (teste `crm/supabase/testes/isolamento_lojas.sql` passou), cadastro da loja com confirmação de e-mail,
   login/sair, "+ Novo negócio" e mudança de fase salvos no banco, colunas ocupando a tela toda e "mãozinha" nos botões.
   Migrações em `crm/supabase/migrations/`, aplicadas pelo SQL Editor do Supabase (a CLI não conectou nesta rede).
+- **2026-11-14 — Etapa 3 aprovada (Contatos, Funil e editar negócios).** Painel de edição ao clicar no cartão
+  (fase, valor, tag, vendedor, observação, apagar) e botão "Cliente respondeu hoje" (zera o alerta de parado).
+  Aba Contatos (lista, busca, novo contato com origem, interesse e observação). Aba Funil (renomear, reordenar,
+  prazo de alerta, adicionar/apagar etapas, "Desfazer alterações") e tags da loja editáveis (tabela `tags` com RLS).
+  Troca de aba com esqueleto de carregamento. Teste de isolamento ampliado (tags, fases, loja duplicada) passou.
 
 ## Banco de dados (Supabase)
 

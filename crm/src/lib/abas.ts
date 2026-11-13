@@ -1,4 +1,4 @@
-// Abas do menu lateral. "etapa" = em qual etapa do plano a tela passa a funcionar.
+// Abas do menu lateral. "etapa" = em qual etapa do plano a tela passa a funcionar (Negócios, Contatos e Funil já prontos).
 export const ABAS = [
   { rota: "dashboard", nome: "Dashboard", etapa: 6 },
   { rota: "conversas", nome: "Conversas", etapa: 5 },

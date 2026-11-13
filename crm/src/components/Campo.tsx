@@ -8,9 +8,9 @@ export default function Campo({ rotulo, ...props }: { rotulo: string } & React.I
   );
 }
 
-export function BotaoPrincipal({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function BotaoPrincipal({ children, className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button {...props} className="h-11 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
+    <button {...props} className={`h-11 rounded-lg bg-azul px-4 text-sm font-semibold text-white disabled:opacity-60 ${className}`}>
       {children}
     </button>
   );

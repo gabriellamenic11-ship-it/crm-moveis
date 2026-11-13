@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
-import { ORIGENS, type Fase, type Negocio } from "@/lib/tipos";
+import type { Fase, Membro, Negocio, Tag } from "@/lib/tipos";
+import EditarNegocio from "./EditarNegocio";
+import NovoNegocio from "./NovoNegocio";
 import {
   combinaBusca,
   diasDesde,
@@ -12,8 +13,6 @@ import {
   formatarData,
   formatarReal,
   formatarTelefone,
-  soDigitos,
-  telefoneValido,
   textoDias,
 } from "@/lib/regras";
 
@@ -38,13 +37,15 @@ function Tags({ n }: { n: Negocio }) {
   return (
     <div className="flex flex-wrap gap-1 text-[11px] font-semibold">
       {n.origem && <span className="rounded-full bg-azul-claro px-2 py-0.5 text-azul">{n.origem}</span>}
-      {n.andamento && <span className={`rounded-full px-2 py-0.5 ${COR_ANDAMENTO[n.andamento]}`}>{n.andamento}</span>}
+      {n.andamento && (
+        <span className={`rounded-full px-2 py-0.5 ${COR_ANDAMENTO[n.andamento] ?? "bg-[#f1f3f6] text-cinza"}`}>{n.andamento}</span>
+      )}
       <span className="rounded-full border border-linha px-2 py-0.5 text-cinza">{formatarData(new Date(n.entrada))}</span>
     </div>
   );
 }
 
-function Cartao({ n, fase, aoPegar }: { n: Negocio; fase: Fase; aoPegar: () => void }) {
+function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar: () => void; aoAbrir: () => void }) {
   const parado = estaParado(fase.alertaDias, new Date(n.ultimaResposta));
   const perdido = fase.tipo === "perdido";
   const estilo = perdido
@@ -60,7 +61,12 @@ function Cartao({ n, fase, aoPegar }: { n: Negocio; fase: Fase; aoPegar: () => v
         e.dataTransfer.setData("text/plain", n.cliente); // necessário para o Firefox começar o arraste
         aoPegar();
       }}
-      className={`flex cursor-grab flex-col gap-2 rounded-xl border p-3 active:cursor-grabbing ${estilo}`}
+      // Clicar (ou Enter no teclado) abre o painel de edição; segurar e arrastar muda a fase.
+      onClick={aoAbrir}
+      onKeyDown={(e) => e.key === "Enter" && aoAbrir()}
+      tabIndex={0}
+      aria-label={`Abrir negócio de ${n.cliente}`}
+      className={`flex cursor-grab flex-col gap-2 rounded-xl border p-3 hover:shadow-md active:cursor-grabbing ${estilo}`}
     >
       <h3 className="text-sm font-semibold">{n.cliente}</h3>
       {n.valor != null && <p className="text-[15px] font-bold">{formatarReal(n.valor)}</p>}
@@ -72,7 +78,11 @@ function Cartao({ n, fase, aoPegar }: { n: Negocio; fase: Fase; aoPegar: () => v
       <Tags n={n} />
       {parado && (
         // shortcut: abre a aba Conversas; o envio pelo WhatsApp chega na etapa 5.
-        <Link href="/conversas" className="rounded-md bg-azul py-1.5 text-center text-[11px] font-semibold text-white">
+        <Link
+          href="/conversas"
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-md bg-azul py-1.5 text-center text-[11px] font-semibold text-white"
+        >
           Chamar no WhatsApp
         </Link>
       )}
@@ -83,7 +93,9 @@ function Cartao({ n, fase, aoPegar }: { n: Negocio; fase: Fase; aoPegar: () => v
 // Distância da borda (em pixels) em que o quadro começa a rolar sozinho durante o arraste.
 const BORDA_ROLAGEM = 100;
 
-function Kanban({ fases, negocios, mover }: { fases: Fase[]; negocios: Negocio[]; mover: Mover }) {
+type PropsVisao = { fases: Fase[]; negocios: Negocio[]; mover: Mover; abrir: (id: string) => void };
+
+function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
   const [colunaAlvo, setColunaAlvo] = useState<string | null>(null);
   const arrastado = useRef<string | null>(null);
 
@@ -156,7 +168,7 @@ function Kanban({ fases, negocios, mover }: { fases: Fase[]; negocios: Negocio[]
               <p className={`text-[13px] ${corTotal}`}>{total ? formatarReal(total) : "—"}</p>
             </header>
             {daFase.map((n) => (
-              <Cartao key={n.id} n={n} fase={fase} aoPegar={() => (arrastado.current = n.id)} />
+              <Cartao key={n.id} n={n} fase={fase} aoPegar={() => (arrastado.current = n.id)} aoAbrir={() => abrir(n.id)} />
             ))}
           </section>
         );
@@ -165,7 +177,7 @@ function Kanban({ fases, negocios, mover }: { fases: Fase[]; negocios: Negocio[]
   );
 }
 
-function Lista({ fases, negocios, mover }: { fases: Fase[]; negocios: Negocio[]; mover: Mover }) {
+function Lista({ fases, negocios, mover, abrir }: PropsVisao) {
   const alertaDe = (faseId: string) => fases.find((f) => f.id === faseId)?.alertaDias ?? null;
   return (
     <div className="px-8 py-5">
@@ -180,7 +192,9 @@ function Lista({ fases, negocios, mover }: { fases: Fase[]; negocios: Negocio[];
         <tbody>
           {negocios.map((n) => (
             <tr key={n.id} className="border-t border-[#f1f3f6]">
-              <td className="px-5 py-3 font-semibold">{n.cliente}</td>
+              <td className="px-5 py-3 font-semibold">
+                <button type="button" onClick={() => abrir(n.id)} className="text-left hover:text-azul hover:underline">{n.cliente}</button>
+              </td>
               <td className="px-5 py-3 whitespace-nowrap text-cinza">{formatarTelefone(n.telefone)}</td>
               <td className="px-5 py-3">
                 {/* Alternativa ao arrastar: funciona com teclado e no celular. */}
@@ -209,112 +223,24 @@ function Lista({ fases, negocios, mover }: { fases: Fase[]; negocios: Negocio[];
   );
 }
 
-type PropsNovo = {
-  lojaId: string;
-  usuarioId: string;
-  meuNome: string;
-  primeiraFase: Fase;
-  aoCriar: (n: Negocio) => void;
-  aoFechar: () => void;
-};
-
-// Formulário "Novo negócio": cria (ou reaproveita, pelo telefone) o contato e coloca o negócio na primeira fase.
-function NovoNegocio({ lojaId, usuarioId, meuNome, primeiraFase, aoCriar, aoFechar }: PropsNovo) {
-  const [erro, setErro] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-
-  async function criar(form: FormData) {
-    const nome = String(form.get("nome")).trim();
-    const telefone = soDigitos(String(form.get("telefone")));
-    const origem = String(form.get("origem")) || null;
-    const valorTexto = String(form.get("valor")).trim();
-    const valor = valorTexto ? Number(valorTexto) : null;
-    const nota = String(form.get("nota")).trim();
-
-    if (!telefoneValido(telefone)) return setErro("Telefone inválido: use o DDD, por exemplo (11) 98742-1180.");
-    if (valor != null && (Number.isNaN(valor) || valor < 0)) return setErro("Valor inválido.");
-
-    setEnviando(true);
-    setErro(null);
-    const supabase = supabaseNavegador();
-
-    // O telefone é único na loja: se o cliente já existe, o novo negócio usa o mesmo contato.
-    let contato = await supabase.from("contatos").insert({ loja_id: lojaId, nome, telefone, origem }).select("id, nome, origem").single();
-    if (contato.error?.code === "23505") {
-      contato = await supabase.from("contatos").select("id, nome, origem").eq("telefone", telefone).single();
-    }
-    if (contato.error) {
-      setEnviando(false);
-      return setErro("Não foi possível salvar o contato. Tente de novo.");
-    }
-
-    const negocio = await supabase
-      .from("negocios")
-      .insert({ loja_id: lojaId, contato_id: contato.data.id, fase_id: primeiraFase.id, valor, nota, vendedor_id: usuarioId })
-      .select("id, criado_em, ultima_resposta")
-      .single();
-    setEnviando(false);
-    if (negocio.error) return setErro("Não foi possível salvar o negócio. Tente de novo.");
-
-    aoCriar({
-      id: negocio.data.id,
-      cliente: contato.data.nome,
-      telefone,
-      origem: contato.data.origem,
-      valor,
-      faseId: primeiraFase.id,
-      nota,
-      andamento: null,
-      vendedor: meuNome,
-      entrada: negocio.data.criado_em,
-      ultimaResposta: negocio.data.ultima_resposta,
-    });
-  }
-
-  return (
-    <div role="dialog" aria-modal="true" aria-labelledby="titulo-novo" className="fixed inset-0 z-10 flex justify-end bg-texto/30" onClick={aoFechar}>
-      <form action={criar} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col gap-4 overflow-auto bg-white p-7 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h2 id="titulo-novo" className="text-xl font-bold">Novo negócio</h2>
-          <button type="button" onClick={aoFechar} aria-label="Fechar" className="text-xl text-cinza">×</button>
-        </div>
-        <Campo rotulo="Nome do cliente *" name="nome" required minLength={1} maxLength={120} autoFocus />
-        <Campo rotulo="WhatsApp (com DDD) *" name="telefone" type="tel" required placeholder="(11) 98742-1180" />
-        <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
-          Origem
-          <select name="origem" defaultValue="" className="h-10 rounded-lg border border-linha bg-white px-3 text-sm font-normal">
-            <option value="">Não informada</option>
-            {ORIGENS.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-        </label>
-        <Campo rotulo="Valor (opcional)" name="valor" type="number" min={0} step="0.01" inputMode="decimal" />
-        <Campo rotulo="Observação (opcional)" name="nota" maxLength={500} placeholder="Ex.: quer cozinha e área gourmet" />
-        <Erro texto={erro} />
-        <div className="mt-auto flex flex-col gap-2">
-          <BotaoPrincipal disabled={enviando}>{enviando ? "Salvando…" : `Salvar em "${primeiraFase.nome}"`}</BotaoPrincipal>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 type Props = {
   fases: Fase[];
   negociosIniciais: Negocio[];
+  tags: Tag[];
+  membros: Membro[];
   lojaId: string;
   usuarioId: string;
-  meuNome: string;
 };
 
-export default function QuadroNegocios({ fases, negociosIniciais, lojaId, usuarioId, meuNome }: Props) {
+export default function QuadroNegocios({ fases, negociosIniciais, tags, membros, lojaId, usuarioId }: Props) {
   const [visao, setVisao] = useState<"kanban" | "lista">("kanban");
   const [busca, setBusca] = useState("");
   const [soParados, setSoParados] = useState(false);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [negocios, setNegocios] = useState(negociosIniciais);
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const aberto = negocios.find((n) => n.id === abertoId);
 
   // Muda a fase na tela na hora e salva no banco; se o banco recusar, volta como estava.
   const mover: Mover = async (id, faseId) => {
@@ -409,21 +335,42 @@ export default function QuadroNegocios({ fases, negociosIniciais, lojaId, usuari
           </button>
         </div>
       ) : visao === "kanban" ? (
-        <Kanban fases={fases} negocios={visiveis} mover={mover} />
+        <Kanban fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} />
       ) : (
-        <Lista fases={fases} negocios={visiveis} mover={mover} />
+        <Lista fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} />
       )}
 
       {criando && fases[0] && (
         <NovoNegocio
           lojaId={lojaId}
           usuarioId={usuarioId}
-          meuNome={meuNome}
+          membros={membros}
+          tags={tags}
           primeiraFase={fases[0]}
           aoFechar={() => setCriando(false)}
           aoCriar={(n) => {
             setNegocios((lista) => [n, ...lista]);
             setCriando(false);
+          }}
+        />
+      )}
+
+      {aberto && (
+        <EditarNegocio
+          key={aberto.id}
+          negocio={aberto}
+          fases={fases}
+          tags={tags}
+          membros={membros}
+          aoFechar={() => setAbertoId(null)}
+          aoSalvar={(n) => {
+            setNegocios((lista) => lista.map((x) => (x.id === n.id ? n : x)));
+            // "Cliente respondeu" mantém o painel aberto; "Salvar alterações" fecha.
+            if (n.ultimaResposta === aberto.ultimaResposta) setAbertoId(null);
+          }}
+          aoApagar={(id) => {
+            setNegocios((lista) => lista.filter((x) => x.id !== id));
+            setAbertoId(null);
           }}
         />
       )}

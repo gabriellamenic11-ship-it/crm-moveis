@@ -1,0 +1,235 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { BotaoPrincipal, Erro } from "@/components/Campo";
+import { supabaseNavegador } from "@/lib/supabase/navegador";
+import type { Fase, Tag } from "@/lib/tipos";
+
+type FaseEditavel = Fase & { nova?: boolean };
+
+const GRUPOS = { andamento: "Andamento", origem: "Origem (de onde o lead veio)" } as const;
+
+const COR_FIXA = { vendido: "bg-ganho", perdido: "bg-perdido" } as const;
+const CORES_ABERTAS = ["bg-[#8fb3de]", "bg-[#4f86c6]", "bg-azul", "bg-marinho", "bg-alerta"];
+
+type Props = { fasesIniciais: Fase[]; tagsIniciais: Tag[]; lojaId: string };
+
+export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId }: Props) {
+  const router = useRouter();
+  const [fases, setFases] = useState<FaseEditavel[]>(fasesIniciais);
+  const [salvas, setSalvas] = useState<FaseEditavel[]>(fasesIniciais); // como estava no último "Salvar"
+  const [removidas, setRemovidas] = useState<FaseEditavel[]>([]);
+  const [tags, setTags] = useState(tagsIniciais);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  const abertas = fases.filter((f) => f.tipo === "aberta");
+  const fixas = fases.filter((f) => f.tipo !== "aberta"); // Vendido e Perdido ficam sempre no fim
+  const temMudanca = removidas.length > 0 || JSON.stringify(fases) !== JSON.stringify(salvas);
+
+  // Volta as etapas para como estavam no último "Salvar alterações" (as tags são salvas na hora e não entram aqui).
+  function desfazer() {
+    setFases(salvas);
+    setRemovidas([]);
+    setErro(null);
+    setAviso("Alterações desfeitas: as etapas voltaram a ficar como estavam.");
+  }
+
+  function mudar(id: string, campo: Partial<FaseEditavel>) {
+    setFases((lista) => lista.map((f) => (f.id === id ? { ...f, ...campo } : f)));
+    setAviso(null);
+  }
+
+  // Move uma etapa aberta para cima/baixo, sem passar de Vendido e Perdido.
+  function mover(indice: number, direcao: -1 | 1) {
+    const nova = [...abertas];
+    [nova[indice], nova[indice + direcao]] = [nova[indice + direcao], nova[indice]];
+    setFases([...nova, ...fixas]);
+    setAviso(null);
+  }
+
+  function adicionar() {
+    const nova: FaseEditavel = { id: crypto.randomUUID(), nome: "Nova etapa", alertaDias: 3, tipo: "aberta", nova: true };
+    setFases([...abertas, nova, ...fixas]);
+    setAviso(null);
+  }
+
+  function remover(f: FaseEditavel) {
+    setFases((lista) => lista.filter((x) => x.id !== f.id));
+    if (!f.nova) setRemovidas((lista) => [...lista, f]);
+    setAviso(null);
+  }
+
+  async function salvar() {
+    if (fases.some((f) => !f.nome.trim() || f.nome.trim().length > 60)) return setErro("Toda etapa precisa de um nome (até 60 letras).");
+    if (fases.some((f) => f.alertaDias != null && (f.alertaDias < 1 || f.alertaDias > 365))) {
+      return setErro("O alerta de parado deve ser de 1 a 365 dias, ou vazio para não ter alerta.");
+    }
+    setSalvando(true);
+    setErro(null);
+    const supabase = supabaseNavegador();
+
+    for (const f of removidas) {
+      const { error } = await supabase.from("fases").delete().eq("id", f.id);
+      if (error) {
+        setSalvando(false);
+        return setErro(
+          error.code === "23503"
+            ? `A etapa "${f.nome}" ainda tem negócios. Mova esses negócios para outra etapa antes de apagá-la.`
+            : `Não foi possível apagar a etapa "${f.nome}". Tente de novo.`,
+        );
+      }
+    }
+    setRemovidas([]);
+
+    const ordenadas = [...abertas, ...fixas];
+    for (const [i, f] of ordenadas.entries()) {
+      const dados = { nome: f.nome.trim(), ordem: i + 1, alerta_dias: f.alertaDias };
+      const { error } = f.nova
+        ? await supabase.from("fases").insert({ ...dados, id: f.id, loja_id: lojaId, tipo: "aberta" })
+        : await supabase.from("fases").update(dados).eq("id", f.id);
+      if (error) {
+        setSalvando(false);
+        return setErro(`Não foi possível salvar a etapa "${f.nome}". Tente de novo.`);
+      }
+    }
+    const salvasAgora = ordenadas.map((f) => ({ ...f, nova: false }));
+    setFases(salvasAgora);
+    setSalvas(salvasAgora);
+    setSalvando(false);
+    setAviso("Alterações salvas.");
+    router.refresh();
+  }
+
+  async function criarTag(grupo: Tag["grupo"], form: FormData) {
+    const nome = String(form.get("nome")).trim();
+    if (!nome) return;
+    if (tags.some((t) => t.grupo === grupo && t.nome.toLowerCase() === nome.toLowerCase())) return setErro(`A tag "${nome}" já existe.`);
+    const { data, error } = await supabaseNavegador().from("tags").insert({ loja_id: lojaId, grupo, nome }).select("id, grupo, nome").single();
+    if (error) return setErro("Não foi possível criar a tag. Tente de novo.");
+    setTags((lista) => [...lista, data as Tag]);
+    setErro(null);
+  }
+
+  async function apagarTag(t: Tag) {
+    if (!confirm(`Apagar a tag "${t.nome}"? Os negócios que já usam essa tag continuam mostrando o nome dela.`)) return;
+    const { error } = await supabaseNavegador().from("tags").delete().eq("id", t.id);
+    if (error) return setErro("Não foi possível apagar a tag. Tente de novo.");
+    setTags((lista) => lista.filter((x) => x.id !== t.id));
+  }
+
+  const linhaFase = (f: FaseEditavel, indiceAberta: number | null) => (
+    <li key={f.id} className="flex items-center gap-3 rounded-lg border border-linha bg-white p-3">
+      <div className="flex w-14 shrink-0 gap-1">
+        {indiceAberta != null && (
+          <>
+            <button type="button" onClick={() => mover(indiceAberta, -1)} disabled={indiceAberta === 0} aria-label={`Subir ${f.nome}`}
+              className="size-6 rounded border border-linha text-xs disabled:opacity-30">↑</button>
+            <button type="button" onClick={() => mover(indiceAberta, 1)} disabled={indiceAberta === abertas.length - 1} aria-label={`Descer ${f.nome}`}
+              className="size-6 rounded border border-linha text-xs disabled:opacity-30">↓</button>
+          </>
+        )}
+      </div>
+      <span className={`size-3.5 shrink-0 rounded ${f.tipo === "aberta" ? CORES_ABERTAS[(indiceAberta ?? 0) % CORES_ABERTAS.length] : COR_FIXA[f.tipo]}`} aria-hidden />
+      <input
+        value={f.nome}
+        onChange={(e) => mudar(f.id, { nome: e.target.value })}
+        aria-label="Nome da etapa"
+        maxLength={60}
+        className="min-w-0 flex-1 rounded-md border border-transparent px-2 py-1 text-sm font-semibold hover:border-linha focus:border-azul focus:outline-none"
+      />
+      <label className="flex w-44 shrink-0 items-center gap-1.5 text-[13px] text-cinza">
+        após
+        <input
+          type="number"
+          min={1}
+          max={365}
+          value={f.alertaDias ?? ""}
+          placeholder="—"
+          onChange={(e) => mudar(f.id, { alertaDias: e.target.value ? Number(e.target.value) : null })}
+          aria-label={`Dias até "${f.nome}" ficar parado`}
+          className="w-14 rounded-md border border-linha px-2 py-1 text-sm text-texto"
+        />
+        dias
+      </label>
+      <div className="w-16 shrink-0 text-right">
+        {f.tipo === "aberta" && (
+          <button type="button" onClick={() => remover(f)} className="text-xs font-semibold text-perdido hover:underline">Apagar</button>
+        )}
+      </div>
+    </li>
+  );
+
+  return (
+    <div className="flex flex-col gap-5 px-8 py-7">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-cinza">Configuração da loja</p>
+          <h1 className="text-[28px] font-bold tracking-tight">Funil</h1>
+        </div>
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={desfazer}
+            disabled={salvando || !temMudanca}
+            className="h-11 rounded-lg border border-linha bg-white px-4 text-sm font-semibold text-texto disabled:opacity-50"
+          >
+            Desfazer alterações
+          </button>
+          <BotaoPrincipal onClick={salvar} disabled={salvando || !temMudanca}>{salvando ? "Salvando…" : "Salvar alterações"}</BotaoPrincipal>
+        </div>
+      </header>
+
+      <Erro texto={erro} />
+      {aviso && <p role="status" className="rounded-lg bg-ganho-claro px-3 py-2 text-[13px] font-semibold text-ganho">{aviso}</p>}
+
+      <div className="flex flex-wrap items-start gap-4">
+        <section className="flex min-w-[min(100%,560px)] flex-[1.5] flex-col gap-3 rounded-xl border border-linha bg-white p-6">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-base font-bold">Etapas do funil</h2>
+            <p className="text-xs text-cinza">Alerta de parado: dias sem resposta do cliente (vazio = sem alerta)</p>
+          </div>
+          <ol className="flex flex-col gap-2">
+            {abertas.map((f, i) => linhaFase(f, i))}
+            {fixas.map((f) => linhaFase(f, null))}
+          </ol>
+          <button type="button" onClick={adicionar} className="h-11 rounded-lg border border-dashed border-[#c7d0dc] text-[13px] font-semibold text-azul">
+            + Adicionar etapa
+          </button>
+          <p className={`text-xs ${temMudanca ? "font-semibold text-alerta" : "text-cinza"}`}>
+            {temMudanca
+              ? "Você tem mudanças não salvas: clique em “Salvar alterações” ou em “Desfazer alterações”."
+              : "As mudanças nas etapas só valem depois de clicar em “Salvar alterações”."}
+          </p>
+        </section>
+
+        <section className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-5 rounded-xl border border-linha bg-white p-6">
+          <div>
+            <h2 className="text-base font-bold">Tags da loja</h2>
+            <p className="text-[13px] text-cinza">Criadas e apagadas na hora. A data de entrada é colocada sozinha em cada lead.</p>
+          </div>
+          {(Object.keys(GRUPOS) as Tag["grupo"][]).map((grupo) => (
+            <div key={grupo} className="flex flex-col gap-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-cinza">{GRUPOS[grupo]}</h3>
+              <ul className="flex flex-wrap gap-1.5">
+                {tags.filter((t) => t.grupo === grupo).map((t) => (
+                  <li key={t.id} className="flex items-center gap-1 rounded-full bg-[#f1f3f6] py-1 pr-1.5 pl-3 text-xs font-semibold">
+                    {t.nome}
+                    <button type="button" onClick={() => apagarTag(t)} aria-label={`Apagar tag ${t.nome}`} className="rounded-full px-1 text-cinza hover:text-perdido">×</button>
+                  </li>
+                ))}
+              </ul>
+              <form action={(form) => criarTag(grupo, form)} className="flex gap-2">
+                <input name="nome" maxLength={40} placeholder="Nova tag…" aria-label={`Nova tag de ${GRUPOS[grupo]}`}
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-linha px-3 text-[13px]" />
+                <button className="h-9 rounded-lg bg-texto px-3 text-xs font-semibold text-white">Criar</button>
+              </form>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
