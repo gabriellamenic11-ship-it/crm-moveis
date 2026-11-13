@@ -87,6 +87,23 @@ Follow-up é uma fase própria, logo depois de "Em negociação" (pedido de 2026
 - O filtro por **ambiente** e por estoque baixo continua.
 - **Pendente no Paper:** a tela ainda mostra a versão com tags soltas. Atualizar quando o limite do Paper renovar.
 
+### Catálogos de fornecedores em PDF (pedido em 2026-11-14)
+
+- Lojas com muitos fornecedores perdem tempo procurando produto em vários PDFs.
+- No Catálogo, a loja **sobe o PDF** do fornecedor e informa **fornecedor**, **título** e, se quiser, **categoria e tipo**.
+- Dá para **filtrar** por fornecedor, categoria e tipo, e **enviar ao cliente**: o catálogo entra na **conversa do lead no CRM**
+  como um cartão (título, fornecedor e "Abrir PDF"), sem link comprido no texto.
+- Na etapa 5 (WhatsApp oficial), o cliente recebe o **PDF como arquivo anexo**.
+
+### Conversas e envio pelo CRM (decidido em 2026-11-14)
+
+- "Enviar orçamento" e "Enviar ao cliente" (catálogo) colocam a mensagem na **conversa do lead dentro do CRM**, e não abrem o WhatsApp do vendedor.
+- Até ligar o WhatsApp oficial (etapa 5), as mensagens ficam "aguardando WhatsApp": **o cliente ainda não recebe**.
+  Na etapa 5, decidir o que fazer com as mensagens que ficaram esperando (enviar todas, só as recentes ou nenhuma).
+- O link "Abrir orçamento no CRM" é interno: **só a equipe vê**.
+- Na ficha ao lado da conversa ficam só a **fase** e o **vendedor responsável**; a tag de andamento repetia a fase e saiu.
+- Ideia futura: buscar texto dentro dos PDFs.
+
 ### Pontos em aberto
 
 - Como funciona o orçamento de **móveis planejados**, que não vem de um catálogo pronto (ambientes, medidas, projeto).

@@ -2,6 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  calcularOrcamento,
+  cnpjValido,
+  formatarCnpj,
   combinaBusca,
   diasDesde,
   estaParado,
@@ -47,6 +50,40 @@ test("valida e formata telefone brasileiro", () => {
   assert.equal(formatarTelefone("11987421180"), "(11) 98742-1180");
   assert.equal(formatarTelefone("1133334444"), "(11) 3333-4444");
   assert.equal(formatarTelefone("5511987421180"), "5511987421180");
+});
+
+test("orçamento: o exemplo aprovado no Paper bate centavo por centavo", () => {
+  // Sofá 4.290 com 5% + Rack 1.390 sem desconto + 2 mesas de 690 com 10%, frete 180
+  const r = calcularOrcamento(
+    [
+      { quantidade: 1, precoUnit: 4290, descontoPct: 5 },
+      { quantidade: 1, precoUnit: 1390, descontoPct: 0 },
+      { quantidade: 2, precoUnit: 690, descontoPct: 10 },
+    ],
+    0,
+    180,
+    10,
+  );
+  assert.deepEqual(r, { subtotal: 7060, descontoItens: 352.5, descontoGeral: 0, total: 6887.5, parcela: 688.75 });
+});
+
+test("orçamento: desconto geral em % vale sobre o valor já com desconto dos itens, frete fica de fora", () => {
+  const r = calcularOrcamento([{ quantidade: 1, precoUnit: 1000, descontoPct: 10 }], 10, 100);
+  assert.equal(r.descontoItens, 100);
+  assert.equal(r.descontoGeral, 90); // 10% de 900
+  assert.equal(r.total, 910); // 900 - 90 + 100
+});
+
+test("orçamento vazio dá zero e não divide por zero", () => {
+  assert.deepEqual(calcularOrcamento([], 0, 0, 0), { subtotal: 0, descontoItens: 0, descontoGeral: 0, total: 0, parcela: 0 });
+});
+
+test("valida e formata CNPJ", () => {
+  assert.equal(cnpjValido("11.222.333/0001-81"), true);
+  assert.equal(cnpjValido("11.222.333/0001-82"), false); // dígito errado
+  assert.equal(cnpjValido("11111111111111"), false); // todos iguais
+  assert.equal(cnpjValido("1122233300018"), false); // faltando dígito
+  assert.equal(formatarCnpj("11222333000181"), "11.222.333/0001-81");
 });
 
 test("escreve dia no singular e no plural", () => {

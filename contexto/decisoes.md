@@ -30,6 +30,16 @@
   Aba Contatos (lista, busca, novo contato com origem, interesse e observação). Aba Funil (renomear, reordenar,
   prazo de alerta, adicionar/apagar etapas, "Desfazer alterações") e tags da loja editáveis (tabela `tags` com RLS).
   Troca de aba com esqueleto de carregamento. Teste de isolamento ampliado (tags, fases, loja duplicada) passou.
+- **2026-11-14 — Etapa 4 aprovada (Catálogo, Orçamentos e Conversas no CRM).**
+  - Admin: Dados da empresa (razão social e CNPJ validado; só o dono altera).
+  - Catálogo: produtos com foto, SKU, estoque, preço e Categoria → Tipo, com filtros; catálogos de fornecedores em PDF
+    (pasta privada no Storage) com filtros e envio ao cliente.
+  - Orçamentos: lista, editor (itens do catálogo ou avulsos, desconto em %, frete, empresa, arquiteto, pagamento, validade),
+    numeração por loja, PDF para impressão. "Enviar orçamento" coloca na conversa do lead e leva o negócio a "Proposta enviada".
+  - Conversas (adiantada da etapa 5, sem WhatsApp): lista com filtros por tag e data, mensagens com 5 s para desfazer,
+    cartões de orçamento e catálogo, ficha com fase e vendedor. Mensagens ficam "aguardando WhatsApp" até a etapa 5.
+  - Teste de isolamento ampliado (empresas, produtos, orçamentos, catálogos, mensagens) passou.
+- A **etapa 5** passa a ser só a **conexão com o WhatsApp oficial** (enviar e receber de verdade, áudio, PDF anexo).
 
 ## Banco de dados (Supabase)
 

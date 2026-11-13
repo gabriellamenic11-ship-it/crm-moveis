@@ -362,6 +362,8 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags, membros,
           fases={fases}
           tags={tags}
           membros={membros}
+          lojaId={lojaId}
+          usuarioId={usuarioId}
           aoFechar={() => setAbertoId(null)}
           aoSalvar={(n) => {
             setNegocios((lista) => lista.map((x) => (x.id === n.id ? n : x)));

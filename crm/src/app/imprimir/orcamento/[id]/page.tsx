@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { minhaLoja } from "@/lib/loja";
+import { carregarOrcamento } from "@/lib/orcamento";
+import { FORMAS_PAGAMENTO, numeroOrcamento } from "@/lib/orcamento-tipos";
+import { calcularOrcamento, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
+import Imprimir from "./Imprimir";
+
+export const metadata: Metadata = { title: "Orçamento · Móvel CRM" };
+
+// Versão do orçamento para imprimir ou salvar em PDF (Ctrl+P → "Salvar como PDF"), sem o menu do CRM.
+async function Documento({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const loja = await minhaLoja();
+  const { orcamento: o, empresas } = await carregarOrcamento(id, loja.lojaId);
+  const empresa = empresas.find((e) => e.id === o.empresaId);
+  const parcelas = o.formaPagamento === "cartao" ? o.parcelas : 1;
+  const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
+
+  return (
+    <article className="mx-auto flex w-full max-w-[800px] flex-col gap-6 bg-white p-10 text-sm text-texto print:p-0">
+      <Imprimir />
+      <header className="flex items-start justify-between border-b-2 border-marinho pb-5">
+        <div>
+          <h1 className="text-2xl font-bold">{loja.lojaNome}</h1>
+          {empresa && (
+            <p className="text-cinza">{empresa.razaoSocial} · CNPJ {formatarCnpj(empresa.cnpj)}</p>
+          )}
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-bold uppercase tracking-widest text-cinza">Orçamento</p>
+          <p className="text-xl font-bold">{numeroOrcamento(o.numero)}</p>
+          <p className="text-cinza">Emitido em {formatarData(new Date(o.criadoEm))}</p>
+        </div>
+      </header>
+
+      <section className="grid grid-cols-2 gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-cinza">Cliente</p>
+          <p className="font-semibold">{o.clienteNome}</p>
+          {o.clienteTelefone && <p className="text-cinza">{formatarTelefone(o.clienteTelefone)}</p>}
+        </div>
+        {o.arquiteto && (
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-cinza">Arquiteto</p>
+            <p className="font-semibold">{o.arquiteto}</p>
+          </div>
+        )}
+      </section>
+
+      <table className="w-full text-left">
+        <thead className="border-b border-linha text-[11px] font-bold uppercase tracking-wider text-cinza">
+          <tr>
+            <th className="py-2">Item</th>
+            <th className="py-2 text-center">Qtd.</th>
+            <th className="py-2 text-right">Preço un.</th>
+            <th className="py-2 text-center">Desc.</th>
+            <th className="py-2 text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {o.itens.map((i) => (
+            <tr key={i.chave} className="border-b border-[#f1f3f6]">
+              <td className="py-2.5">
+                {i.descricao}
+                {i.sku && <span className="block text-xs text-cinza">SKU {i.sku}</span>}
+              </td>
+              <td className="py-2.5 text-center">{i.quantidade}</td>
+              <td className="py-2.5 text-right">{formatarReal(i.precoUnit)}</td>
+              <td className="py-2.5 text-center">{i.descontoPct ? `${i.descontoPct}%` : "—"}</td>
+              <td className="py-2.5 text-right font-semibold">{formatarReal(i.quantidade * i.precoUnit * (1 - i.descontoPct / 100))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <section className="ml-auto flex w-72 flex-col gap-1.5">
+        <div className="flex justify-between"><span className="text-cinza">Subtotal</span><span>{formatarReal(conta.subtotal)}</span></div>
+        {conta.descontoItens > 0 && <div className="flex justify-between"><span className="text-cinza">Descontos nos itens</span><span>− {formatarReal(conta.descontoItens)}</span></div>}
+        {conta.descontoGeral > 0 && (
+          <div className="flex justify-between"><span className="text-cinza">Desconto geral ({o.descontoGeralPct}%)</span><span>− {formatarReal(conta.descontoGeral)}</span></div>
+        )}
+        {o.frete > 0 && <div className="flex justify-between"><span className="text-cinza">Frete e montagem</span><span>{formatarReal(o.frete)}</span></div>}
+        <div className="mt-1 flex justify-between border-t border-texto pt-2 text-lg font-bold"><span>Total</span><span>{formatarReal(conta.total)}</span></div>
+        {parcelas > 1 && <p className="text-right text-cinza">em {parcelas}x de {formatarReal(conta.parcela)}</p>}
+      </section>
+
+      <footer className="flex flex-col gap-1 border-t border-linha pt-4 text-cinza">
+        <p><strong className="text-texto">Forma de pagamento:</strong> {FORMAS_PAGAMENTO[o.formaPagamento]}{parcelas > 1 ? ` em até ${parcelas}x` : ""}</p>
+        <p><strong className="text-texto">Validade:</strong> até {formatarData(new Date(`${o.validade}T12:00:00`))}</p>
+      </footer>
+    </article>
+  );
+}
+
+export default function ImprimirOrcamento({ params }: PageProps<"/imprimir/orcamento/[id]">) {
+  return (
+    <main className="flex-1 overflow-auto bg-fundo py-8 print:bg-white print:py-0">
+      <Suspense fallback={<p className="p-10 text-sm text-cinza">Preparando o orçamento…</p>}>
+        <Documento params={params} />
+      </Suspense>
+    </main>
+  );
+}

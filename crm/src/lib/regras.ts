@@ -45,6 +45,44 @@ export function formatarTelefone(digitos: string): string {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : digitos;
 }
 
+// ============ Orçamento ============
+
+const centavos = (valor: number) => Math.round(valor * 100) / 100;
+
+export type ItemCalculo = { quantidade: number; precoUnit: number; descontoPct: number };
+
+/**
+ * Totais do orçamento. Desconto sempre em %: primeiro o de cada item, depois o desconto geral
+ * sobre o que sobrou; o frete/montagem entra no fim, sem desconto. Valores arredondados em centavos.
+ */
+export function calcularOrcamento(itens: ItemCalculo[], descontoGeralPct: number, frete: number, parcelas = 1) {
+  const subtotal = centavos(itens.reduce((s, i) => s + i.quantidade * i.precoUnit, 0));
+  const descontoItens = centavos(itens.reduce((s, i) => s + i.quantidade * i.precoUnit * (i.descontoPct / 100), 0));
+  const descontoGeral = centavos((subtotal - descontoItens) * (descontoGeralPct / 100));
+  const total = centavos(subtotal - descontoItens - descontoGeral + frete);
+  return { subtotal, descontoItens, descontoGeral, total, parcela: centavos(total / Math.max(1, parcelas)) };
+}
+
+/** CNPJ válido: 14 dígitos com os dois dígitos verificadores corretos. */
+export function cnpjValido(cnpj: string): boolean {
+  const d = soDigitos(cnpj);
+  if (!/^\d{14}$/.test(d) || /^(\d)\1{13}$/.test(d)) return false;
+  const digito = (base: string) => {
+    const pesos = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const resto = [...base].reduce((s, c, i) => s + Number(c) * pesos[i], 0) % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  };
+  const d1 = digito(d.slice(0, 12));
+  const d2 = digito(d.slice(0, 12) + d1);
+  return d.endsWith(`${d1}${d2}`);
+}
+
+/** "12345678000195" → "12.345.678/0001-95" */
+export function formatarCnpj(digitos: string): string {
+  const m = digitos.match(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/);
+  return m ? `${m[1]}.${m[2]}.${m[3]}/${m[4]}-${m[5]}` : digitos;
+}
+
 export function textoDias(dias: number): string {
   return dias === 1 ? "1 dia" : `${dias} dias`;
 }

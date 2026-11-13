@@ -1,0 +1,356 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Erro } from "@/components/Campo";
+import FotoProduto from "@/components/FotoProduto";
+import { FORMAS_PAGAMENTO, numeroOrcamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
+import { useRouter } from "next/navigation";
+import { calcularOrcamento, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
+import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { dataDaquiA } from "@/lib/criar-orcamento";
+
+export type ProdutoBusca = { id: string; nome: string; sku: string; preco: number; estoque: number; foto: string | null };
+
+type Props = {
+  inicial: Orcamento;
+  empresas: EmpresaOrcamento[];
+  catalogo: ProdutoBusca[];
+  lojaId: string;
+  lojaNome: string;
+  usuarioId: string;
+  fasePropostaId: string | null;
+};
+
+const VALIDADES = [7, 15, 30];
+const numeroCampo = "h-8 rounded-md border border-linha bg-white px-2 text-center text-sm font-semibold";
+
+export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId }: Props) {
+  const router = useRouter();
+  const [o, setO] = useState(inicial);
+  const [busca, setBusca] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [alterado, setAlterado] = useState(false);
+
+  const mudar = (campos: Partial<Orcamento>) => {
+    setO((atual) => ({ ...atual, ...campos }));
+    setAlterado(true);
+    setAviso(null);
+  };
+  const mudarItem = (chave: string, campos: Partial<ItemOrcamento>) =>
+    mudar({ itens: o.itens.map((i) => (i.chave === chave ? { ...i, ...campos } : i)) });
+
+  const parcelas = o.formaPagamento === "cartao" ? o.parcelas : 1;
+  const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
+  const empresa = empresas.find((e) => e.id === o.empresaId);
+
+  const termo = busca.trim().toLowerCase();
+  const resultados = termo ? catalogo.filter((p) => p.nome.toLowerCase().includes(termo) || p.sku.toLowerCase().includes(termo)).slice(0, 8) : [];
+
+  function adicionarProduto(p: ProdutoBusca) {
+    mudar({ itens: [...o.itens, { chave: crypto.randomUUID(), produtoId: p.id, descricao: p.nome, sku: p.sku, quantidade: 1, precoUnit: p.preco, descontoPct: 0 }] });
+    setBusca("");
+  }
+
+  function validar(): string | null {
+    if (!o.clienteNome.trim()) return "Preencha o nome do cliente.";
+    if (o.descontoGeralPct < 0 || o.descontoGeralPct > 100) return "O desconto geral deve ser de 0% a 100%.";
+    if (o.frete < 0) return "O frete não pode ser negativo.";
+    for (const i of o.itens) {
+      if (!i.descricao.trim()) return "Todo item precisa de uma descrição.";
+      if (!Number.isInteger(i.quantidade) || i.quantidade < 1 || i.quantidade > 9999) return `Quantidade inválida em "${i.descricao}".`;
+      if (i.precoUnit < 0) return `Preço inválido em "${i.descricao}".`;
+      if (i.descontoPct < 0 || i.descontoPct > 100) return `O desconto de "${i.descricao}" deve ser de 0% a 100%.`;
+    }
+    return null;
+  }
+
+  // Salva o orçamento e troca a lista de itens pela da tela.
+  async function salvar(): Promise<boolean> {
+    const problema = validar();
+    if (problema) {
+      setErro(problema);
+      return false;
+    }
+    setSalvando(true);
+    setErro(null);
+    const supabase = supabaseNavegador();
+    const dados = {
+      cliente_nome: o.clienteNome.trim(),
+      arquiteto: o.arquiteto.trim() || null,
+      empresa_id: o.empresaId,
+      forma_pagamento: o.formaPagamento,
+      parcelas,
+      validade: o.validade,
+      desconto_geral_pct: o.descontoGeralPct,
+      frete: o.frete,
+    };
+    const passo1 = await supabase.from("orcamentos").update(dados).eq("id", o.id);
+    const passo2 = passo1.error ? passo1 : await supabase.from("orcamento_itens").delete().eq("orcamento_id", o.id);
+    const passo3 =
+      passo2.error || o.itens.length === 0
+        ? passo2
+        : await supabase.from("orcamento_itens").insert(
+            o.itens.map((i, ordem) => ({
+              loja_id: lojaId,
+              orcamento_id: o.id,
+              produto_id: i.produtoId,
+              descricao: i.descricao.trim(),
+              quantidade: i.quantidade,
+              preco_unit: i.precoUnit,
+              desconto_pct: i.descontoPct,
+              ordem,
+            })),
+          );
+    setSalvando(false);
+    if (passo3.error) {
+      setErro("Não foi possível salvar o orçamento. Confira sua internet e tente de novo.");
+      return false;
+    }
+    setAlterado(false);
+    return true;
+  }
+
+  async function enviar() {
+    if (o.itens.length === 0) return setErro("Adicione pelo menos um item antes de enviar.");
+    if (!o.contatoId) return setErro("Este orçamento não está ligado a um cliente do CRM.");
+    if (!(await salvar())) return;
+    const supabase = supabaseNavegador();
+
+    const linhas = o.itens.map((i) => {
+      const totalItem = i.quantidade * i.precoUnit * (1 - i.descontoPct / 100);
+      return `• ${i.quantidade}x ${i.descricao}${i.descontoPct ? ` (${i.descontoPct}% de desconto)` : ""}: ${formatarReal(totalItem)}`;
+    });
+    const mensagem = [
+      `Olá, ${o.clienteNome.split(" ")[0]}! Segue o orçamento ${numeroOrcamento(o.numero)} da ${lojaNome}:`,
+      "",
+      ...linhas,
+      ...(o.descontoGeralPct ? [`Desconto geral: ${o.descontoGeralPct}%`] : []),
+      ...(o.frete ? [`Frete e montagem: ${formatarReal(o.frete)}`] : []),
+      `Total: ${formatarReal(conta.total)}${parcelas > 1 ? ` (em ${parcelas}x de ${formatarReal(conta.parcela)})` : ""}`,
+      `Pagamento: ${FORMAS_PAGAMENTO[o.formaPagamento]}`,
+      `Válido até ${formatarData(new Date(`${o.validade}T12:00:00`))}.`,
+      ...(empresa ? ["", `${empresa.razaoSocial} · CNPJ ${formatarCnpj(empresa.cnpj)}`] : []),
+    ].join("\n");
+
+    // O orçamento vai para a conversa do cliente dentro do CRM.
+    const { error: erroMensagem } = await supabase
+      .from("mensagens")
+      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId });
+    if (erroMensagem) return setErro("Não foi possível enviar o orçamento para a conversa. Tente de novo.");
+
+    const agora = new Date().toISOString();
+    await supabase.from("orcamentos").update({ status: "enviado", enviado_em: agora }).eq("id", o.id);
+    // O negócio passa a ter o valor do orçamento e vai para "Proposta enviada".
+    if (o.negocioId) {
+      await supabase
+        .from("negocios")
+        .update({ valor: conta.total, ...(fasePropostaId ? { fase_id: fasePropostaId } : {}) })
+        .eq("id", o.negocioId);
+    }
+    router.push(`/conversas?contato=${o.contatoId}`);
+  }
+
+  async function baixarPdf() {
+    const aba = window.open("", "_blank");
+    if (!(await salvar())) {
+      aba?.close();
+      return;
+    }
+    if (aba) aba.location.href = `/imprimir/orcamento/${o.id}`;
+  }
+
+  return (
+    <div className="flex min-h-full flex-wrap">
+      <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-5 px-8 py-7">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-cinza">
+            <Link href="/orcamentos" className="hover:text-azul">Orçamentos</Link> › {numeroOrcamento(o.numero)}
+            {o.status === "enviado" && <span className="ml-2 rounded-full bg-ganho-claro px-2 py-0.5 text-ganho normal-case tracking-normal">Enviado</span>}
+          </p>
+          <h1 className="text-[28px] font-bold tracking-tight">{o.status === "enviado" ? "Orçamento enviado" : "Novo orçamento"}</h1>
+        </div>
+
+        <section className="flex flex-col gap-4 rounded-xl border border-linha bg-white p-4">
+          {o.clienteTelefone && (
+            <p className="text-[13px]">
+              <span className="font-bold uppercase tracking-widest text-cinza">Para o lead</span>{" "}
+              <span className="font-semibold">{inicial.clienteNome} · {formatarTelefone(o.clienteTelefone)}</span>
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-xs font-semibold">
+              Nome do cliente *
+              <input value={o.clienteNome} onChange={(e) => mudar({ clienteNome: e.target.value })} maxLength={120} className="h-10 rounded-lg border border-linha px-3 text-sm font-normal" />
+            </label>
+            <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-xs font-semibold">
+              <span>Arquiteto <span className="font-normal text-cinza">(opcional)</span></span>
+              <input value={o.arquiteto} onChange={(e) => mudar({ arquiteto: e.target.value })} maxLength={120} placeholder="Nome do arquiteto" className="h-10 rounded-lg border border-linha px-3 text-sm font-normal" />
+            </label>
+          </div>
+          <label className="flex flex-col gap-1.5 text-xs font-semibold">
+            Empresa (razão social e CNPJ)
+            {empresas.length === 0 ? (
+              <span className="rounded-lg bg-alerta-claro px-3 py-2 text-[13px] font-normal text-[#7c2d12]">
+                Nenhuma empresa cadastrada. O dono pode cadastrar em <Link href="/admin" className="font-semibold underline">Admin</Link>.
+              </span>
+            ) : (
+              <select value={o.empresaId ?? ""} onChange={(e) => mudar({ empresaId: e.target.value || null })} className="h-10 rounded-lg border border-linha bg-white px-3 text-sm font-normal">
+                <option value="">Sem empresa</option>
+                {empresas.map((e) => (
+                  <option key={e.id} value={e.id}>{e.razaoSocial} · CNPJ {formatarCnpj(e.cnpj)}</option>
+                ))}
+              </select>
+            )}
+          </label>
+        </section>
+
+        <div className="relative flex gap-2.5">
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Adicionar do catálogo: nome ou SKU…"
+            aria-label="Buscar produto no catálogo"
+            className="h-[42px] flex-1 rounded-lg border-[1.5px] border-azul bg-white px-3.5 text-sm outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => mudar({ itens: [...o.itens, { chave: crypto.randomUUID(), produtoId: null, descricao: "", sku: null, quantidade: 1, precoUnit: 0, descontoPct: 0 }] })}
+            className="h-[42px] rounded-lg border border-linha bg-white px-3.5 text-[13px] font-semibold"
+          >
+            + Item avulso
+          </button>
+          {termo && (
+            <ul className="absolute top-12 left-0 z-10 w-[calc(100%-130px)] overflow-hidden rounded-lg border border-linha bg-white shadow-lg">
+              {resultados.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => adicionarProduto(p)} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-fundo">
+                    <span className="flex items-center gap-3"><FotoProduto caminho={p.foto} nome={p.nome} tamanho={36} /><span><strong>{p.nome}</strong> <span className="text-xs text-cinza">SKU {p.sku} · {p.estoque} em estoque</span></span></span>
+                    <span className="font-semibold">{formatarReal(p.preco)}</span>
+                  </button>
+                </li>
+              ))}
+              {resultados.length === 0 && <li className="px-3.5 py-2.5 text-sm text-cinza">Nenhum produto encontrado. Use “+ Item avulso”.</li>}
+            </ul>
+          )}
+        </div>
+
+        <section className="overflow-x-auto rounded-xl border border-linha bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-fundo text-[11px] font-bold uppercase tracking-wider text-cinza">
+              <tr>
+                <th className="px-4 py-3">Produto</th>
+                <th className="w-20 px-2 py-3 text-center">Qtd.</th>
+                <th className="w-32 px-2 py-3 text-right">Preço un.</th>
+                <th className="w-24 px-2 py-3 text-center">Desc. %</th>
+                <th className="w-32 px-4 py-3 text-right">Total</th>
+                <th className="w-10" />
+              </tr>
+            </thead>
+            <tbody>
+              {o.itens.map((i) => (
+                <tr key={i.chave} className="border-t border-[#f1f3f6]">
+                  <td className="px-4 py-2.5">
+                    {i.produtoId ? (
+                      <>
+                        <p className="font-semibold">{i.descricao}</p>
+                        {i.sku && <p className="text-xs text-cinza">SKU {i.sku}</p>}
+                      </>
+                    ) : (
+                      <input value={i.descricao} onChange={(e) => mudarItem(i.chave, { descricao: e.target.value })} placeholder="Descrição do item (ex.: Cozinha planejada)" maxLength={200} aria-label="Descrição do item" className="h-8 w-full rounded-md border border-linha px-2 text-sm" />
+                    )}
+                  </td>
+                  <td className="px-2 py-2.5 text-center">
+                    <input type="number" min={1} max={9999} step={1} value={i.quantidade} onChange={(e) => mudarItem(i.chave, { quantidade: Math.trunc(Number(e.target.value)) })} aria-label={`Quantidade de ${i.descricao}`} className={`${numeroCampo} w-16`} />
+                  </td>
+                  <td className="px-2 py-2.5 text-right">
+                    <input type="number" min={0} step="0.01" value={i.precoUnit} onChange={(e) => mudarItem(i.chave, { precoUnit: Number(e.target.value) })} aria-label={`Preço de ${i.descricao}`} className={`${numeroCampo} w-28 text-right`} />
+                  </td>
+                  <td className="px-2 py-2.5 text-center">
+                    <input type="number" min={0} max={100} step="0.5" value={i.descontoPct} onChange={(e) => mudarItem(i.chave, { descontoPct: Number(e.target.value) })} aria-label={`Desconto em % de ${i.descricao}`} className={`${numeroCampo} w-16`} />
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-bold whitespace-nowrap">{formatarReal(i.quantidade * i.precoUnit * (1 - i.descontoPct / 100))}</td>
+                  <td className="pr-3 text-right">
+                    <button type="button" onClick={() => mudar({ itens: o.itens.filter((x) => x.chave !== i.chave) })} aria-label={`Remover ${i.descricao}`} className="text-lg text-cinza hover:text-perdido">×</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {o.itens.length === 0 && <p className="px-4 py-5 text-sm text-cinza">Busque um produto acima ou adicione um item avulso. Lojas de planejados podem usar item avulso por ambiente (ex.: “Cozinha planejada em MDF”).</p>}
+        </section>
+      </div>
+
+      <aside className="flex w-full flex-col gap-4 border-l border-linha bg-white px-6 py-7 lg:sticky lg:top-0 lg:h-screen lg:w-80 lg:overflow-auto">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Resumo</p>
+        <div className="flex justify-between text-sm"><span className="text-cinza">Subtotal</span><span>{formatarReal(conta.subtotal)}</span></div>
+        <div className="flex justify-between text-sm"><span className="text-cinza">Descontos nos itens</span><span className="text-ganho">− {formatarReal(conta.descontoItens)}</span></div>
+        <label className="flex items-center justify-between text-sm">
+          <span className="text-cinza">Desconto geral (%)</span>
+          <input type="number" min={0} max={100} step="0.5" value={o.descontoGeralPct} onChange={(e) => mudar({ descontoGeralPct: Number(e.target.value) })} className={`${numeroCampo} w-20`} />
+        </label>
+        {conta.descontoGeral > 0 && <p className="-mt-2 text-right text-xs text-ganho">− {formatarReal(conta.descontoGeral)}</p>}
+        <label className="flex items-center justify-between text-sm">
+          <span className="text-cinza">Frete e montagem (R$)</span>
+          <input type="number" min={0} step="0.01" value={o.frete} onChange={(e) => mudar({ frete: Number(e.target.value) })} className={`${numeroCampo} w-24`} />
+        </label>
+        <div className="flex flex-col gap-1 border-t border-linha pt-4">
+          <span className="text-[13px] text-cinza">Total</span>
+          <span className="text-[32px] font-bold tracking-tight">{formatarReal(conta.total)}</span>
+          {parcelas > 1 && <span className="text-[13px] text-cinza">ou {parcelas}x de {formatarReal(conta.parcela)}</span>}
+        </div>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-[13px] font-semibold">Forma de pagamento</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(FORMAS_PAGAMENTO) as FormaPagamento[]).map((f) => (
+              <button key={f} type="button" aria-pressed={o.formaPagamento === f} onClick={() => mudar({ formaPagamento: f })}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${o.formaPagamento === f ? "border-[1.5px] border-azul bg-azul-claro text-azul" : "border border-linha"}`}>
+                {FORMAS_PAGAMENTO[f]}
+              </button>
+            ))}
+          </div>
+          {o.formaPagamento === "cartao" && (
+            <select value={o.parcelas} onChange={(e) => mudar({ parcelas: Number(e.target.value) })} aria-label="Parcelas" className="h-9 rounded-lg border border-linha bg-white px-3 text-[13px]">
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n === 1 ? "À vista" : `Em até ${n}x sem juros`}</option>
+              ))}
+            </select>
+          )}
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-[13px] font-semibold">Validade do orçamento</legend>
+          <div className="flex gap-1.5">
+            {VALIDADES.map((d) => (
+              <button key={d} type="button" aria-pressed={o.validade === dataDaquiA(d)} onClick={() => mudar({ validade: dataDaquiA(d) })}
+                className={`h-9 flex-1 rounded-lg text-xs font-semibold ${o.validade === dataDaquiA(d) ? "border-[1.5px] border-azul bg-azul-claro text-azul" : "border border-linha"}`}>
+                {d} dias
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-cinza">Válido até {formatarData(new Date(`${o.validade}T12:00:00`))}</span>
+        </fieldset>
+
+        <Erro texto={erro} />
+        {aviso && <p role="status" className="rounded-lg bg-ganho-claro px-3 py-2 text-[13px] font-semibold text-ganho">{aviso}</p>}
+
+        <div className="mt-auto flex flex-col gap-2.5 pt-2">
+          <button type="button" onClick={enviar} disabled={salvando} className="h-11 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
+            {salvando ? "Salvando…" : "Enviar orçamento"}
+          </button>
+          <p className="text-center text-xs text-cinza">Vai para a conversa do cliente aqui no CRM. Ele recebe no WhatsApp quando a conexão for ligada (etapa 5).</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={salvar} disabled={salvando || !alterado} className="h-10 flex-1 rounded-lg border border-linha text-[13px] font-semibold disabled:opacity-50">
+              {alterado ? "Salvar" : "Salvo ✓"}
+            </button>
+            <button type="button" onClick={baixarPdf} disabled={salvando} className="h-10 flex-1 rounded-lg border border-linha text-[13px] font-semibold">Baixar PDF</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

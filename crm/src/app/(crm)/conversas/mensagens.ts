@@ -1,0 +1,32 @@
+// Formato das mensagens da conversa, usado no servidor (primeira carga) e na tela (ao trocar de conversa).
+
+export type Mensagem = {
+  id: string;
+  direcao: "saida" | "entrada";
+  tipo: "texto" | "orcamento" | "catalogo";
+  texto: string;
+  status: "aguardando_whatsapp" | "enviada" | "entregue" | "lida" | "erro";
+  criadaEm: string;
+  orcamentoId: string | null;
+  // Catálogo em PDF anexado (vai como arquivo para o cliente quando o WhatsApp estiver conectado).
+  catalogo: { titulo: string; fornecedor: string; arquivo: string } | null;
+};
+
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, criada_em, orcamento_id, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+
+export function paraMensagem(m: {
+  id: string; direcao: string; tipo: string; texto: string; status: string; criada_em: string; orcamento_id: string | null;
+  catalogo?: unknown;
+}): Mensagem {
+  return {
+    id: m.id,
+    direcao: m.direcao as Mensagem["direcao"],
+    tipo: m.tipo as Mensagem["tipo"],
+    // Mensagens antigas de catálogo tinham o link longo no texto: ele some da tela (o PDF abre pelo cartão).
+    texto: m.tipo === "catalogo" ? m.texto.replace(/\s*https?:\/\/\S+/g, "").replace(/\s*O link vale por 7 dias\./, "").trim() : m.texto,
+    status: m.status as Mensagem["status"],
+    criadaEm: m.criada_em,
+    orcamentoId: m.orcamento_id,
+    catalogo: (m.catalogo as Mensagem["catalogo"]) ?? null,
+  };
+}

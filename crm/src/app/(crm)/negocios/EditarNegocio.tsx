@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
+import { criarOrcamento } from "@/lib/criar-orcamento";
 import Gaveta, { Escolha } from "@/components/Gaveta";
 import { diasDesde, formatarTelefone, textoDias } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
@@ -12,13 +14,16 @@ type Props = {
   fases: Fase[];
   tags: Tag[];
   membros: Membro[];
+  lojaId: string;
+  usuarioId: string;
   aoSalvar: (n: Negocio) => void;
   aoApagar: (id: string) => void;
   aoFechar: () => void;
 };
 
 // Painel que abre ao clicar num cartão: editar fase, valor, tag, vendedor e observação; marcar resposta; apagar.
-export default function EditarNegocio({ negocio: n, fases, tags, membros, aoSalvar, aoApagar, aoFechar }: Props) {
+export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId, usuarioId, aoSalvar, aoApagar, aoFechar }: Props) {
+  const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [respostaRegistrada, setRespostaRegistrada] = useState(false);
@@ -63,6 +68,14 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, aoSalv
     aoSalvar({ ...n, ultimaResposta: agora });
   }
 
+  async function novoOrcamento() {
+    setEnviando(true);
+    const id = await criarOrcamento({ lojaId, negocioId: n.id, clienteNome: n.cliente, usuarioId });
+    setEnviando(false);
+    if (!id) return setErro("Não foi possível criar o orçamento. Tente de novo.");
+    router.push(`/orcamentos/${id}`);
+  }
+
   async function apagar() {
     if (!confirm(`Apagar o negócio de ${n.cliente}? Essa ação não pode ser desfeita. O contato continua salvo em Contatos.`)) return;
     setEnviando(true);
@@ -96,6 +109,15 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, aoSalv
           {respostaRegistrada ? "✓ Registrado" : "Cliente respondeu hoje"}
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={novoOrcamento}
+        disabled={enviando}
+        className="h-10 rounded-lg border-[1.5px] border-azul bg-azul-claro text-sm font-semibold text-azul"
+      >
+        + Criar orçamento para {n.cliente.split(" ")[0]}
+      </button>
 
       <form action={salvar} className="flex flex-1 flex-col gap-4">
         <Escolha rotulo="Fase" name="fase" defaultValue={n.faseId}>
