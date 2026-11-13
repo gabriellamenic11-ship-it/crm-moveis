@@ -16,6 +16,26 @@
 - **2026-11-12** — Primeiro problema a resolver: **clientes que somem depois do orçamento** (follow-up de orçamentos).
 - **2026-11-12** — Usuários: vendedores (principal) e donos da loja.
 
+## Etapas concluídas
+
+- **2026-11-13 — Etapa 1 aprovada (base do app).** Código em `crm/` (Next.js + Tailwind): menu lateral, cores aprovadas e tela Negócios
+  com 7 fases, tags, alerta de parados, kanban e lista, arrastar cartões entre fases (com rolagem automática perto da borda),
+  "mãozinha" no fundo, troca de fase pela lista e busca por nome ou telefone. Dados ainda de exemplo.
+
+## Plano de implementação (aprovado em 2026-11-12)
+
+Tecnologia sugerida: **Next.js** (site/app em React) + **Tailwind** (estilos) + **Supabase** (banco Postgres, login,
+arquivos de áudio e regras que isolam os dados de cada loja).
+
+1. **Base do app:** menu lateral, cores e telas com dados de exemplo, começando por Negócios. Roda no computador, sem nenhuma conta.
+2. **Banco e login:** lojas, usuários, papéis (dono/vendedor) e isolamento entre lojas. Precisa de conta grátis no Supabase.
+3. **Contatos, Negócios e Funil** funcionando de verdade, com tags, fases e o alerta de 3 dias.
+4. **Catálogo e Orçamentos:** Categoria → Tipo, desconto em %, dados da empresa e PDF.
+5. **Conversas com WhatsApp:** API oficial do WhatsApp Business (Meta), com áudio e 5 s para desfazer. Exige conta Meta e pode ter custo.
+6. **Dashboard, Admin e revisão de segurança** com a skill `security-audit`.
+
+Cada etapa termina com sua aprovação e uma versão salva no GitHub.
+
 ## Skills instaladas no projeto
 
 | Skill | Origem | Versão (commit) | Como foi instalada |

@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Paleta aprovada: Azul A (Marinho) — ver contexto/decisoes.md */
+@theme {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  --color-marinho: #0f2a4c;
+  --color-azul: #1f5aa6;
+  --color-azul-claro: #eaf1f9;
+  --color-texto: #0e1726;
+  --color-cinza: #5b6676;
+  --color-linha: #e3e8ef;
+  --color-fundo: #f6f8fb;
+  --color-menu-texto: #d5deea;
+  --color-menu-icone: #a9b8cc;
+  --color-alerta: #c2410c;
+  --color-alerta-claro: #fff4ed;
+  --color-ganho: #15803d;
+  --color-ganho-claro: #e8f5ec;
+  --color-perdido: #b91c1c;
+  --color-perdido-claro: #fef2f2;
+}
+
+body {
+  background: var(--color-fundo);
+  color: var(--color-texto);
+}

@@ -69,6 +69,13 @@ Follow-up é uma fase própria, logo depois de "Em negociação" (pedido de 2026
   - **Forma de pagamento:** Pix, Cartão de crédito (com número de parcelas), Boleto ou Dinheiro.
   - **Validade:** 7, 15 ou 30 dias, mostrando a data final.
 
+### Negócios: como mexer no quadro (pedidos em 2026-11-12)
+
+- **Mudar a fase arrastando o cartão** para outra coluna. Perto da borda da tela, o quadro rola sozinho.
+- **"Mãozinha":** clicar no fundo do quadro, segurar e arrastar rola para os lados.
+- Na visão **Lista**, a fase pode ser trocada numa caixinha (alternativa para teclado e celular).
+- **Busca** por nome (sem diferenciar acentos) ou por **telefone**, em qualquer formato, porque o número é único.
+
 ### Catálogo (pedido em 2026-11-12)
 
 - ~~Cada produto tem uma tag de tipo solta.~~ Substituído no mesmo dia: com muitos produtos, as tags soltas ficariam bagunçadas.

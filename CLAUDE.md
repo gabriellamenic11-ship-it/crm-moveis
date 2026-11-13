@@ -31,6 +31,14 @@ Leia esses arquivos antes de propor telas ou escrever código. Atualize-os confo
 3. **Receber minha aprovação** — só é aprovado quando eu disser claramente. Registrar em `contexto/decisoes.md`.
 4. **Implementar** — a programação **só começa depois** que eu aprovar as interfaces no Paper.
 
+## Código
+
+- O app fica em **`crm/`**: Next.js 16 (App Router, `cacheComponents` ativo) + Tailwind 4 + TypeScript.
+  Leia `crm/AGENTS.md` e a documentação em `crm/node_modules/next/dist/docs/` antes de usar APIs do Next.
+- Cores aprovadas como tokens em `crm/src/app/globals.css` (`bg-marinho`, `bg-azul`, `text-alerta`…).
+- Regras do negócio (fases, alerta de parado, formatação) em `crm/src/lib/regras.ts`, com testes em `regras.test.ts` (`npm --prefix crm test`).
+- Como abrir a prévia: `ferramentas/README.md`.
+
 ## Skills deste projeto (`.claude/skills/`)
 
 | Skill | Quando usar | Origem |
