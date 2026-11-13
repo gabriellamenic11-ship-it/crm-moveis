@@ -43,8 +43,8 @@ Detalhes de versão e instalação estão em `contexto/decisoes.md`.
 
 ## Preferências visuais
 
-- Cores: **azul e branco**. O tom de azul ainda está **em aberto**.
-- No design, mostrar **duas opções de azul aplicadas à mesma tela** no Paper para eu escolher.
+- Cores: **azul e branco**. Tom escolhido: **Azul A (Marinho)**, com menu `#0F2A4C` e destaque `#1F5AA6`
+  (paleta completa em `contexto/decisoes.md`).
 
 ## GitHub
 

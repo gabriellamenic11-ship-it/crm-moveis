@@ -7,8 +7,14 @@
 
 - **2026-11-12** — Ordem de trabalho: entender a rotina → desenhar no Paper → aprovação → implementar.
 - **2026-11-12** — Visual em **azul e branco**. Tom de azul **em aberto**: mostrar duas opções de azul na mesma tela no Paper para escolha.
+- **2026-11-12** — **Azul escolhido: Azul A (Marinho).** Menu lateral `#0F2A4C`, destaque/botões `#1F5AA6`, fundo claro `#EAF1F9`.
+  Base: branco `#FFFFFF`, texto `#0E1726`, cinza `#5B6676`, linhas `#E3E8EF`, fundo de página `#F6F8FB`.
+  Alertas: âmbar `#C2410C` ("parado"), verde `#15803D` ("ganho"). O Azul B (Cobalto) foi descartado.
 - **2026-11-12** — Código fica em repositório **privado** `crm-moveis` no GitHub; uma versão salva a cada etapa aprovada.
 - **2026-11-12** — `contexto/sobre-mim.md` fica só no computador (fora do GitHub).
+
+- **2026-11-12** — Primeiro problema a resolver: **clientes que somem depois do orçamento** (follow-up de orçamentos).
+- **2026-11-12** — Usuários: vendedores (principal) e donos da loja.
 
 ## Skills instaladas no projeto
 
@@ -23,9 +29,42 @@
 - Usar `ponytail` na implementação; `security-audit` na revisão de segurança quando houver código,
   focando em isolamento entre lojas (quem vê/altera clientes e orçamentos). Pode-se usar um segundo agente para revisar os achados.
 
+## Histórico das propostas (aprovadas em 2026-11-12, ver abaixo)
+
+**2026-11-12** — Primeira versão das telas, na página **"CRM — Telas v1"** do arquivo CRM-Moveis no Paper.
+A estrutura foi inspirada na Kommo (menu lateral, funil em kanban, conversas no centro), com visual e marca próprios.
+
+- **Opções de azul**, aplicadas à mesma tela (Negócios):
+  - `Negócios — kanban (Azul A)`, Marinho: menu `#0F2A4C`, destaque `#1F5AA6`.
+  - `Negócios — kanban (Azul B)`, Cobalto: menu `#0B2FA8`, destaque `#2F6BFF`.
+- **Demais telas** (no Azul A, até a escolha do tom): `Conversas`, `Dashboard`, `Contatos — lista`,
+  `Orçamentos — novo`, `Catálogo`, `Funil — etapas e tags`, `Admin — equipe e acessos`.
+- A tela Conversas inclui envio de áudio e a espera de 5 segundos com o botão "Desfazer".
+- **Ajustes de 2026-11-12:** Negócios com 6 fases (Perdido em vermelho); tags de andamento, origem e data;
+  filtro por tag e data e atribuição de vendedor em Conversas; Orçamentos com lead selecionado, botão
+  "Enviar orçamento" e desconto em %. Funil, Dashboard e Contatos foram alinhados às novas fases.
+- **2026-11-12** — Orçamentos ganhou: nome do cliente, arquiteto (opcional), razão social e CNPJ da empresa, forma de pagamento e validade.
+  Confirmado: a razão social e o CNPJ são **da loja**, que os passa para o cliente no orçamento.
+- **2026-11-12** — Os dados da empresa são cadastrados uma vez no **Admin** e vêm preenchidos no orçamento.
+  *Ainda não aplicado no Paper*; fazer quando o limite renovar.
+- **2026-11-12** — Catálogo ganhou o filtro por tipo de produto, a coluna "Tipo" e o painel "Novo produto" com a tag de tipo.
+- **2026-11-12** — Catálogo vai usar **Categoria → Tipo** (ex.: Mesa → Mesa de vidro) em vez de tags soltas.
+  *Ainda não aplicado no Paper* por causa do limite semanal; fazer quando o limite renovar.
+- **2026-11-12** — Nova fase **Follow-up** depois de "Em negociação" (7 fases no total), aplicada em Negócios, Funil, Dashboard e Contatos.
+
 ## Telas aprovadas
 
-_(nenhuma ainda)_
+**2026-11-12** — Aprovadas todas as telas da página "CRM — Telas v1", no Azul A (Marinho), com a liberação para começar a programar.
+Duas mudanças também foram aprovadas e entram direto no código, sem passar antes pelo Paper (limite semanal):
+o Catálogo com **Categoria → Tipo** e a seção **Dados da empresa** no Admin.
 
-| Data | Tela | Arquivo/página no Paper | Observações |
+| Data | Tela | Quadro no Paper ("CRM — Telas v1") | Observações |
 |---|---|---|---|
+| 2026-11-12 | Dashboard | `Dashboard (Azul A)` | Gráfico com 7 fases + Perdido |
+| 2026-11-12 | Conversas | `Conversas (Azul A)` | Áudio, 5 s para desfazer, filtro por tag/data, atribuir vendedor |
+| 2026-11-12 | Negócios | `Negócios — kanban (Azul A)` | 7 fases; Perdido em vermelho; tags de andamento, origem e data |
+| 2026-11-12 | Contatos | `Contatos — lista (Azul A)` | Painel "Novo contato" |
+| 2026-11-12 | Orçamentos | `Orçamentos — novo (Azul A)` | Lead, cliente, arquiteto, empresa, pagamento, validade, desconto em % |
+| 2026-11-12 | Catálogo | `Catálogo (Azul A)` | No código: Categoria → Tipo em vez de tags soltas |
+| 2026-11-12 | Funil | `Funil — etapas e tags (Azul A)` | Etapas com alerta de parado; tags |
+| 2026-11-12 | Admin | `Admin — equipe e acessos (Azul A)` | No código: + seção Dados da empresa |
