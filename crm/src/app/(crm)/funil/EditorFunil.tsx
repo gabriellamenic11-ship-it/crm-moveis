@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BotaoPrincipal, Erro } from "@/components/Campo";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
-import type { Fase, Tag } from "@/lib/tipos";
+import SeletorCor from "@/components/SeletorCor";
+import { estiloDaCor, type CorTag, type Fase, type Tag } from "@/lib/tipos";
 
 type FaseEditavel = Fase & { nova?: boolean };
 
-const GRUPOS = { andamento: "Andamento", origem: "Origem (de onde o lead veio)" } as const;
+const GRUPOS = { andamento: "Andamento", origem: "Origem (de onde o lead veio)", agencia: "Agência (quem trouxe o lead)" } as const;
 
 const COR_FIXA = { vendido: "bg-ganho", perdido: "bg-perdido" } as const;
 const CORES_ABERTAS = ["bg-[#8fb3de]", "bg-[#4f86c6]", "bg-azul", "bg-marinho", "bg-alerta"];
@@ -21,6 +22,9 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
   const [salvas, setSalvas] = useState<FaseEditavel[]>(fasesIniciais); // como estava no último "Salvar"
   const [removidas, setRemovidas] = useState<FaseEditavel[]>([]);
   const [tags, setTags] = useState(tagsIniciais);
+  const [corNova, setCorNova] = useState<CorTag>("azul"); // cor da próxima tag criada
+  const [mudandoCor, setMudandoCor] = useState<string | null>(null); // id da tag com as cores abertas
+  const salvarCor = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -107,10 +111,20 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
     const nome = String(form.get("nome")).trim();
     if (!nome) return;
     if (tags.some((t) => t.grupo === grupo && t.nome.toLowerCase() === nome.toLowerCase())) return setErro(`A tag "${nome}" já existe.`);
-    const { data, error } = await supabaseNavegador().from("tags").insert({ loja_id: lojaId, grupo, nome }).select("id, grupo, nome").single();
+    const { data, error } = await supabaseNavegador().from("tags").insert({ loja_id: lojaId, grupo, nome, ...(grupo === "andamento" ? { cor: corNova } : {}) }).select("id, grupo, nome, cor").single();
     if (error) return setErro("Não foi possível criar a tag. Tente de novo.");
     setTags((lista) => [...lista, data as Tag]);
     setErro(null);
+  }
+
+  // Muda a cor na tela na hora; salva no banco quando a pessoa para de mexer na paleta (evita salvar a cada arrasto).
+  function mudarCor(t: Tag, cor: CorTag) {
+    setTags((lista) => lista.map((x) => (x.id === t.id ? { ...x, cor } : x)));
+    if (salvarCor.current) clearTimeout(salvarCor.current);
+    salvarCor.current = setTimeout(async () => {
+      const { error } = await supabaseNavegador().from("tags").update({ cor }).eq("id", t.id);
+      if (error) setErro("Não foi possível mudar a cor. Tente de novo.");
+    }, 500);
   }
 
   async function apagarTag(t: Tag) {
@@ -212,19 +226,36 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
         <section className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-5 rounded-xl border border-linha bg-white p-6">
           <div>
             <h2 className="text-base font-bold">Tags da loja</h2>
-            <p className="text-[13px] text-cinza">Criadas e apagadas na hora. A data de entrada é colocada sozinha em cada lead.</p>
+            <p className="text-[13px] text-cinza">Criadas e apagadas na hora. Clique no nome de uma tag para mudar a cor. A data de entrada é colocada sozinha em cada lead.</p>
           </div>
           {(Object.keys(GRUPOS) as Tag["grupo"][]).map((grupo) => (
             <div key={grupo} className="flex flex-col gap-2">
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-cinza">{GRUPOS[grupo]}</h3>
               <ul className="flex flex-wrap gap-1.5">
                 {tags.filter((t) => t.grupo === grupo).map((t) => (
-                  <li key={t.id} className="flex items-center gap-1 rounded-full bg-[#f1f3f6] py-1 pr-1.5 pl-3 text-xs font-semibold">
-                    {t.nome}
+                  <li
+                    key={t.id}
+                    className={`flex items-center gap-1 rounded-full py-1 pr-1.5 pl-3 text-xs font-semibold ${grupo === "andamento" ? estiloDaCor(t.cor).className : "bg-[#f1f3f6]"}`}
+                    style={grupo === "andamento" ? estiloDaCor(t.cor).style : undefined}
+                  >
+                    {grupo === "andamento" ? (
+                      <button type="button" onClick={() => setMudandoCor(mudandoCor === t.id ? null : t.id)} title="Mudar a cor" className="hover:underline">{t.nome}</button>
+                    ) : (
+                      t.nome
+                    )}
                     <button type="button" onClick={() => apagarTag(t)} aria-label={`Apagar tag ${t.nome}`} className="rounded-full px-1 text-cinza hover:text-perdido">×</button>
                   </li>
                 ))}
               </ul>
+              {grupo === "andamento" && mudandoCor && tags.some((t) => t.id === mudandoCor) && (
+                <div className="flex flex-col gap-1.5 rounded-lg bg-fundo p-2.5">
+                  <p className="text-xs text-cinza">Cor da tag <strong className="text-texto">{tags.find((t) => t.id === mudandoCor)?.nome}</strong>:</p>
+                  <SeletorCor valor={tags.find((t) => t.id === mudandoCor)!.cor} aoMudar={(cor) => mudarCor(tags.find((t) => t.id === mudandoCor)!, cor)} />
+                </div>
+              )}
+              {grupo === "andamento" && (
+                <div className="flex items-center gap-2 text-xs text-cinza">Cor da nova tag: <SeletorCor valor={corNova} aoMudar={setCorNova} /></div>
+              )}
               <form action={(form) => criarTag(grupo, form)} className="flex gap-2">
                 <input name="nome" maxLength={40} placeholder="Nova tag…" aria-label={`Nova tag de ${GRUPOS[grupo]}`}
                   className="h-9 min-w-0 flex-1 rounded-lg border border-linha px-3 text-[13px]" />

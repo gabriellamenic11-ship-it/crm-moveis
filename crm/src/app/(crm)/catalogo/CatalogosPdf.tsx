@@ -33,6 +33,8 @@ type Comum = {
   nomeCategoria: (categoriaId: string, tipoId: string) => string;
   aoCriarCategoria: (c: Categoria) => void;
   aoCriarTipo: (t: TipoProduto) => void;
+  aoExcluirCategoria: (id: string) => void;
+  aoExcluirTipo: (id: string) => void;
 };
 
 function SubirCatalogo({ usuarioId, fornecedores, aoSubir, aoFechar, ...comum }: Comum & {
@@ -78,8 +80,8 @@ function SubirCatalogo({ usuarioId, fornecedores, aoSubir, aoFechar, ...comum }:
         loja_id: comum.lojaId,
         fornecedor,
         titulo: titulo.trim(),
-        categoria_id: categoriaId || null,
-        tipo_id: tipoId || null,
+        categoria_id: comum.categorias.some((c) => c.id === categoriaId) ? categoriaId : null,
+        tipo_id: comum.tipos.some((t) => t.id === tipoId) ? tipoId : null,
         arquivo: caminho,
         tamanho_bytes: arquivo.size,
         enviado_por: usuarioId,
@@ -255,7 +257,7 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                {p.categoriaId && <span className="rounded-full bg-azul-claro px-2 py-0.5 text-azul">{comum.nomeCategoria(p.categoriaId, p.tipoId)}</span>}
+                {comum.categorias.some((c) => c.id === p.categoriaId) && <span className="rounded-full bg-azul-claro px-2 py-0.5 text-azul">{comum.nomeCategoria(p.categoriaId, p.tipoId)}</span>}
                 <span className="rounded-full border border-linha px-2 py-0.5 text-cinza">{tamanho(p.tamanhoBytes)}</span>
                 <span className="rounded-full border border-linha px-2 py-0.5 text-cinza">{formatarData(new Date(p.criadoEm))}</span>
               </div>

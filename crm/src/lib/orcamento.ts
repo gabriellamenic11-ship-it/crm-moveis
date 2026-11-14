@@ -11,7 +11,7 @@ export async function carregarOrcamento(id: string, lojaId: string) {
       .select(
         "id, numero, negocio_id, cliente_nome, arquiteto, empresa_id, forma_pagamento, parcelas, validade, desconto_geral_pct, frete, status, enviado_em, criado_em, " +
           "negocio:negocios(contato_id, contato:contatos(telefone)), " +
-          "itens:orcamento_itens(id, produto_id, descricao, quantidade, preco_unit, desconto_pct, ordem, produto:produtos(sku))",
+          "itens:orcamento_itens(id, produto_id, descricao, quantidade, preco_unit, desconto_pct, ordem, produto:produtos(sku, foto, descricao))",
       )
       .eq("loja_id", lojaId)
       .eq("id", id)
@@ -27,7 +27,7 @@ export async function carregarOrcamento(id: string, lojaId: string) {
     forma_pagamento: FormaPagamento; parcelas: number; validade: string; desconto_geral_pct: number; frete: number;
     status: "rascunho" | "enviado"; enviado_em: string | null; criado_em: string;
     negocio: { contato_id: string; contato: { telefone: string } | null } | null;
-    itens: { id: string; produto_id: string | null; descricao: string; quantidade: number; preco_unit: number; desconto_pct: number; ordem: number; produto: { sku: string } | null }[];
+    itens: { id: string; produto_id: string | null; descricao: string; quantidade: number; preco_unit: number; desconto_pct: number; ordem: number; produto: { sku: string; foto: string | null; descricao: string | null } | null }[];
   };
 
   const orcamento: Orcamento = {
@@ -54,6 +54,8 @@ export async function carregarOrcamento(id: string, lojaId: string) {
         produtoId: i.produto_id,
         descricao: i.descricao,
         sku: i.produto?.sku ?? null,
+        foto: i.produto?.foto ?? null,
+        detalhes: i.produto?.descricao ?? null,
         quantidade: i.quantidade,
         precoUnit: Number(i.preco_unit),
         descontoPct: Number(i.desconto_pct),

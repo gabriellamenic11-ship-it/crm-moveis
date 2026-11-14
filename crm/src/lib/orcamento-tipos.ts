@@ -14,6 +14,8 @@ export type ItemOrcamento = {
   produtoId: string | null;
   descricao: string;
   sku: string | null;
+  foto?: string | null; // caminho da foto do produto no Storage (só para mostrar no PDF)
+  detalhes?: string | null; // descrição do produto no Catálogo (só para mostrar no PDF)
   quantidade: number;
   precoUnit: number;
   descontoPct: number;

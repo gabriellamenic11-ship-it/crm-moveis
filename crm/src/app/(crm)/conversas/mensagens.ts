@@ -3,19 +3,22 @@
 export type Mensagem = {
   id: string;
   direcao: "saida" | "entrada";
-  tipo: "texto" | "orcamento" | "catalogo";
+  tipo: "texto" | "orcamento" | "orcamento_pdf" | "catalogo" | "arquivo";
   texto: string;
   status: "aguardando_whatsapp" | "enviada" | "entregue" | "lida" | "erro";
   criadaEm: string;
   orcamentoId: string | null;
   // Catálogo em PDF anexado (vai como arquivo para o cliente quando o WhatsApp estiver conectado).
   catalogo: { titulo: string; fornecedor: string; arquivo: string } | null;
+  // Arquivo enviado na conversa (imagem, vídeo, PDF…), guardado na pasta privada "anexos".
+  anexo: { caminho: string; nome: string; tipo: string } | null;
 };
 
-export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, criada_em, orcamento_id, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
 
 export function paraMensagem(m: {
   id: string; direcao: string; tipo: string; texto: string; status: string; criada_em: string; orcamento_id: string | null;
+  anexo?: string | null; anexo_nome?: string | null; anexo_tipo?: string | null;
   catalogo?: unknown;
 }): Mensagem {
   return {
@@ -28,5 +31,6 @@ export function paraMensagem(m: {
     criadaEm: m.criada_em,
     orcamentoId: m.orcamento_id,
     catalogo: (m.catalogo as Mensagem["catalogo"]) ?? null,
+    anexo: m.anexo ? { caminho: m.anexo, nome: m.anexo_nome ?? "arquivo", tipo: m.anexo_tipo ?? "" } : null,
   };
 }

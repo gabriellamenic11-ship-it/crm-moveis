@@ -49,3 +49,41 @@ body {
     transition: filter 120ms ease;
   }
 }
+
+/* ============ Tema escuro ============
+   Ligado pelo botão lua/sol do Dashboard (atributo data-tema="escuro" no <html>, lembrado no navegador).
+   As cores da paleta são trocadas aqui; a tela de impressão do orçamento continua sempre clara. */
+[data-tema="escuro"] {
+  color-scheme: dark; /* campos, listas e barras de rolagem do navegador também ficam escuros */
+  --color-marinho: #0a1626;
+  --color-azul: #3d7bd0;
+  --color-azul-claro: #16304f;
+  --color-texto: #e6ebf2;
+  --color-cinza: #98a4b5;
+  --color-linha: #273345;
+  --color-fundo: #0c131d;
+  --color-alerta: #f08a4b;
+  --color-alerta-claro: #3a2213;
+  --color-ganho: #4cc37a;
+  --color-ganho-claro: #11301d;
+  --color-perdido: #f07272;
+  --color-perdido-claro: #3a1616;
+  --superficie: #151e2b; /* fundo dos cartões (o "branco" do tema claro) */
+}
+
+[data-tema="escuro"] .bg-white { background-color: var(--superficie); }
+[data-tema="escuro"] .text-marinho { color: #cfe0f5; }
+/* Tons fixos usados em algumas telas, ajustados para o fundo escuro. */
+[data-tema="escuro"] .border-\[\#f1f3f6\],
+[data-tema="escuro"] .divide-\[\#f1f3f6\] > * + * { border-color: var(--color-linha); }
+[data-tema="escuro"] .bg-\[\#f1f3f6\],
+[data-tema="escuro"] .bg-\[\#eef1f5\] { background-color: #1d2736; }
+[data-tema="escuro"] .bg-\[\#dce6f2\] { background-color: #1e3350; }
+[data-tema="escuro"] .border-\[\#c7d0dc\] { border-color: #3a475a; }
+[data-tema="escuro"] .bg-\[\#c7d0dc\] { background-color: #3a475a; }
+[data-tema="escuro"] .text-\[\#7c2d12\] { color: #f5b08a; }
+[data-tema="escuro"] .border-\[\#fad9c4\],
+[data-tema="escuro"] .border-\[\#f3c9ae\],
+[data-tema="escuro"] .border-\[\#fbd5d5\] { border-color: #5a3320; }
+[data-tema="escuro"] .bg-\[\#fff7e0\] { background-color: #33290f; }
+[data-tema="escuro"] .text-\[\#92600a\] { color: #e8c06a; }

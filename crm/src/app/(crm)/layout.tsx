@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import AvisoMensagens from "@/components/AvisoMensagens";
 import Esqueleto from "@/components/Esqueleto";
 import Menu from "@/components/Menu";
 import { minhaLoja } from "@/lib/loja";
@@ -11,6 +12,7 @@ async function MenuDaLoja() {
 export default function LayoutCrm({ children }: LayoutProps<"/">) {
   return (
     <>
+      <AvisoMensagens />
       <Suspense fallback={<nav className="w-58 shrink-0 bg-marinho" />}>
         <MenuDaLoja />
       </Suspense>

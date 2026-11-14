@@ -98,9 +98,6 @@ export default function Permissoes({ inicial, lojaId, souDono }: { inicial: Conf
         </button>
       )}
       {chave("Exportar contatos", "Mostra o botão de baixar planilha. Os contatos que o vendedor já vê na tela continuam visíveis para ele", config.exporta, (v) => salvar({ ...config, exporta: v }))}
-      <p className="flex gap-2 rounded-lg bg-azul-claro p-3 text-xs leading-5 text-marinho">
-        Os dados desta loja (clientes, conversas e orçamentos) <strong>nunca aparecem para outras lojas</strong> que usam o CRM.
-      </p>
       <Erro texto={erro} />
     </section>
   );

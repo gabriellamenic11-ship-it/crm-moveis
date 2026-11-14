@@ -26,6 +26,7 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
     const nome = String(form.get("nome")).trim();
     const telefone = soDigitos(String(form.get("telefone")));
     const origem = String(form.get("origem")) || null;
+    const agencia = String(form.get("agencia") ?? "") || null;
     const valorTexto = String(form.get("valor")).trim();
     const valor = valorTexto ? Number(valorTexto) : null;
     const nota = String(form.get("nota")).trim();
@@ -38,7 +39,7 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
     const supabase = supabaseNavegador();
 
     // O telefone é único na loja: se o cliente já existe, o novo negócio usa o mesmo contato.
-    let contato = await supabase.from("contatos").insert({ loja_id: lojaId, nome, telefone, origem }).select("id, nome, origem").single();
+    let contato = await supabase.from("contatos").insert({ loja_id: lojaId, nome, telefone, origem, agencia }).select("id, nome, origem").single();
     if (contato.error?.code === "23505") {
       contato = await supabase.from("contatos").select("id, nome, origem").eq("loja_id", lojaId).eq("telefone", telefone).single();
     }
@@ -63,7 +64,7 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
       valor,
       faseId: primeiraFase.id,
       nota,
-      andamento: null,
+      tags: [],
       vendedorId: usuarioId,
       vendedor: membros.find((m) => m.id === usuarioId)?.nome ?? null,
       entrada: negocio.data.criado_em,
@@ -82,6 +83,14 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
             <option key={t.id} value={t.nome}>{t.nome}</option>
           ))}
         </Escolha>
+        {tags.some((t) => t.grupo === "agencia") && (
+          <Escolha rotulo="Agência" name="agencia" defaultValue="">
+            <option value="">Sem agência</option>
+            {tags.filter((t) => t.grupo === "agencia").map((t) => (
+              <option key={t.id} value={t.nome}>{t.nome}</option>
+            ))}
+          </Escolha>
+        )}
         <Campo rotulo="Valor (opcional)" name="valor" type="number" min={0} step="0.01" inputMode="decimal" />
         <Campo rotulo="Observação (opcional)" name="nota" maxLength={500} placeholder="Ex.: quer cozinha e área gourmet" />
         <Erro texto={erro} />

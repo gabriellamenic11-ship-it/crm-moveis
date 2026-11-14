@@ -17,7 +17,7 @@ export default async function AdminPage() {
     supabase.from("membros").select("usuario_id, nome, papel, email").eq("loja_id", loja.lojaId).order("criado_em"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
     supabase.from("convites").select("id, email, papel, token, expira_em").eq("loja_id", loja.lojaId).is("aceito_em", null).order("criado_em", { ascending: false }),
-    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, vendedor_exporta").eq("id", loja.lojaId).single(),
+    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, vendedor_exporta, logo").eq("id", loja.lojaId).single(),
   ]);
   const falha = empresas.error ?? membros.error ?? convites.error ?? config.error;
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
@@ -41,6 +41,7 @@ export default async function AdminPage() {
           />
           <DadosEmpresa
             empresasIniciais={empresas.data.map((e): Empresa => ({ id: e.id, razaoSocial: e.razao_social, cnpj: e.cnpj }))}
+            logoInicial={config.data.logo}
             lojaId={loja.lojaId}
             souDono={souDono}
           />

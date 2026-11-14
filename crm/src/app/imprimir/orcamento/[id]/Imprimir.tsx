@@ -5,8 +5,14 @@ import { useEffect } from "react";
 // Abre a janela de impressão sozinha; lá a pessoa escolhe "Salvar como PDF". O botão some no papel/PDF.
 export default function Imprimir() {
   useEffect(() => {
-    const t = setTimeout(() => window.print(), 400); // espera a página desenhar antes de imprimir
-    return () => clearTimeout(t);
+    // Espera a página desenhar e a logo carregar antes de imprimir (senão o PDF sai sem a logo).
+    let cancelado = false;
+    const imagens = [...document.images].map((img) => img.decode().catch(() => {}));
+    const t = setTimeout(() => Promise.all(imagens).then(() => !cancelado && window.print()), 400);
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
   }, []);
 
   return (

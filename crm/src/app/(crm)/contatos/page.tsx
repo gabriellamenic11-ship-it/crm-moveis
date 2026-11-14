@@ -13,12 +13,12 @@ export default async function ContatosPage() {
   const [contatos, fases, equipe, tags] = await Promise.all([
     supabase
       .from("contatos")
-      .select("id, nome, telefone, origem, interesse, observacao, criado_em, negocios(fase_id, vendedor_id, ultima_resposta)")
+      .select("id, nome, telefone, origem, agencia, observacao, criado_em, negocios(fase_id, vendedor_id, ultima_resposta)")
       .eq("loja_id", loja.lojaId)
       .order("criado_em", { ascending: false }),
     supabase.from("fases").select("id, nome, tipo").eq("loja_id", loja.lojaId),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId),
-    supabase.from("tags").select("id, grupo, nome").eq("loja_id", loja.lojaId).eq("grupo", "origem").order("criada_em"),
+    supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["origem", "agencia"]).order("criada_em"),
   ]);
 
   if (!contatos.data || !fases.data || !equipe.data || !tags.data) {
@@ -39,7 +39,7 @@ export default async function ContatosPage() {
       nome: c.nome,
       telefone: c.telefone,
       origem: c.origem,
-      interesse: c.interesse,
+      agencia: c.agencia,
       observacao: c.observacao,
       etapa: fase?.nome ?? null,
       etapaTipo: fase?.tipo ?? null,
@@ -48,5 +48,6 @@ export default async function ContatosPage() {
     };
   });
 
-  return <ListaContatos contatosIniciais={lista} origens={tags.data as Tag[]} lojaId={loja.lojaId} lojaNome={loja.lojaNome} podeExportar={loja.podeExportar} />;
+  return <ListaContatos contatosIniciais={lista} origens={(tags.data as Tag[]).filter((t) => t.grupo === "origem")}
+      agencias={(tags.data as Tag[]).filter((t) => t.grupo === "agencia")} lojaId={loja.lojaId} lojaNome={loja.lojaNome} podeExportar={loja.podeExportar} />;
 }

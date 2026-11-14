@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Suspense } from "react";
 import { minhaLoja } from "@/lib/loja";
 import { carregarOrcamento } from "@/lib/orcamento";
 import { FORMAS_PAGAMENTO, numeroOrcamento } from "@/lib/orcamento-tipos";
+import { supabaseServidor } from "@/lib/supabase/servidor";
+import { urlFoto } from "@/lib/tipos";
 import { calcularOrcamento, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import Imprimir from "./Imprimir";
 
@@ -12,7 +15,10 @@ export const metadata: Metadata = { title: "Orçamento · Móvel CRM" };
 async function Documento({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const loja = await minhaLoja();
-  const { orcamento: o, empresas } = await carregarOrcamento(id, loja.lojaId);
+  const [{ orcamento: o, empresas }, { data: dadosLoja }] = await Promise.all([
+    carregarOrcamento(id, loja.lojaId),
+    (await supabaseServidor()).from("lojas").select("logo").eq("id", loja.lojaId).single(),
+  ]);
   const empresa = empresas.find((e) => e.id === o.empresaId);
   const parcelas = o.formaPagamento === "cartao" ? o.parcelas : 1;
   const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
@@ -21,11 +27,16 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
     <article className="mx-auto flex w-full max-w-[800px] flex-col gap-6 bg-white p-10 text-sm text-texto print:p-0">
       <Imprimir />
       <header className="flex items-start justify-between border-b-2 border-marinho pb-5">
-        <div>
-          <h1 className="text-2xl font-bold">{loja.lojaNome}</h1>
-          {empresa && (
-            <p className="text-cinza">{empresa.razaoSocial} · CNPJ {formatarCnpj(empresa.cnpj)}</p>
+        <div className="flex items-center gap-4">
+          {dadosLoja?.logo && (
+            <Image src={urlFoto(dadosLoja.logo)} alt={`Logo ${loja.lojaNome}`} width={160} height={64} loading="eager" className="h-16 w-auto max-w-40 object-contain" />
           )}
+          <div>
+            <h1 className="text-2xl font-bold">{loja.lojaNome}</h1>
+            {empresa && (
+              <p className="text-cinza">{empresa.razaoSocial} · CNPJ {formatarCnpj(empresa.cnpj)}</p>
+            )}
+          </div>
         </div>
         <div className="text-right">
           <p className="text-xs font-bold uppercase tracking-widest text-cinza">Orçamento</p>
@@ -52,9 +63,9 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
         <thead className="border-b border-linha text-[11px] font-bold uppercase tracking-wider text-cinza">
           <tr>
             <th className="py-2">Item</th>
+            <th className="py-2 pl-3">Descrição</th>
             <th className="py-2 text-center">Qtd.</th>
             <th className="py-2 text-right">Preço un.</th>
-            <th className="py-2 text-center">Desc.</th>
             <th className="py-2 text-right">Total</th>
           </tr>
         </thead>
@@ -62,12 +73,16 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
           {o.itens.map((i) => (
             <tr key={i.chave} className="border-b border-[#f1f3f6]">
               <td className="py-2.5">
-                {i.descricao}
-                {i.sku && <span className="block text-xs text-cinza">SKU {i.sku}</span>}
+                <span className="flex items-center gap-3">
+                  {i.foto && (
+                    <Image src={urlFoto(i.foto)} alt="" width={48} height={48} loading="eager" className="size-12 shrink-0 rounded-md border border-linha object-cover" />
+                  )}
+                  {i.descricao}
+                </span>
               </td>
+              <td className="max-w-60 whitespace-pre-line py-2.5 pl-3 text-xs text-cinza">{i.detalhes?.trim() || "—"}</td>
               <td className="py-2.5 text-center">{i.quantidade}</td>
               <td className="py-2.5 text-right">{formatarReal(i.precoUnit)}</td>
-              <td className="py-2.5 text-center">{i.descontoPct ? `${i.descontoPct}%` : "—"}</td>
               <td className="py-2.5 text-right font-semibold">{formatarReal(i.quantidade * i.precoUnit * (1 - i.descontoPct / 100))}</td>
             </tr>
           ))}

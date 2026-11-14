@@ -2,10 +2,10 @@
 
 ## Objetivo
 
-Um CRM para **lojas de móveis convencionais** (pronta-entrega, mostruário, catálogo) e
-**lojas de móveis planejados** (sob medida, com projeto, medição e montagem).
-Ele deve organizar clientes, atendimentos, orçamentos e o acompanhamento de cada venda,
-respeitando a rotina diferente de cada tipo de loja.
+Um CRM para lojas que vendem **produto pronto e serviço já definido**: móveis convencionais
+(pronta-entrega, mostruário, catálogo), decoração, luminárias, tapetes, cabeceiras, mesas, marmorarias,
+cortinas e materiais de construção. **Móveis planejados não são o foco** (decisão de 2026-11-14).
+Ele deve organizar clientes, atendimentos, orçamentos e o acompanhamento de cada venda.
 
 ## Como falar comigo
 
@@ -60,7 +60,8 @@ Detalhes de versão e instalação estão em `contexto/decisoes.md`.
 
 ## GitHub
 
-- Repositório **privado**: `crm-moveis`.
+- Repositório **privado**: `crm-moveis`. **Deve continuar privado sempre**: nunca torná-lo público, nem para publicar o site
+  (a hospedagem se conecta ao repositório privado).
 - Quero salvar no GitHub **uma versão a cada etapa aprovada** (um commit + envio por etapa).
 - Nunca enviar: `contexto/sobre-mim.md`, senhas, credenciais, arquivos `.env` ou configurações pessoais
   (ver `.gitignore`). Conferir a lista de arquivos antes de cada envio.

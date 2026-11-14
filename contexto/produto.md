@@ -5,8 +5,10 @@
 
 ## Modelo do produto
 
-- CRM vendido para **várias lojas** (convencionais e planejados). Cada loja é um cliente separado
-  e só enxerga os próprios dados.
+- CRM vendido para **várias lojas**. Cada loja é um cliente separado e só enxerga os próprios dados.
+- **Foco (desde 2026-11-14):** lojas de produto pronto e serviço já definido — móveis convencionais, decoração,
+  luminárias, tapetes, cabeceiras, mesas, marmorarias, cortinas e materiais de construção.
+  Móveis **planejados** (projeto sob medida) **não são mais o foco**.
 
 ## Quem vai usar o CRM no dia a dia
 
@@ -106,11 +108,12 @@ Follow-up é uma fase própria, logo depois de "Em negociação" (pedido de 2026
 
 ### Pontos em aberto
 
-- Como funciona o orçamento de **móveis planejados**, que não vem de um catálogo pronto (ambientes, medidas, projeto).
 - O vendedor também pode alterar o funil, ou só o dono? Por enquanto ficou "vendedor ou dono".
 - Ligação real com o WhatsApp: exige a API oficial do WhatsApp Business (Meta). Decidir na implementação, não afeta o desenho.
 
 ## Convencional x Planejado
+
+> **Histórico:** comparação feita no início. Desde 2026-11-14 o CRM foca só em produto pronto (coluna da esquerda).
 
 | | Móveis convencionais | Móveis planejados |
 |---|---|---|

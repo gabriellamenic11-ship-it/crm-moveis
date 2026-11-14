@@ -13,10 +13,13 @@ type Props = {
   aoMudar: (categoriaId: string, tipoId: string) => void;
   aoCriarCategoria: (c: Categoria) => void;
   aoCriarTipo: (t: TipoProduto) => void;
+  aoExcluirCategoria: (id: string) => void;
+  aoExcluirTipo: (id: string) => void;
 };
 
 // Escolha de Categoria → Tipo (ex.: Mesa → Mesa de vidro), com opção de criar uma nova na hora.
-export default function SeletorCategoria({ lojaId, categorias, tipos, categoriaId, tipoId, aoMudar, aoCriarCategoria, aoCriarTipo }: Props) {
+export default function SeletorCategoria(props: Props) {
+  const { lojaId, categorias, tipos, categoriaId, tipoId, aoMudar, aoCriarCategoria, aoCriarTipo } = props;
   const [criando, setCriando] = useState<"categoria" | "tipo" | null>(null);
   const [nome, setNome] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -46,7 +49,29 @@ export default function SeletorCategoria({ lojaId, categorias, tipos, categoriaI
     setErro(null);
   }
 
+  // Exclui a categoria (com os tipos dela) ou só o tipo escolhido. Produtos e PDFs continuam, só ficam sem categoria/tipo.
+  async function excluir(qual: "categoria" | "tipo") {
+    const id = qual === "categoria" ? categoriaId : tipoId;
+    const nomeAtual = qual === "categoria" ? categorias.find((c) => c.id === id)?.nome : tiposDaCategoria.find((t) => t.id === id)?.nome;
+    const aviso =
+      qual === "categoria"
+        ? `Excluir a categoria "${nomeAtual}" e os tipos dela? Os produtos e PDFs não são apagados: só ficam sem categoria.`
+        : `Excluir o tipo "${nomeAtual}"? Os produtos e PDFs não são apagados: só ficam sem esse tipo.`;
+    if (!id || !confirm(aviso)) return;
+    const { error } = await supabaseNavegador().from(qual === "categoria" ? "categorias" : "tipos").delete().eq("id", id);
+    if (error) return setErro(`Não foi possível excluir. Tente de novo.`);
+    setErro(null);
+    if (qual === "categoria") {
+      props.aoExcluirCategoria(id);
+      aoMudar("", "");
+    } else {
+      props.aoExcluirTipo(id);
+      aoMudar(categoriaId, "");
+    }
+  }
+
   const seletor = "h-10 min-w-0 flex-1 rounded-lg border border-linha bg-white px-3 text-sm font-normal";
+  const botaoExcluir = "h-10 shrink-0 px-1 text-xs font-semibold text-perdido hover:underline";
   const botaoNovo = "h-10 shrink-0 rounded-lg border border-dashed border-[#c7d0dc] px-3 text-xs font-semibold text-azul disabled:opacity-40";
 
   return (
@@ -61,6 +86,7 @@ export default function SeletorCategoria({ lojaId, categorias, tipos, categoriaI
             ))}
           </select>
           <button type="button" onClick={() => setCriando("categoria")} className={botaoNovo}>+ Nova</button>
+          {categoriaId && <button type="button" onClick={() => excluir("categoria")} className={botaoExcluir}>Excluir</button>}
         </div>
       </label>
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
@@ -73,9 +99,11 @@ export default function SeletorCategoria({ lojaId, categorias, tipos, categoriaI
             ))}
           </select>
           <button type="button" onClick={() => setCriando("tipo")} disabled={!categoriaId} className={botaoNovo}>+ Novo</button>
+          {tipoId && <button type="button" onClick={() => excluir("tipo")} className={botaoExcluir}>Excluir</button>}
         </div>
       </label>
 
+      {erro && !criando && <p className="text-xs text-perdido">{erro}</p>}
       {criando && (
         <div className="flex flex-col gap-2 rounded-lg bg-fundo p-3">
           <p className="text-[13px] font-semibold">

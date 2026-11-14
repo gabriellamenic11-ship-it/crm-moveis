@@ -134,7 +134,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     return true;
   }
 
-  async function enviar() {
+  async function enviar(formato: "texto" | "pdf") {
     if (o.itens.length === 0) return setErro("Adicione pelo menos um item antes de enviar.");
     if (!o.contatoId) return setErro("Este orçamento não está ligado a um cliente do CRM.");
     if (!(await salvar())) return;
@@ -144,8 +144,9 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       const totalItem = i.quantidade * i.precoUnit * (1 - i.descontoPct / 100);
       return `• ${i.quantidade}x ${i.descricao}${i.descontoPct ? ` (${i.descontoPct}% de desconto)` : ""}: ${formatarReal(totalItem)}`;
     });
-    const mensagem = [
-      `Olá, ${o.clienteNome.split(" ")[0]}! Segue o orçamento ${numeroOrcamento(o.numero)} da ${lojaNome}:`,
+    const saudacao = `Olá, ${o.clienteNome.split(" ")[0]}! Segue o orçamento ${numeroOrcamento(o.numero)} da ${lojaNome}`;
+    const mensagem = formato === "pdf" ? `${saudacao} em PDF.` : [
+      `${saudacao}:`,
       "",
       ...linhas,
       ...(o.descontoGeralPct ? [`Desconto geral: ${o.descontoGeralPct}%`] : []),
@@ -159,7 +160,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     // O orçamento vai para a conversa do cliente dentro do CRM.
     const { error: erroMensagem } = await supabase
       .from("mensagens")
-      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId });
+      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: formato === "pdf" ? "orcamento_pdf" : "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId });
     if (erroMensagem) return setErro("Não foi possível enviar o orçamento para a conversa. Tente de novo.");
 
     const agora = new Date().toISOString();
@@ -360,9 +361,15 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
         {aviso && <p role="status" className="rounded-lg bg-ganho-claro px-3 py-2 text-[13px] font-semibold text-ganho">{aviso}</p>}
 
         <div className="mt-auto flex flex-col gap-2.5 pt-2">
-          <button type="button" onClick={enviar} disabled={salvando} className="h-11 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
-            {salvando ? "Salvando…" : "Enviar orçamento"}
-          </button>
+          <p className="whitespace-nowrap text-center text-xs text-cinza">Envie o orçamento diretamente para o cliente:</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => enviar("texto")} disabled={salvando} className="h-11 flex-1 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
+              {salvando ? "Salvando…" : "Enviar em texto"}
+            </button>
+            <button type="button" onClick={() => enviar("pdf")} disabled={salvando} className="h-11 flex-1 rounded-lg border-2 border-azul text-sm font-semibold text-azul disabled:opacity-60">
+              Enviar em PDF
+            </button>
+          </div>
           <p className="text-center text-xs text-cinza">Vai para a conversa do cliente aqui no CRM. Ele recebe no WhatsApp quando a conexão for ligada (etapa 5).</p>
           <div className="flex gap-2">
             <button type="button" onClick={salvar} disabled={salvando || !alterado} className="h-10 flex-1 rounded-lg border border-linha text-[13px] font-semibold disabled:opacity-50">

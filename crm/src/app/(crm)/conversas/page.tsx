@@ -16,8 +16,8 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
     supabase
       .from("contatos")
       .select(
-        "id, nome, telefone, origem, criado_em, " +
-          "negocios(id, fase_id, valor, vendedor_id, andamento, ultima_resposta, criado_em), " +
+        "id, nome, telefone, origem, agencia, observacao, criado_em, " +
+          "negocios(id, fase_id, valor, vendedor_id, tags, ultima_resposta, criado_em), " +
           "mensagens(texto, direcao, criada_em)",
       )
       .eq("loja_id", loja.lojaId)
@@ -25,7 +25,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       .limit(1, { referencedTable: "mensagens" }),
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
-    supabase.from("tags").select("id, grupo, nome").eq("loja_id", loja.lojaId).eq("grupo", "andamento").order("criada_em"),
+    supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia"]).order("criada_em"),
   ]);
   const falha = contatos.error ?? fases.error ?? equipe.error ?? tags.error;
   if (falha || !contatos.data || !fases.data || !equipe.data || !tags.data) {
@@ -34,8 +34,8 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
 
   // shortcut: o tipo dos dados embutidos não é inferido pelo cliente sem os tipos gerados do banco.
   type Linha = {
-    id: string; nome: string; telefone: string; origem: string | null; criado_em: string;
-    negocios: { id: string; fase_id: string; valor: number | null; vendedor_id: string | null; andamento: string | null; ultima_resposta: string; criado_em: string }[];
+    id: string; nome: string; telefone: string; origem: string | null; agencia: string | null; observacao: string; criado_em: string;
+    negocios: { id: string; fase_id: string; valor: number | null; vendedor_id: string | null; tags: string[]; ultima_resposta: string; criado_em: string }[];
     mensagens: { texto: string; direcao: string; criada_em: string }[];
   };
   const lista: ContatoConversa[] = (contatos.data as unknown as Linha[]).map((c) => {
@@ -47,10 +47,12 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       nome: c.nome,
       telefone: c.telefone,
       origem: c.origem,
+      agencia: c.agencia,
+      observacao: c.observacao,
       criadoEm: c.criado_em,
       ultima: ultima ? { texto: ultima.texto, direcao: ultima.direcao, criadaEm: ultima.criada_em } : null,
       negocio: n
-        ? { id: n.id, faseId: n.fase_id, valor: n.valor == null ? null : Number(n.valor), vendedorId: n.vendedor_id, andamento: n.andamento, ultimaResposta: n.ultima_resposta }
+        ? { id: n.id, faseId: n.fase_id, valor: n.valor == null ? null : Number(n.valor), vendedorId: n.vendedor_id, tags: n.tags ?? [], ultimaResposta: n.ultima_resposta }
         : null,
     };
   });
@@ -70,9 +72,11 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       mensagensIniciais={mensagens}
       fases={fases.data.map((f): Fase => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo }))}
       membros={equipe.data.map((m): Membro => ({ id: m.usuario_id, nome: m.nome }))}
-      tagsAndamento={tags.data as Tag[]}
+      tagsAndamento={(tags.data as Tag[]).filter((t) => t.grupo === "andamento")}
+      agencias={(tags.data as Tag[]).filter((t) => t.grupo === "agencia")}
       lojaId={loja.lojaId}
       usuarioId={loja.usuarioId}
+      podeCriarTag={loja.podeEditarFunil}
     />
   );
 }

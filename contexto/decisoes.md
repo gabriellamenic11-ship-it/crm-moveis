@@ -15,6 +15,9 @@
 
 - **2026-11-12** — Primeiro problema a resolver: **clientes que somem depois do orçamento** (follow-up de orçamentos).
 - **2026-11-12** — Usuários: vendedores (principal) e donos da loja.
+- **2026-11-14** — **Novo foco do CRM:** lojas que vendem **produto pronto e serviço já definido** — móveis convencionais,
+  decoração, luminárias, tapetes, cabeceiras, mesas, marmorarias, cortinas e materiais de construção.
+  **Móveis planejados saem do foco.** O campo "Interesse" (planejado/convencional) foi retirado dos Contatos e do banco.
 
 ## Etapas concluídas
 

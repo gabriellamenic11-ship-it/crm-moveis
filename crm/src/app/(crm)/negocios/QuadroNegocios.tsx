@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import Link from "next/link";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
-import type { Fase, Membro, Negocio, Tag } from "@/lib/tipos";
+import Etiqueta from "@/components/Etiqueta";
+import { corDaTag, type Fase, type Membro, type Negocio, type Tag } from "@/lib/tipos";
 import EditarNegocio from "./EditarNegocio";
 import NovoNegocio from "./NovoNegocio";
 import {
@@ -25,21 +26,19 @@ function corDaFase(fase: Fase, posicao: number) {
   return CORES_ABERTAS[posicao % CORES_ABERTAS.length];
 }
 
-const COR_ANDAMENTO: Record<string, string> = {
-  "Primeiro contato": "bg-[#f1f3f6] text-cinza",
-  Agendado: "bg-ganho-claro text-ganho",
-  "Follow-up": "bg-alerta-claro text-alerta",
-};
+// Tags da loja (com as cores), disponíveis para os cartões sem passar de componente em componente.
+const TagsDaLoja = createContext<Tag[]>([]);
 
 type Mover = (id: string, faseId: string) => void;
 
 function Tags({ n }: { n: Negocio }) {
+  const tagsDaLoja = useContext(TagsDaLoja);
   return (
     <div className="flex flex-wrap gap-1 text-[11px] font-semibold">
       {n.origem && <span className="rounded-full bg-azul-claro px-2 py-0.5 text-azul">{n.origem}</span>}
-      {n.andamento && (
-        <span className={`rounded-full px-2 py-0.5 ${COR_ANDAMENTO[n.andamento] ?? "bg-[#f1f3f6] text-cinza"}`}>{n.andamento}</span>
-      )}
+      {n.tags.map((t) => (
+        <Etiqueta key={t} cor={corDaTag(tagsDaLoja, t)} className="rounded-full px-2 py-0.5">{t}</Etiqueta>
+      ))}
       <span className="rounded-full border border-linha px-2 py-0.5 text-cinza">{formatarData(new Date(n.entrada))}</span>
     </div>
   );
@@ -230,9 +229,11 @@ type Props = {
   membros: Membro[];
   lojaId: string;
   usuarioId: string;
+  podeCriarTag: boolean;
 };
 
-export default function QuadroNegocios({ fases, negociosIniciais, tags, membros, lojaId, usuarioId }: Props) {
+export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag }: Props) {
+  const [tags, setTags] = useState(tagsIniciais);
   const [visao, setVisao] = useState<"kanban" | "lista">("kanban");
   const [busca, setBusca] = useState("");
   const [soParados, setSoParados] = useState(false);
@@ -272,7 +273,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags, membros,
   );
 
   return (
-    <>
+    <TagsDaLoja value={tags}>
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-linha bg-white px-8 pt-7 pb-5">
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-cinza">Funil de vendas</p>
@@ -364,6 +365,8 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags, membros,
           membros={membros}
           lojaId={lojaId}
           usuarioId={usuarioId}
+          podeCriarTag={podeCriarTag}
+          aoCriarTag={(t) => setTags((l) => [...l, t])}
           aoFechar={() => setAbertoId(null)}
           aoSalvar={(n) => {
             setNegocios((lista) => lista.map((x) => (x.id === n.id ? n : x)));
@@ -376,6 +379,6 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags, membros,
           }}
         />
       )}
-    </>
+    </TagsDaLoja>
   );
 }

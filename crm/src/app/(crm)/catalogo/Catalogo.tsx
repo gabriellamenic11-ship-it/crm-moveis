@@ -35,6 +35,11 @@ export default function Catalogo(props: Props) {
     nomeCategoria,
     aoCriarCategoria: (c: Categoria) => setCategorias((l) => [...l, c].sort((a, b) => a.nome.localeCompare(b.nome))),
     aoCriarTipo: (t: TipoProduto) => setTipos((l) => [...l, t].sort((a, b) => a.nome.localeCompare(b.nome))),
+    aoExcluirCategoria: (id: string) => {
+      setCategorias((l) => l.filter((c) => c.id !== id));
+      setTipos((l) => l.filter((t) => t.categoriaId !== id));
+    },
+    aoExcluirTipo: (id: string) => setTipos((l) => l.filter((t) => t.id !== id)),
   };
 
   const botaoAba = (valor: typeof aba, rotulo: string) => (

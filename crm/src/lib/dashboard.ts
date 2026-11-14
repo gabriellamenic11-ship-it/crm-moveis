@@ -10,6 +10,7 @@ export type NegocioDash = {
   faseDesde: Date; // quando entrou na fase atual (para saber quando foi vendido)
   ultimaResposta: Date;
   origem: string | null;
+  agencia: string | null;
   cliente: string;
   contatoId: string;
 };
@@ -50,6 +51,15 @@ export function resumoDashboard(negocios: NegocioDash[], fases: FaseDash[], orca
     porVendedor.set(n.vendedorId, { vendas: atual.vendas + 1, valor: atual.valor + (n.valor ?? 0) });
   }
 
+  // Por agência: leads que chegaram no período e vendas fechadas no período ("null" = sem agência).
+  const porAgencia = new Map<string | null, { leads: number; vendas: number; valor: number }>();
+  const daAgencia = (a: string | null) => porAgencia.get(a) ?? { leads: 0, vendas: 0, valor: 0 };
+  for (const n of leadsNovos) porAgencia.set(n.agencia, { ...daAgencia(n.agencia), leads: daAgencia(n.agencia).leads + 1 });
+  for (const n of vendidos) {
+    const a = daAgencia(n.agencia);
+    porAgencia.set(n.agencia, { ...a, vendas: a.vendas + 1, valor: a.valor + (n.valor ?? 0) });
+  }
+
   return {
     vendasMes,
     vendasQuantidade: vendidos.length,
@@ -62,6 +72,7 @@ export function resumoDashboard(negocios: NegocioDash[], fases: FaseDash[], orca
     parados,
     valorEmRisco: soma(parados),
     funil: fases.map((f) => ({ ...f, quantidade: negocios.filter((n) => n.faseId === f.id).length })),
+    agencias: [...porAgencia.entries()].map(([agencia, v]) => ({ agencia, ...v })).sort((a, b) => b.valor - a.valor || b.leads - a.leads),
     equipe: [...porVendedor.entries()].map(([vendedorId, v]) => ({ vendedorId, ...v })).sort((a, b) => b.valor - a.valor),
   };
 }

@@ -12,7 +12,7 @@ export default async function FunilPage() {
 
   const [fases, tags] = await Promise.all([
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
-    supabase.from("tags").select("id, grupo, nome").eq("loja_id", loja.lojaId).order("criada_em"),
+    supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).order("criada_em"),
   ]);
   if (!fases.data || !tags.data) {
     throw new Error(`Não foi possível carregar o funil: ${(fases.error ?? tags.error)?.message}`);

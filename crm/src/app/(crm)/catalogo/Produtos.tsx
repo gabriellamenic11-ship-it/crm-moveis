@@ -35,6 +35,8 @@ type Comum = {
   nomeCategoria: (categoriaId: string, tipoId: string) => string;
   aoCriarCategoria: (c: Categoria) => void;
   aoCriarTipo: (t: TipoProduto) => void;
+  aoExcluirCategoria: (id: string) => void;
+  aoExcluirTipo: (id: string) => void;
 };
 
 function FormProduto({ produto, aoSalvar, aoApagar, aoFechar, ...comum }: Comum & {
@@ -70,8 +72,8 @@ function FormProduto({ produto, aoSalvar, aoApagar, aoFechar, ...comum }: Comum 
       nome: String(form.get("nome")).trim(),
       sku: String(form.get("sku")).trim().toUpperCase(),
       descricao: String(form.get("descricao")).trim(),
-      categoria_id: categoriaId || null,
-      tipo_id: tipoId || null,
+      categoria_id: comum.categorias.some((c) => c.id === categoriaId) ? categoriaId : null,
+      tipo_id: comum.tipos.some((t) => t.id === tipoId) ? tipoId : null,
       ambiente: String(form.get("ambiente")) || null,
       estoque,
       preco,
@@ -265,7 +267,7 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
                     </div>
                   </td>
                   <td className="px-5 py-3">
-                    {p.categoriaId ? (
+                    {comum.categorias.some((c) => c.id === p.categoriaId) ? (
                       <span className="rounded-full bg-azul-claro px-2.5 py-0.5 text-xs font-semibold text-azul">{comum.nomeCategoria(p.categoriaId, p.tipoId)}</span>
                     ) : (
                       <span className="text-cinza">—</span>

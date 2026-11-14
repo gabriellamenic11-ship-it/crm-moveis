@@ -22,6 +22,7 @@ const negocio = (p: Partial<NegocioDash>): NegocioDash => ({
   faseDesde: new Date(2026, 10, 2),
   ultimaResposta: hoje,
   origem: null,
+  agencia: null,
   cliente: "Cliente",
   contatoId: "c",
   ...p,
@@ -71,4 +72,25 @@ test("ranking da equipe pelas vendas do mês, maior valor primeiro", () => {
 test("sem vendas no mês anterior a variação fica vazia (não divide por zero)", () => {
   const r = resumoDashboard([negocio({ faseId: "fv", valor: 100, faseDesde: new Date(2026, 10, 3) })], fases, 1, nov, out, hoje);
   assert.equal(r.variacao, null);
+});
+
+test("por agência: leads chegados no mês e vendas fechadas no mês, maior valor primeiro", () => {
+  const r = resumoDashboard(
+    [
+      negocio({ agencia: "Agência A" }), // lead novo de nov
+      negocio({ agencia: "Agência A", faseId: "fv", valor: 2000, faseDesde: new Date(2026, 10, 9) }), // lead e venda em nov
+      negocio({ agencia: "Agência B", faseId: "fv", valor: 7000, faseDesde: new Date(2026, 10, 3), criadoEm: new Date(2026, 9, 20) }), // lead de out, venda em nov
+      negocio({}), // sem agência
+    ],
+    fases,
+    0,
+    nov,
+    out,
+    hoje,
+  );
+  assert.deepEqual(r.agencias, [
+    { agencia: "Agência B", leads: 0, vendas: 1, valor: 7000 },
+    { agencia: "Agência A", leads: 2, vendas: 1, valor: 2000 },
+    { agencia: null, leads: 1, vendas: 0, valor: 0 },
+  ]);
 });

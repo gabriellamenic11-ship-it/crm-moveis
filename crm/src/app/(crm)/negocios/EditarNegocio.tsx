@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
 import { criarOrcamento } from "@/lib/criar-orcamento";
+import EscolherTags from "@/components/EscolherTags";
 import Gaveta, { Escolha } from "@/components/Gaveta";
 import { diasDesde, formatarTelefone, textoDias } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
@@ -16,14 +17,17 @@ type Props = {
   membros: Membro[];
   lojaId: string;
   usuarioId: string;
+  podeCriarTag: boolean;
+  aoCriarTag: (t: Tag) => void;
   aoSalvar: (n: Negocio) => void;
   aoApagar: (id: string) => void;
   aoFechar: () => void;
 };
 
 // Painel que abre ao clicar num cartão: editar fase, valor, tag, vendedor e observação; marcar resposta; apagar.
-export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId, usuarioId, aoSalvar, aoApagar, aoFechar }: Props) {
+export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId, usuarioId, podeCriarTag, aoCriarTag, aoSalvar, aoApagar, aoFechar }: Props) {
   const router = useRouter();
+  const [tagsNegocio, setTagsNegocio] = useState(n.tags);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [respostaRegistrada, setRespostaRegistrada] = useState(false);
@@ -36,7 +40,7 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
     const mudancas = {
       fase_id: String(form.get("fase")),
       valor,
-      andamento: String(form.get("andamento")) || null,
+      tags: tagsNegocio,
       vendedor_id: String(form.get("vendedor")) || null,
       nota: String(form.get("nota")).trim(),
     };
@@ -50,7 +54,7 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
       ...n,
       faseId: mudancas.fase_id,
       valor,
-      andamento: mudancas.andamento,
+      tags: mudancas.tags,
       vendedorId: mudancas.vendedor_id,
       vendedor: membros.find((m) => m.id === mudancas.vendedor_id)?.nome ?? null,
       nota: mudancas.nota,
@@ -126,16 +130,17 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
           ))}
         </Escolha>
         <Campo rotulo="Valor" name="valor" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={n.valor ?? ""} />
-        <Escolha rotulo="Tag de andamento" name="andamento" defaultValue={n.andamento ?? ""}>
-          <option value="">Nenhuma</option>
-          {tags.filter((t) => t.grupo === "andamento").map((t) => (
-            <option key={t.id} value={t.nome}>{t.nome}</option>
-          ))}
-          {/* Mantém a tag atual visível mesmo se ela tiver sido apagada na aba Funil. */}
-          {n.andamento && !tags.some((t) => t.grupo === "andamento" && t.nome === n.andamento) && (
-            <option value={n.andamento}>{n.andamento}</option>
-          )}
-        </Escolha>
+        <div className="flex flex-col gap-1.5 text-[13px] font-semibold">
+          Tags
+          <EscolherTags
+            valor={tagsNegocio}
+            opcoes={tags.filter((t) => t.grupo === "andamento")}
+            lojaId={lojaId}
+            podeCriar={podeCriarTag}
+            aoMudar={setTagsNegocio}
+            aoCriarOpcao={aoCriarTag}
+          />
+        </div>
         <Escolha rotulo="Vendedor responsável" name="vendedor" defaultValue={n.vendedorId ?? ""}>
           <option value="">Sem responsável</option>
           {membros.map((m) => (

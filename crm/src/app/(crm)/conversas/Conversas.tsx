@@ -6,7 +6,12 @@ import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, textoDias } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
-import type { Fase, Membro, Tag } from "@/lib/tipos";
+import Etiqueta from "@/components/Etiqueta";
+import { corDaTag, type Fase, type Membro, type Tag } from "@/lib/tipos";
+import EscolherTags from "@/components/EscolherTags";
+import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
+import Anexo from "./Anexo";
+import Emojis from "./Emojis";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
 
 export type ContatoConversa = {
@@ -14,9 +19,11 @@ export type ContatoConversa = {
   nome: string;
   telefone: string;
   origem: string | null;
+  agencia: string | null;
+  observacao: string;
   criadoEm: string;
   ultima: { texto: string; direcao: string; criadaEm: string } | null;
-  negocio: { id: string; faseId: string; valor: number | null; vendedorId: string | null; andamento: string | null; ultimaResposta: string } | null;
+  negocio: { id: string; faseId: string; valor: number | null; vendedorId: string | null; tags: string[]; ultimaResposta: string } | null;
 };
 
 type Props = {
@@ -26,8 +33,10 @@ type Props = {
   fases: Fase[];
   membros: Membro[];
   tagsAndamento: Tag[];
+  agencias: Tag[];
   lojaId: string;
   usuarioId: string;
+  podeCriarTag: boolean;
 };
 
 const SEGUNDOS_PARA_DESFAZER = 5;
@@ -44,7 +53,8 @@ const nomeMes = (mes: string) => {
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento, lojaId, usuarioId }: Props) {
+export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag }: Props) {
+  const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
   const router = useRouter();
   const [contatos, setContatos] = useState(contatosIniciais);
   const [abertaId, setAbertaId] = useState(abertaInicial);
@@ -53,25 +63,50 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const [busca, setBusca] = useState("");
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
+  const [origem, setOrigem] = useState("");
+  const [agencia, setAgencia] = useState("");
   const [texto, setTexto] = useState("");
   const [pendente, setPendente] = useState<{ texto: string; segundos: number } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [criandoNegocio, setCriandoNegocio] = useState(false);
   const relogio = useRef<ReturnType<typeof setInterval> | null>(null);
   const pendenteRef = useRef<{ texto: string; contatoId: string } | null>(null);
+  const campoTexto = useRef<HTMLTextAreaElement>(null);
+  const [enviandoArquivo, setEnviandoArquivo] = useState<string | null>(null); // "Enviando arquivo 2 de 5…"
   const fimDaConversa = useRef<HTMLDivElement>(null);
   const abertaIdRef = useRef(abertaInicial); // conversa aberta quando a mensagem termina de esperar
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
+  const origens = [...new Set(contatos.map((c) => c.origem).filter((o): o is string => !!o))].sort();
   const meses = [...new Set(contatos.map((c) => mesDe(atividade(c))))].sort().reverse();
   const visiveis = contatos.filter(
-    (c) => combinaBusca(c, busca) && (!tag || c.negocio?.andamento === tag) && (!mes || mesDe(atividade(c)) === mes),
+    (c) =>
+      combinaBusca(c, busca) &&
+      (!origem || c.origem === origem) &&
+      (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes),
   );
 
   // Sempre mostra a mensagem mais nova no fim da conversa.
   useEffect(() => {
     fimDaConversa.current?.scrollIntoView({ block: "end" });
   }, [mensagens, abertaId]);
+
+  // Mensagem de cliente chegando (aviso do CRM): entra na conversa aberta e sobe o contato para o topo da lista.
+  useEffect(() => {
+    const aoChegar = (e: Event) => {
+      const linha = (e as CustomEvent).detail;
+      const m = paraMensagem(linha);
+      if (linha.contato_id === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]));
+      setContatos((lista) => {
+        const c = lista.find((x) => x.id === linha.contato_id);
+        if (!c) return lista; // contato novo: aparece ao atualizar a página
+        return [{ ...c, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } }, ...lista.filter((x) => x !== c)];
+      });
+    };
+    window.addEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
+    return () => window.removeEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
+  }, []);
 
   // Se sair da tela durante os 5 segundos, a mensagem é enviada assim mesmo (não se perde o que foi escrito).
   useEffect(
@@ -132,6 +167,64 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     }, SEGUNDOS_PARA_DESFAZER * 1000);
   }
 
+  // Coloca o emoji onde está o cursor no campo de mensagem.
+  function colocarEmoji(emoji: string) {
+    const campo = campoTexto.current;
+    const inicio = campo?.selectionStart ?? texto.length;
+    const fim = campo?.selectionEnd ?? texto.length;
+    setTexto(texto.slice(0, inicio) + emoji + texto.slice(fim));
+    requestAnimationFrame(() => {
+      campo?.focus();
+      campo?.setSelectionRange(inicio + emoji.length, inicio + emoji.length);
+    });
+  }
+
+  // Envia um ou vários arquivos (imagem, vídeo, PDF…), um por mensagem, na ordem escolhida.
+  // O texto escrito no campo vai junto como legenda do primeiro.
+  async function enviarArquivos(arquivos: File[]) {
+    if (!aberta || arquivos.length === 0) return;
+    const grandes = arquivos.filter((a) => a.size > 16 * 1024 * 1024);
+    if (grandes.length) return setErro(`Cada arquivo pode ter no máximo 16 MB. Muito grande: ${grandes.map((a) => a.name).join(", ")}.`);
+    const contatoId = aberta.id;
+    const supabase = supabaseNavegador();
+    let legenda = texto.trim();
+    setErro(null);
+    for (const [n, arquivo] of arquivos.entries()) {
+      setEnviandoArquivo(arquivos.length > 1 ? `Enviando arquivo ${n + 1} de ${arquivos.length}…` : "Enviando arquivo…");
+      const nomeLimpo = arquivo.name.normalize("NFD").replace(/[^\w.-]+/g, "_").slice(-80);
+      const caminho = `${lojaId}/${contatoId}/${crypto.randomUUID()}-${nomeLimpo}`;
+      const envio = await supabase.storage.from("anexos").upload(caminho, arquivo, { contentType: arquivo.type || undefined });
+      const { data, error } = envio.error
+        ? { data: null, error: envio.error }
+        : await supabase
+            .from("mensagens")
+            .insert({
+              loja_id: lojaId,
+              contato_id: contatoId,
+              tipo: "arquivo",
+              texto: legenda || arquivo.name.slice(0, 200),
+              anexo: caminho,
+              anexo_nome: arquivo.name.slice(0, 200),
+              anexo_tipo: (arquivo.type || "application/octet-stream").slice(0, 100),
+              enviado_por: usuarioId,
+            })
+            .select(CAMPOS_MENSAGEM)
+            .single();
+      if (error || !data) {
+        setEnviandoArquivo(null);
+        return setErro(`Não foi possível enviar "${arquivo.name}"${n ? ` (os ${n} anteriores foram enviados)` : ""}. Tente de novo.`);
+      }
+      if (legenda) {
+        setTexto("");
+        legenda = "";
+      }
+      const m = paraMensagem(data);
+      if (contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
+      setContatos((lista) => lista.map((c) => (c.id === contatoId ? { ...c, ultima: { texto: `📎 ${m.texto}`, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
+    }
+    setEnviandoArquivo(null);
+  }
+
   function desfazer() {
     if (relogio.current) clearInterval(relogio.current);
     relogio.current = null;
@@ -159,6 +252,37 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     setContatos((lista) => lista.map((c) => (c.id === aberta.id && c.negocio ? { ...c, negocio: { ...c.negocio, ...local } } : c)));
   }
 
+  // Agência que trouxe o lead: salva no contato.
+  async function mudarAgencia(valor: string | null) {
+    if (!aberta) return;
+    const { error } = await supabaseNavegador().from("contatos").update({ agencia: valor }).eq("id", aberta.id);
+    if (error) return setErro("Não foi possível salvar a agência. Tente de novo.");
+    setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, agencia: valor } : c)));
+  }
+
+  // Observações do cliente: salvas no contato quando o campo perde o foco.
+  async function salvarObservacao(texto: string) {
+    if (!aberta || texto === aberta.observacao) return;
+    const { error } = await supabaseNavegador().from("contatos").update({ observacao: texto }).eq("id", aberta.id);
+    if (error) return setErro("Não foi possível salvar as observações. Tente de novo.");
+    setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, observacao: texto } : c)));
+  }
+
+  // Contato sem negócio: cria o negócio na etapa escolhida, com quem clicou como responsável.
+  async function colocarNoFunil(faseId: string) {
+    if (!aberta || aberta.negocio) return;
+    setCriandoNegocio(true);
+    const { data, error } = await supabaseNavegador()
+      .from("negocios")
+      .insert({ loja_id: lojaId, contato_id: aberta.id, fase_id: faseId, vendedor_id: usuarioId })
+      .select("id, ultima_resposta")
+      .single();
+    setCriandoNegocio(false);
+    if (error || !data) return setErro("Não foi possível colocar no funil. Tente de novo.");
+    const negocio = { id: data.id, faseId, valor: null, vendedorId: usuarioId, tags: [] as string[], ultimaResposta: data.ultima_resposta };
+    setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, negocio } : c)));
+  }
+
   const fase = fases.find((f) => f.id === aberta?.negocio?.faseId);
   const parado = aberta?.negocio && fase ? estaParado(fase.alertaDias, new Date(aberta.negocio.ultimaResposta)) : false;
   const diasSemResposta = aberta?.negocio ? diasDesde(new Date(aberta.negocio.ultimaResposta)) : 0;
@@ -171,20 +295,31 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
         <div className="flex flex-col gap-3 px-5 pt-6 pb-4">
           <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={`${filtro} ${origem ? "border-azul bg-azul-claro text-azul" : ""}`}>
+              <option value="">Origem: todas</option>
+              {origens.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+            {agencias.length > 0 && (
+              <select value={agencia} onChange={(e) => setAgencia(e.target.value)} aria-label="Filtrar por agência" className={`${filtro} ${agencia ? "border-azul bg-azul-claro text-azul" : ""}`}>
+                <option value="">Agência: todas</option>
+                {agencias.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+                <option value="-">Sem agência</option>
+              </select>
+            )}
             <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filtrar por tag" className={`${filtro} ${tag ? "border-azul bg-azul-claro text-azul" : ""}`}>
               <option value="">Tag: todas</option>
-              {tagsAndamento.map((t) => <option key={t.id} value={t.nome}>Tag: {t.nome}</option>)}
+              {tagsAndamento.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
             </select>
             <select value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Filtrar por mês" className={`${filtro} ${mes ? "border-azul bg-azul-claro text-azul" : ""}`}>
               <option value="">Data: todas</option>
               {meses.map((m) => <option key={m} value={m}>{nomeMes(m)}</option>)}
             </select>
           </div>
-          {(tag || mes || busca) && (
+          {(origem || agencia || tag || mes || busca) && (
             <p className="flex justify-between text-xs text-cinza">
               {visiveis.length} conversa(s) com esses filtros
-              <button type="button" onClick={() => { setTag(""); setMes(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
+              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
             </p>
           )}
         </div>
@@ -207,10 +342,10 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                     <span className="truncate text-[13px] text-cinza">
                       {c.ultima ? `${c.ultima.direcao === "saida" ? "Você: " : ""}${c.ultima.texto}` : "Nenhuma mensagem ainda"}
                     </span>
-                    {(c.origem || c.negocio?.andamento) && (
+                    {(c.origem || !!c.negocio?.tags.length) && (
                       <span className="flex gap-1 pt-0.5 text-[11px] font-semibold">
                         {c.origem && <span className="rounded-full bg-white px-1.5 text-azul">{c.origem}</span>}
-                        {c.negocio?.andamento && <span className="rounded-full bg-alerta-claro px-1.5 text-alerta">{c.negocio.andamento}</span>}
+                        {c.negocio?.tags.map((t) => <Etiqueta key={t} cor={corDaTag(tagsAndamento, t)} className="rounded-full px-1.5">{t}</Etiqueta>)}
                       </span>
                     )}
                   </span>
@@ -253,11 +388,22 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                     <div className={`flex max-w-[460px] flex-col gap-1 ${minha ? "self-end items-end" : "self-start"}`}>
                       <div
                         className={`rounded-xl px-3.5 py-2.5 text-sm leading-5 whitespace-pre-wrap ${
-                          m.tipo !== "texto" ? "border-l-4 border-l-white/60" : ""
+                          m.tipo !== "texto" && m.tipo !== "arquivo" ? "border-l-4 border-l-white/60" : ""
                         } ${minha ? "rounded-br-sm bg-azul text-white" : "rounded-bl-sm border border-linha bg-white"}`}
                       >
                         {m.tipo === "orcamento" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Orçamento</p>}
-                        {m.texto}
+                        {!(m.anexo && m.texto === m.anexo.nome) && m.texto}
+                        {m.anexo && <Anexo anexo={m.anexo} />}
+                        {m.tipo === "orcamento_pdf" && m.orcamentoId && (
+                          // O PDF vai como anexo para o cliente quando o WhatsApp estiver ligado; aqui a equipe confere.
+                          <span className="mt-2 flex items-center gap-2.5 rounded-lg bg-white/15 p-2.5 whitespace-normal">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-[10px] font-bold text-perdido">PDF</span>
+                            <span className="min-w-0 flex-1 font-semibold">Orçamento em PDF</span>
+                            <a href={`/imprimir/orcamento/${m.orcamentoId}`} target="_blank" rel="noreferrer" className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-azul">
+                              Abrir PDF
+                            </a>
+                          </span>
+                        )}
                         {m.catalogo && (
                           // O PDF vai como anexo para o cliente; aqui aparece como um cartão em vez do link comprido.
                           <span className="mt-2 flex items-center gap-2.5 rounded-lg bg-white/15 p-2.5 whitespace-normal">
@@ -297,6 +443,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               <div ref={fimDaConversa} />
             </div>
 
+            {enviandoArquivo && <p role="status" className="bg-azul-claro px-6 py-2 text-[13px] font-semibold text-azul">{enviandoArquivo}</p>}
             {erro && <p role="alert" className="bg-perdido-claro px-6 py-2 text-[13px] text-perdido">{erro}</p>}
 
             <form
@@ -306,7 +453,26 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               }}
               className="flex items-end gap-2.5 border-t border-linha bg-white px-6 py-3.5"
             >
+              <Emojis aoEscolher={colocarEmoji} />
+              <label
+                title="Enviar arquivos, imagens ou vídeos (pode escolher vários)"
+                className={`flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-linha ${enviandoArquivo || pendente ? "pointer-events-none opacity-50" : ""}`}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>
+                <span className="sr-only">Enviar arquivo, imagem ou vídeo</span>
+                <input
+                  type="file"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => {
+                    const arquivos = [...(e.target.files ?? [])];
+                    e.target.value = "";
+                    enviarArquivos(arquivos);
+                  }}
+                />
+              </label>
               <textarea
+                ref={campoTexto}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={(e) => {
@@ -362,6 +528,17 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   {fases.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
                 </select>
               </div>
+              <div className="flex flex-col gap-1.5 text-[13px] text-cinza">
+                Tags
+                <EscolherTags
+                  valor={aberta.negocio.tags}
+                  opcoes={tagsAndamento}
+                  lojaId={lojaId}
+                  podeCriar={podeCriarTag}
+                  aoMudar={(tags) => mudarNegocio({ tags }, { tags })}
+                  aoCriarOpcao={(t) => setTagsAndamento((l) => [...l, t])}
+                />
+              </div>
               <label className="flex flex-col gap-1.5 text-[13px] text-cinza">
                 Vendedor responsável
                 <select
@@ -389,12 +566,53 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               </div>
             </>
           ) : (
-            <p className="text-sm text-cinza">Este contato ainda não tem negócio no funil.</p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                colocarNoFunil(String(new FormData(e.currentTarget).get("fase")));
+              }}
+              className="flex flex-col gap-2"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Negócio</p>
+              <p className="text-sm text-cinza">Este contato ainda não está no funil.</p>
+              <select name="fase" defaultValue={fases[0]?.id} aria-label="Etapa do funil" className="h-9 rounded-lg border border-linha bg-white px-2.5 text-[13px] font-semibold">
+                {fases.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+              </select>
+              <button type="submit" disabled={criandoNegocio} className="h-9 rounded-lg bg-azul text-[13px] font-semibold text-white disabled:opacity-50">
+                Colocar no funil
+              </button>
+            </form>
           )}
           <div className="flex flex-col gap-1 text-[13px]">
             <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Dados</p>
             <p className="flex justify-between"><span className="text-cinza">Origem</span><span className="font-semibold">{aberta.origem ?? "—"}</span></p>
+            {(agencias.length > 0 || aberta.agencia) && (
+              <label className="flex items-center justify-between gap-2">
+                <span className="text-cinza">Agência</span>
+                <select
+                  value={aberta.agencia ?? ""}
+                  onChange={(e) => mudarAgencia(e.target.value || null)}
+                  className="h-8 min-w-0 max-w-[150px] rounded-md border border-linha bg-white px-1.5 text-[13px] font-semibold"
+                >
+                  <option value="">Sem agência</option>
+                  {agencias.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+                  {aberta.agencia && !agencias.some((t) => t.nome === aberta.agencia) && <option value={aberta.agencia}>{aberta.agencia}</option>}
+                </select>
+              </label>
+            )}
             <p className="flex justify-between"><span className="text-cinza">Entrada</span><span className="font-semibold">{formatarData(new Date(aberta.criadoEm))}</span></p>
+            <label className="mt-2 flex flex-col gap-1.5">
+              <span className="text-cinza">Observações</span>
+              <textarea
+                key={aberta.id}
+                defaultValue={aberta.observacao}
+                onBlur={(e) => salvarObservacao(e.target.value.trim())}
+                maxLength={500}
+                rows={4}
+                placeholder="Adicione informações do cliente"
+                className="resize-y rounded-lg border border-linha bg-white px-2.5 py-2 text-[13px] leading-5"
+              />
+            </label>
           </div>
         </aside>
       )}

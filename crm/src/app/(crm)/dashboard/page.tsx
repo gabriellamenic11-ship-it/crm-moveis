@@ -4,6 +4,8 @@ import { periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "
 import { minhaLoja } from "@/lib/loja";
 import { formatarReal, textoDias } from "@/lib/regras";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import AtivarNotificacoes from "@/components/AtivarNotificacoes";
+import BotaoTema from "@/components/BotaoTema";
 import FiltrosDashboard from "./FiltrosDashboard";
 
 export const metadata: Metadata = { title: "Dashboard · Móvel CRM" };
@@ -26,10 +28,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const anterior = periodoDoMes(mes === 1 ? ano - 1 : ano, mes === 1 ? 12 : mes - 1);
   const vendedor = typeof params.vendedor === "string" ? params.vendedor : "";
 
-  const [negocios, fases, equipe, orcamentos] = await Promise.all([
+  const [negocios, fases, equipe, orcamentos, agencias] = await Promise.all([
     supabase
       .from("negocios")
-      .select("id, valor, fase_id, vendedor_id, criado_em, fase_desde, ultima_resposta, contato:contatos(id, nome, origem)")
+      .select("id, valor, fase_id, vendedor_id, criado_em, fase_desde, ultima_resposta, contato:contatos(id, nome, origem, agencia)")
       .eq("loja_id", loja.lojaId),
     supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
@@ -40,6 +42,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       .eq("status", "enviado")
       .gte("enviado_em", periodo.inicio.toISOString())
       .lt("enviado_em", periodo.fim.toISOString()),
+    supabase.from("tags").select("id", { count: "exact", head: true }).eq("loja_id", loja.lojaId).eq("grupo", "agencia"),
   ]);
   const falha = negocios.error ?? fases.error ?? equipe.error ?? orcamentos.error;
   if (falha || !negocios.data || !fases.data || !equipe.data || !orcamentos.data) {
@@ -48,7 +51,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   const lista: NegocioDash[] = negocios.data
     .map((n) => {
-      const c = n.contato as unknown as { id: string; nome: string; origem: string | null };
+      const c = n.contato as unknown as { id: string; nome: string; origem: string | null; agencia: string | null };
       return {
         id: n.id,
         valor: n.valor == null ? null : Number(n.valor),
@@ -58,6 +61,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         faseDesde: new Date(n.fase_desde),
         ultimaResposta: new Date(n.ultima_resposta),
         origem: c.origem,
+        agencia: c.agencia,
         cliente: c.nome,
         contatoId: c.id,
       };
@@ -88,8 +92,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </p>
           <h1 className="text-[28px] font-bold tracking-tight">Dashboard</h1>
         </div>
-        <FiltrosDashboard meses={meses} mes={`${ano}-${String(mes).padStart(2, "0")}`} equipe={equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome }))} vendedor={vendedor} />
+        <div className="flex items-center gap-2">
+          <FiltrosDashboard meses={meses} mes={`${ano}-${String(mes).padStart(2, "0")}`} equipe={equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome }))} vendedor={vendedor} />
+          <BotaoTema />
+        </div>
       </header>
+
+      <AtivarNotificacoes />
 
       <section className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         <div className="flex flex-col gap-2 rounded-xl border border-linha bg-white p-5">
@@ -136,6 +145,26 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               );
             })}
           </ul>
+          {((agencias.count ?? 0) > 0 || r.agencias.some((a) => a.agencia)) && (
+            <div className="flex flex-col gap-2.5 border-t border-linha pt-4">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-base font-bold">Agências no mês</h2>
+                <p className="text-xs text-cinza">leads que chegaram · vendas fechadas</p>
+              </div>
+              {r.agencias.length === 0 ? (
+                <p className="text-[13px] text-cinza">Nenhum lead nem venda neste mês ainda.</p>
+              ) : (
+                r.agencias.map((a) => (
+                  <p key={a.agencia ?? "sem"} className="flex justify-between text-[13px]">
+                    <span className={a.agencia ? "" : "text-cinza"}>{a.agencia ?? "Sem agência"}</span>
+                    <span className="text-cinza">
+                      {a.leads} lead(s) · {a.vendas} venda(s) · <strong className="text-texto">{formatarReal(a.valor)}</strong>
+                    </span>
+                  </p>
+                ))
+              )}
+            </div>
+          )}
           <div className="flex flex-col gap-2.5 border-t border-linha pt-4">
             <h2 className="text-base font-bold">Equipe no mês</h2>
             {r.equipe.length === 0 ? (

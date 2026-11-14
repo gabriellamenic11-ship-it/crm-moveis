@@ -1,15 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
 import { cnpjValido, formatarCnpj, soDigitos } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { urlFoto } from "@/lib/tipos";
 
 export type Empresa = { id: string; razaoSocial: string; cnpj: string };
 
 // Razão social e CNPJ da loja: cadastrados uma vez aqui e preenchidos sozinhos no orçamento.
-export default function DadosEmpresa({ empresasIniciais, lojaId, souDono }: { empresasIniciais: Empresa[]; lojaId: string; souDono: boolean }) {
+const PASTA_LOGO = "fotos-produtos";
+const MAX_LOGO = 2 * 1024 * 1024;
+
+type Props = { empresasIniciais: Empresa[]; logoInicial: string | null; lojaId: string; souDono: boolean };
+
+export default function DadosEmpresa({ empresasIniciais, logoInicial, lojaId, souDono }: Props) {
   const [empresas, setEmpresas] = useState(empresasIniciais);
+  const [logo, setLogo] = useState(logoInicial);
+  const [enviandoLogo, setEnviandoLogo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -35,6 +44,32 @@ export default function DadosEmpresa({ empresasIniciais, lojaId, souDono }: { em
     const { error } = await supabaseNavegador().from("empresas").delete().eq("id", e.id);
     if (error) return setErro("Não foi possível apagar. Tente de novo.");
     setEmpresas((lista) => lista.filter((x) => x.id !== e.id));
+  }
+
+  // Logo da loja (aparece no orçamento em PDF). Envia o arquivo novo, salva na loja e só então apaga o antigo.
+  async function trocarLogo(arquivo: File | null) {
+    if (arquivo && !["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) return setErro("A logo precisa ser JPG, PNG ou WEBP.");
+    if (arquivo && arquivo.size > MAX_LOGO) return setErro("A logo pode ter no máximo 2 MB.");
+    setEnviandoLogo(true);
+    setErro(null);
+    const supabase = supabaseNavegador();
+    let caminho: string | null = null;
+    if (arquivo) {
+      caminho = `${lojaId}/logo-${crypto.randomUUID()}.${arquivo.type.split("/")[1]}`;
+      const envio = await supabase.storage.from(PASTA_LOGO).upload(caminho, arquivo, { contentType: arquivo.type });
+      if (envio.error) {
+        setEnviandoLogo(false);
+        return setErro("Não foi possível enviar a logo. Tente de novo.");
+      }
+    }
+    const { error } = await supabase.from("lojas").update({ logo: caminho }).eq("id", lojaId);
+    setEnviandoLogo(false);
+    if (error) {
+      if (caminho) await supabase.storage.from(PASTA_LOGO).remove([caminho]);
+      return setErro("Não foi possível salvar a logo. Tente de novo.");
+    }
+    if (logo) await supabase.storage.from(PASTA_LOGO).remove([logo]);
+    setLogo(caminho);
   }
 
   return (
@@ -71,6 +106,37 @@ export default function DadosEmpresa({ empresasIniciais, lojaId, souDono }: { em
       ) : (
         <p className="text-[13px] text-cinza">Só o dono da loja pode alterar esses dados.</p>
       )}
+
+      <div className="flex items-center gap-4 border-t border-linha pt-4">
+        {logo ? (
+          <Image src={urlFoto(logo)} alt="Logo da loja" width={64} height={64} className="size-16 shrink-0 rounded-lg border border-linha bg-white object-contain p-1" />
+        ) : (
+          <span className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-linha text-[11px] text-cinza">Sem logo</span>
+        )}
+        <div className="flex flex-1 flex-col gap-1">
+          <p className="text-sm font-semibold">Logo da loja</p>
+          <p className="text-xs text-cinza">Aparece no orçamento em PDF, antes do nome da loja. JPG, PNG ou WEBP, até 2 MB.</p>
+          {souDono && (
+            <div className="flex items-center gap-3">
+              <label className={`cursor-pointer text-xs font-semibold text-azul hover:underline ${enviandoLogo ? "pointer-events-none opacity-50" : ""}`}>
+                {enviandoLogo ? "Enviando…" : logo ? "Trocar logo" : "Subir logo"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    trocarLogo(e.target.files?.[0] ?? null);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {logo && !enviandoLogo && (
+                <button type="button" onClick={() => trocarLogo(null)} className="text-xs font-semibold text-perdido hover:underline">Tirar logo</button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
       <Erro texto={erro} />
     </section>
   );

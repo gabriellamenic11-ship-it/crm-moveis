@@ -16,11 +16,11 @@ export default async function NegociosPage() {
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
     supabase
       .from("negocios")
-      .select("id, valor, nota, andamento, fase_id, vendedor_id, ultima_resposta, criado_em, contato:contatos(nome, telefone, origem)")
+      .select("id, valor, nota, tags, fase_id, vendedor_id, ultima_resposta, criado_em, contato:contatos(nome, telefone, origem)")
       .eq("loja_id", loja.lojaId)
       .order("criado_em", { ascending: false }),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
-    supabase.from("tags").select("id, grupo, nome").eq("loja_id", loja.lojaId).order("criada_em"),
+    supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).order("criada_em"),
   ]);
 
   if (!fases.data || !negocios.data || !equipe.data || !tags.data) {
@@ -42,7 +42,7 @@ export default async function NegociosPage() {
       valor: n.valor == null ? null : Number(n.valor),
       faseId: n.fase_id,
       nota: n.nota,
-      andamento: n.andamento,
+      tags: n.tags ?? [],
       vendedorId: n.vendedor_id,
       vendedor: n.vendedor_id ? (nomeVendedor.get(n.vendedor_id) ?? null) : null,
       entrada: n.criado_em,
@@ -58,6 +58,7 @@ export default async function NegociosPage() {
       membros={membros}
       lojaId={loja.lojaId}
       usuarioId={loja.usuarioId}
+      podeCriarTag={loja.podeEditarFunil}
     />
   );
 }
