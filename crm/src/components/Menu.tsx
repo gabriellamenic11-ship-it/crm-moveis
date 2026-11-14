@@ -73,7 +73,7 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
     <nav className="flex w-58 shrink-0 flex-col gap-7 bg-marinho px-4 py-6">
       <div className="flex items-center gap-2.5 px-2">
         <div className="flex size-8 items-center justify-center rounded-lg bg-white text-[15px] font-extrabold text-marinho">
-          M
+          L
         </div>
         <div>
           <div className="text-[15px] font-bold text-white">Lumi CRM</div>
