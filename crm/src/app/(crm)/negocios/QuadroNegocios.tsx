@@ -286,7 +286,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <input
             type="search"
             value={busca}
@@ -295,10 +295,19 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
             aria-label="Buscar cliente por nome ou telefone"
             className="h-[38px] w-full rounded-lg sm:w-64 border border-linha px-3 text-sm outline-azul"
           />
-          <div className="flex h-[38px] overflow-hidden rounded-lg border border-linha">
+          {/* Computador: os dois botões lado a lado. Celular: um botão só, que troca entre Kanban e Lista. */}
+          <div className="hidden h-[38px] overflow-hidden rounded-lg border border-linha md:flex">
             {botaoVisao("kanban", "Kanban")}
             {botaoVisao("lista", "Lista")}
           </div>
+          <button
+            type="button"
+            onClick={() => setVisao(visao === "kanban" ? "lista" : "kanban")}
+            aria-label={visao === "kanban" ? "Mostrando Kanban. Tocar para ver em lista" : "Mostrando lista. Tocar para ver em Kanban"}
+            className="flex h-[38px] min-w-20 items-center justify-center rounded-lg border border-linha bg-azul-claro px-3.5 text-[13px] font-semibold text-azul md:hidden"
+          >
+            {visao === "kanban" ? "Kanban" : "Lista"}
+          </button>
           <button
             type="button"
             onClick={() => setCriando(true)}

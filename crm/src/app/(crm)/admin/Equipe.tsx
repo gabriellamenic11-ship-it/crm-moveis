@@ -82,14 +82,15 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
 
       <ul className="flex flex-col divide-y divide-[#f1f3f6] rounded-lg border border-linha">
         {pessoas.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${p.papel === "dono" ? "bg-marinho text-white" : "bg-[#dce6f2] text-marinho"}`}>
               {iniciais(p.nome)}
             </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{p.nome}{p.id === euId && <span className="font-normal text-cinza"> (você)</span>}</p>
-              <p className="truncate text-xs text-cinza">{p.email ?? "—"}</p>
+            <div className="min-w-0 flex-1 basis-40">
+              <p className="text-sm font-semibold">{p.nome}{p.id === euId && <span className="font-normal text-cinza"> (você)</span>}</p>
+              <p className="break-all text-xs text-cinza">{p.email ?? "—"}</p>
             </div>
+            <div className="ml-12 flex items-center gap-3 sm:ml-0">
             {souDono ? (
               <select value={p.papel} onChange={(e) => mudarPapel(p, e.target.value as Pessoa["papel"])} aria-label={`Papel de ${p.nome}`} className="h-8 rounded-md border border-linha bg-white px-2 text-[13px] font-semibold">
                 <option value="dono">Dono</option>
@@ -103,6 +104,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
                 <button type="button" onClick={() => remover(p)} className="text-xs font-semibold text-perdido hover:underline">Remover</button>
               )}
             </span>
+            </div>
           </li>
         ))}
       </ul>

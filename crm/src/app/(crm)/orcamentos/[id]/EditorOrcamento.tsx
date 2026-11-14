@@ -51,7 +51,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
   const resultados = termo ? catalogo.filter((p) => p.nome.toLowerCase().includes(termo) || p.sku.toLowerCase().includes(termo)).slice(0, 8) : [];
 
   function adicionarProduto(p: ProdutoBusca) {
-    mudar({ itens: [...o.itens, { chave: crypto.randomUUID(), produtoId: p.id, descricao: p.nome, sku: p.sku, quantidade: 1, precoUnit: p.preco, descontoPct: 0 }] });
+    mudar({ itens: [...o.itens, { chave: crypto.randomUUID(), produtoId: p.id, descricao: p.nome, sku: p.sku, foto: p.foto, quantidade: 1, precoUnit: p.preco, descontoPct: 0 }] });
     setBusca("");
   }
 
@@ -277,12 +277,15 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
                 <tr key={i.chave} className="border-t border-[#f1f3f6]">
                   <td className="px-4 py-2.5">
                     {i.produtoId ? (
-                      <>
-                        <p className="font-semibold">{i.descricao}</p>
-                        {i.sku && <p className="text-xs text-cinza">SKU {i.sku}</p>}
-                      </>
+                      <span className="flex items-center gap-3">
+                        <FotoProduto caminho={i.foto ?? null} nome={i.descricao} tamanho={40} />
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{i.descricao}</span>
+                          {i.sku && <span className="block text-xs text-cinza">SKU {i.sku}</span>}
+                        </span>
+                      </span>
                     ) : (
-                      <input value={i.descricao} onChange={(e) => mudarItem(i.chave, { descricao: e.target.value })} placeholder="Descrição do item (ex.: Cozinha planejada)" maxLength={200} aria-label="Descrição do item" className="h-8 w-full rounded-md border border-linha px-2 text-sm" />
+                      <input value={i.descricao} onChange={(e) => mudarItem(i.chave, { descricao: e.target.value })} placeholder="Descrição do item (ex.: Instalação da cortina)" maxLength={200} aria-label="Descrição do item" className="h-8 w-full rounded-md border border-linha px-2 text-sm" />
                     )}
                   </td>
                   <td className="px-2 py-2.5 text-center">
