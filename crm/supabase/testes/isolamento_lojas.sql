@@ -36,7 +36,7 @@ begin
   select count(*) into n from public.fases;
   if n <> 7 then raise exception 'FALHOU: a loja A deveria ter 7 fases, tem %', n; end if;
   select count(*) into n from public.tags;
-  if n <> 7 then raise exception 'FALHOU: a loja A deveria ter 7 tags, tem %', n; end if;
+  if n <> 8 then raise exception 'FALHOU: a loja A deveria ter 8 tags (3 de andamento e 5 de origem), tem %', n; end if;
   -- Clique duplo em "Criar minha loja" não pode criar outra loja.
   if public.criar_loja('Loja Teste A de novo', 'Ana') <> loja_a then raise exception 'FALHOU: criou loja duplicada'; end if;
 
@@ -48,7 +48,7 @@ begin
   insert into public.orcamento_itens (loja_id, orcamento_id, produto_id, descricao, quantidade, preco_unit)
     values (loja_a, orcamento_a, produto_a, 'Mesa A', 1, 1000);
   select numero into n from public.orcamentos where id = orcamento_a;
-  if n <> 1 then raise exception 'FALHOU: o primeiro orçamento da loja A deveria ser o nº 1, foi %', n; end if;
+  if n <> 1000 then raise exception 'FALHOU: o primeiro orçamento da loja A deveria ser o nº 1000, foi %', n; end if;
   insert into public.catalogos_fornecedor (loja_id, fornecedor, titulo, arquivo, tamanho_bytes)
     values (loja_a, 'Fornecedor A', 'Catálogo A', loja_a::text || '/teste.pdf', 1000);
   insert into public.mensagens (loja_id, contato_id, texto, enviado_por) values (loja_a, contato_a, 'Olá, cliente A!', usuario_a);
@@ -100,6 +100,9 @@ begin
     raise exception 'FALHOU: B criou uma tag na loja A';
   exception when insufficient_privilege then null;
   end;
+  update public.tags set cor = 'vermelho' where loja_id = loja_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: B mudou a cor das tags da loja A'; end if;
 
   -- Catálogo, empresa e orçamentos da loja A ficam invisíveis para B
   select count(*) into n from public.empresas;
@@ -148,7 +151,7 @@ begin
   -- B monta o próprio orçamento: numeração começa em 1 e não pode usar produto nem negócio da loja A
   insert into public.orcamentos (loja_id, cliente_nome, validade, criado_por) values (loja_b, 'Cliente B', current_date + 7, usuario_b) returning id into orcamento_b;
   select numero into n from public.orcamentos where id = orcamento_b;
-  if n <> 1 then raise exception 'FALHOU: o primeiro orçamento da loja B deveria ser o nº 1, foi %', n; end if;
+  if n <> 1000 then raise exception 'FALHOU: o primeiro orçamento da loja B deveria ser o nº 1000, foi %', n; end if;
 
   begin
     insert into public.orcamento_itens (loja_id, orcamento_id, produto_id, descricao, quantidade, preco_unit)
@@ -212,6 +215,9 @@ begin
     raise exception 'FALHOU: o vendedor C criou tag sem permissão';
   exception when insufficient_privilege then null;
   end;
+  update public.tags set cor = 'vermelho' where loja_id = loja_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C mudou a cor das tags sem permissão'; end if;
 
   -- "Ver só os próprios leads" também esconde o cliente, a conversa e o orçamento do negócio da Ana.
   select count(*) into n from public.contatos where id = contato_a;
