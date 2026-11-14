@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
+import VerificacaoRobo, { tokenDaVerificacao, verificacaoLigada } from "@/components/VerificacaoRobo";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 // convite = token do link de convite (a pessoa entra na loja de quem convidou, sem criar loja nova).
@@ -12,11 +13,14 @@ export default function FormCadastro({ convite, emailConvite }: { convite: strin
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [emailConfirmacao, setEmailConfirmacao] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0); // muda depois de um erro, para gerar uma verificação nova
 
   async function cadastrar(form: FormData) {
     const nome = String(form.get("nome")).trim();
     const loja = convite ? "" : String(form.get("loja")).trim();
     const email = String(form.get("email")).trim();
+    const captchaToken = tokenDaVerificacao(form);
+    if (verificacaoLigada && !captchaToken) return setErro("Aguarde a verificação de segurança terminar e tente de novo.");
     setEnviando(true);
     setErro(null);
 
@@ -29,11 +33,13 @@ export default function FormCadastro({ convite, emailConvite }: { convite: strin
       options: {
         data: convite ? { nome, convite } : { nome, loja },
         emailRedirectTo: `${location.origin}/auth/callback?proximo=${encodeURIComponent(destino)}`,
+        captchaToken,
       },
     });
 
     if (error) {
       setEnviando(false);
+      setTentativa((t) => t + 1);
       setErro(error.message.includes("already") ? "Este e-mail já tem cadastro. Tente entrar." : "Não foi possível cadastrar. Confira os dados.");
       return;
     }
@@ -76,7 +82,8 @@ export default function FormCadastro({ convite, emailConvite }: { convite: strin
       {!convite && <Campo rotulo="Nome da loja" name="loja" required minLength={2} maxLength={120} />}
       <Campo rotulo="E-mail" name="email" type="email" autoComplete="email" required defaultValue={emailConvite} readOnly={!!convite && !!emailConvite} />
       <Campo rotulo="Senha (mínimo 8 caracteres)" name="senha" type="password" autoComplete="new-password" required minLength={8} />
-      <Erro texto={erro} />
+      <VerificacaoRobo key={tentativa} />
+        <Erro texto={erro} />
       <BotaoPrincipal disabled={enviando}>{enviando ? "Cadastrando…" : "Cadastrar"}</BotaoPrincipal>
       <p className="text-center text-[13px] text-cinza">
         Já tem conta? <Link href={convite ? `/entrar?convite=${convite}` : "/entrar"} className="font-semibold text-azul">Entrar</Link>
