@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import LogoLumi from "@/components/LogoLumi";
 import { ABAS } from "@/lib/abas";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
@@ -74,7 +75,7 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
   }
 
   const logo = (
-    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-[15px] font-extrabold text-marinho">L</div>
+    <LogoLumi className="h-6 w-auto shrink-0" />
   );
 
   return (
