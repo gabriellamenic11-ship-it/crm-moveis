@@ -5,7 +5,7 @@ import type { Fase, Membro, Tag } from "@/lib/tipos";
 import Conversas, { type ContatoConversa } from "./Conversas";
 import { CAMPOS_MENSAGEM, paraMensagem } from "./mensagens";
 
-export const metadata: Metadata = { title: "Conversas · Móvel CRM" };
+export const metadata: Metadata = { title: "Conversas · Lumi CRM" };
 
 export default async function ConversasPage({ searchParams }: PageProps<"/conversas">) {
   const { contato } = await searchParams;

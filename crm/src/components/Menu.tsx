@@ -76,7 +76,7 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
           M
         </div>
         <div>
-          <div className="text-[15px] font-bold text-white">Móvel CRM</div>
+          <div className="text-[15px] font-bold text-white">Lumi CRM</div>
           <div className="text-xs text-menu-icone">{lojaNome}</div>
         </div>
       </div>

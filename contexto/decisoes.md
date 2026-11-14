@@ -18,6 +18,15 @@
 - **2026-11-14** — **Novo foco do CRM:** lojas que vendem **produto pronto e serviço já definido** — móveis convencionais,
   decoração, luminárias, tapetes, cabeceiras, mesas, marmorarias, cortinas e materiais de construção.
   **Móveis planejados saem do foco.** O campo "Interesse" (planejado/convencional) foi retirado dos Contatos e do banco.
+- **2026-11-14** — **Etapa 5 (WhatsApp):** usar só a **API oficial da Meta**, com os dois modos no mesmo botão
+  "Conectar WhatsApp": **coexistência** (a loja continua usando o WhatsApp Business no celular) e **número só da API**.
+  Lojas que não conectarem continuam usando o CRM sem WhatsApp. Conexão não oficial (QR Code/WhatsApp Web) descartada
+  (risco de bloqueio do número). A empresa do CRM ("Lume") será aberta como **MEI** e vai pedir o programa
+  **Tech Provider** da Meta; enquanto a Meta analisa, a etapa 5 é programada e testada com o número de teste da Meta.
+- **2026-11-14** — Empresa do CRM: **Lumi**, aberta primeiro como MEI no nome do sócio, com a ideia de passar para **ME**
+  (mesmo CNPJ) assim que possível, com contador. Prioridade agora: **CRM no ar** para fechar a primeira loja.
+- **2026-11-14** — Nome do produto: **Lumi CRM**. Hospedagem: **Cloudflare** (Workers + OpenNext), testada no computador
+  com todas as telas funcionando; para isso o `cacheComponents` do Next.js foi desligado.
 
 ## Etapas concluídas
 

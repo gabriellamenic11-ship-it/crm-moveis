@@ -4,7 +4,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Fase, Membro, Negocio, Tag } from "@/lib/tipos";
 import QuadroNegocios from "./QuadroNegocios";
 
-export const metadata: Metadata = { title: "Negócios · Móvel CRM" };
+export const metadata: Metadata = { title: "Negócios · Lumi CRM" };
 
 // Busca fases, negócios, tags e equipe da loja. O RLS do banco garante que só vêm dados desta loja.
 export default async function NegociosPage() {

@@ -4,7 +4,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Tag } from "@/lib/tipos";
 import ListaContatos, { type Contato } from "./ListaContatos";
 
-export const metadata: Metadata = { title: "Contatos · Móvel CRM" };
+export const metadata: Metadata = { title: "Contatos · Lumi CRM" };
 
 export default async function ContatosPage() {
   const loja = await minhaLoja();

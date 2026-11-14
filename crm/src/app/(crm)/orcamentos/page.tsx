@@ -4,7 +4,7 @@ import { calcularOrcamento } from "@/lib/regras";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import ListaOrcamentos, { type LeadParaOrcamento, type ResumoOrcamento } from "./ListaOrcamentos";
 
-export const metadata: Metadata = { title: "Orçamentos · Móvel CRM" };
+export const metadata: Metadata = { title: "Orçamentos · Lumi CRM" };
 
 export default async function OrcamentosPage() {
   const loja = await minhaLoja();

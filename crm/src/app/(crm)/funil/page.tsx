@@ -4,7 +4,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Fase, Tag } from "@/lib/tipos";
 import EditorFunil from "./EditorFunil";
 
-export const metadata: Metadata = { title: "Funil · Móvel CRM" };
+export const metadata: Metadata = { title: "Funil · Lumi CRM" };
 
 export default async function FunilPage() {
   const loja = await minhaLoja();

@@ -33,7 +33,8 @@ Leia esses arquivos antes de propor telas ou escrever código. Atualize-os confo
 
 ## Código
 
-- O app fica em **`crm/`**: Next.js 16 (App Router, `cacheComponents` ativo) + Tailwind 4 + TypeScript.
+- O app (**Lumi CRM**) fica em **`crm/`**: Next.js 16 (App Router) + Tailwind 4 + TypeScript.
+  `cacheComponents`/`partialPrefetching` ficam **desligados** (travavam na Cloudflare).
   Leia `crm/AGENTS.md` e a documentação em `crm/node_modules/next/dist/docs/` antes de usar APIs do Next.
 - Cores aprovadas como tokens em `crm/src/app/globals.css` (`bg-marinho`, `bg-azul`, `text-alerta`…).
 - Regras do negócio (fases, alerta de parado, formatação) em `crm/src/lib/regras.ts`, com testes em `regras.test.ts` (`npm --prefix crm test`).
@@ -42,6 +43,8 @@ Leia esses arquivos antes de propor telas ou escrever código. Atualize-os confo
   Depois de mudar permissões, rodar `crm/supabase/testes/isolamento_lojas.sql` (resultado esperado: "Success").
 - Chaves em `crm/.env.local` (fora do GitHub): só a publishable. Nunca usar a secret/service_role no app.
 - Como abrir a prévia: `ferramentas/README.md`.
+- Hospedagem: **Cloudflare Workers** com o adaptador OpenNext (`wrangler.jsonc`, `open-next.config.ts`).
+  Testar localmente como na Cloudflare: `npm --prefix crm run preview` (http://localhost:8787).
 
 ## Skills deste projeto (`.claude/skills/`)
 

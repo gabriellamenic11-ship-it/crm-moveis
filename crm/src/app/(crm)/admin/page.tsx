@@ -5,7 +5,7 @@ import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
 
-export const metadata: Metadata = { title: "Admin · Móvel CRM" };
+export const metadata: Metadata = { title: "Admin · Lumi CRM" };
 
 export default async function AdminPage() {
   const loja = await minhaLoja();

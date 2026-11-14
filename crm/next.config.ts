@@ -7,8 +7,8 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/fotos-produtos/**`)],
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents e partialPrefetching ficam desligados: o adaptador da Cloudflare (OpenNext)
+  // travava as páginas públicas com eles ligados (teste de 2026-11-14).
   turbopack: {
     rules: {
       "*.css": {

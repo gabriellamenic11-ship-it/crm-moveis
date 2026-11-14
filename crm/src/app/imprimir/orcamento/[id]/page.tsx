@@ -9,7 +9,7 @@ import { urlFoto } from "@/lib/tipos";
 import { calcularOrcamento, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import Imprimir from "./Imprimir";
 
-export const metadata: Metadata = { title: "Orçamento · Móvel CRM" };
+export const metadata: Metadata = { title: "Orçamento · Lumi CRM" };
 
 // Versão do orçamento para imprimir ou salvar em PDF (Ctrl+P → "Salvar como PDF"), sem o menu do CRM.
 async function Documento({ params }: { params: Promise<{ id: string }> }) {

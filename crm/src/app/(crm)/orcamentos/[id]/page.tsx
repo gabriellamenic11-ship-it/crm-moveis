@@ -4,7 +4,7 @@ import { carregarOrcamento } from "@/lib/orcamento";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import EditorOrcamento, { type ProdutoBusca } from "./EditorOrcamento";
 
-export const metadata: Metadata = { title: "Orçamento · Móvel CRM" };
+export const metadata: Metadata = { title: "Orçamento · Lumi CRM" };
 
 export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[id]">) {
   const { id } = await params;

@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Móvel CRM",
+  title: "Lumi CRM",
   description: "CRM para lojas de móveis convencionais e planejados",
 };
 

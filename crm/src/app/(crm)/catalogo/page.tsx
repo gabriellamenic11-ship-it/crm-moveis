@@ -6,7 +6,7 @@ import Catalogo from "./Catalogo";
 import type { Produto } from "./Produtos";
 import type { CatalogoPdf } from "./CatalogosPdf";
 
-export const metadata: Metadata = { title: "Catálogo · Móvel CRM" };
+export const metadata: Metadata = { title: "Catálogo · Lumi CRM" };
 
 export default async function CatalogoPage() {
   const loja = await minhaLoja();

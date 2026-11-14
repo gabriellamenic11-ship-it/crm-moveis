@@ -8,7 +8,7 @@ import AtivarNotificacoes from "@/components/AtivarNotificacoes";
 import BotaoTema from "@/components/BotaoTema";
 import FiltrosDashboard from "./FiltrosDashboard";
 
-export const metadata: Metadata = { title: "Dashboard · Móvel CRM" };
+export const metadata: Metadata = { title: "Dashboard · Lumi CRM" };
 
 const CORES_ABERTAS = ["bg-[#8fb3de]", "bg-[#4f86c6]", "bg-azul", "bg-marinho", "bg-alerta"];
 
