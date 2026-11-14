@@ -510,7 +510,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   Novo orçamento
                 </button>
               )}
-              <button type="button" disabled title="Gravar áudio: chega na etapa 5, com o WhatsApp" aria-label="Gravar áudio (em breve)" className="hidden size-[42px] items-center md:flex justify-center rounded-lg border border-linha">
+              <button type="button" disabled title="Gravar áudio: chega na etapa 5, com o WhatsApp" aria-label="Gravar áudio (em breve)" className="flex size-[42px] items-center justify-center rounded-lg border border-linha">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               </button>
               <button type="submit" disabled={!texto.trim() || !!pendente} aria-label="Enviar mensagem" className="ml-auto flex size-[42px] md:ml-0 items-center justify-center rounded-lg bg-azul text-white disabled:opacity-50">
