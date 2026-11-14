@@ -129,7 +129,7 @@ function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
   let posicaoAberta = 0;
   return (
     <div
-      className={`flex flex-1 gap-3 overflow-x-auto px-8 py-5 select-none ${puxando ? "cursor-grabbing" : "cursor-grab"}`}
+      className={`flex flex-1 gap-3 overflow-x-auto px-4 md:px-8 py-5 select-none ${puxando ? "cursor-grabbing" : "cursor-grab"}`}
       onDragOver={rolarPertoDaBorda}
       onPointerDown={pegarFundo}
       onPointerMove={puxarFundo}
@@ -157,7 +157,7 @@ function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
               arrastado.current = null;
             }}
             // Colunas se esticam para ocupar a tela; abaixo de 176px cada, o quadro passa a rolar para o lado.
-            className={`flex min-w-44 flex-1 flex-col gap-2.5 rounded-xl ${colunaAlvo === fase.id ? "bg-azul-claro outline-2 outline-dashed outline-azul" : ""}`}
+            className={`flex min-w-64 flex-1 flex-col gap-2.5 rounded-xl md:min-w-44 ${colunaAlvo === fase.id ? "bg-azul-claro outline-2 outline-dashed outline-azul" : ""}`}
           >
             <header className={`flex flex-col gap-1 border-b-[3px] pb-2.5 ${cor}`}>
               <div className="flex justify-between text-xs">
@@ -179,8 +179,9 @@ function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
 function Lista({ fases, negocios, mover, abrir }: PropsVisao) {
   const alertaDe = (faseId: string) => fases.find((f) => f.id === faseId)?.alertaDias ?? null;
   return (
-    <div className="px-8 py-5">
-      <table className="w-full overflow-hidden rounded-xl border border-linha bg-white text-left text-sm">
+    <div className="px-4 md:px-8 py-5">
+      <div className="overflow-x-auto rounded-xl border border-linha bg-white">
+      <table className="w-full text-left text-sm">
         <thead className="bg-fundo text-[11px] font-bold uppercase tracking-wider text-cinza">
           <tr>
             {["Cliente", "Telefone", "Fase", "Valor", "Vendedor", "Tags", "Última resposta"].map((t) => (
@@ -218,6 +219,7 @@ function Lista({ fases, negocios, mover, abrir }: PropsVisao) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -274,7 +276,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
 
   return (
     <TagsDaLoja value={tags}>
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-linha bg-white px-8 pt-7 pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-linha bg-white px-4 md:px-8 pt-7 pb-5">
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-cinza">Funil de vendas</p>
           <div className="flex items-baseline gap-3.5">
@@ -291,7 +293,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por nome ou telefone…"
             aria-label="Buscar cliente por nome ou telefone"
-            className="h-[38px] w-64 rounded-lg border border-linha px-3 text-sm outline-azul"
+            className="h-[38px] w-full rounded-lg sm:w-64 border border-linha px-3 text-sm outline-azul"
           />
           <div className="flex h-[38px] overflow-hidden rounded-lg border border-linha">
             {botaoVisao("kanban", "Kanban")}
@@ -309,14 +311,14 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
       </header>
 
       {aviso && (
-        <div role="alert" className="flex items-center gap-3 bg-perdido-claro px-8 py-3 text-sm text-perdido">
+        <div role="alert" className="flex items-center gap-3 bg-perdido-claro px-4 md:px-8 py-3 text-sm text-perdido">
           {aviso}
           <button type="button" onClick={() => setAviso(null)} className="ml-auto font-semibold">Fechar</button>
         </div>
       )}
 
       {parados.length > 0 && (
-        <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-8 py-3 text-sm text-[#7c2d12]">
+        <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-4 md:px-8 py-3 text-sm text-[#7c2d12]">
           <span className="size-2 rounded-full bg-alerta" aria-hidden />
           <p>
             <strong>{parados.length} negócios sem resposta além do prazo.</strong> Retome o contato antes que o cliente esfrie.
@@ -328,7 +330,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
       )}
 
       {negocios.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 px-8 py-10">
+        <div className="flex flex-col items-start gap-3 px-4 md:px-8 py-10">
           <h2 className="text-lg font-bold">Nenhum negócio ainda</h2>
           <p className="text-sm text-cinza">Cadastre o primeiro cliente para ele aparecer no funil.</p>
           <button type="button" onClick={() => setCriando(true)} className="rounded-lg bg-azul px-4 py-2 text-sm font-semibold text-white">

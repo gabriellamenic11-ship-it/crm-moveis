@@ -25,7 +25,7 @@ export default async function AdminPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-7">
+    <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
       <header className="flex flex-col gap-1.5">
         <p className="text-xs font-semibold uppercase tracking-widest text-cinza">{loja.lojaNome}{souDono ? "" : " · só o dono altera estas configurações"}</p>
         <h1 className="text-[28px] font-bold tracking-tight">Admin</h1>

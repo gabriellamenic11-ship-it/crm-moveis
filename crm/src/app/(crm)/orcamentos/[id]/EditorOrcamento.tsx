@@ -186,7 +186,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
 
   return (
     <div className="flex min-h-full flex-wrap">
-      <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-5 px-8 py-7">
+      <div className="flex min-w-0 flex-[1_1_640px] flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-cinza">
             <Link href="/orcamentos" className="hover:text-azul">Orçamentos</Link> › {numeroOrcamento(o.numero)}
@@ -306,7 +306,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
         </section>
       </div>
 
-      <aside className="flex w-full flex-col gap-4 border-l border-linha bg-white px-6 py-7 lg:sticky lg:top-0 lg:h-screen lg:w-80 lg:overflow-auto">
+      <aside className="flex w-full flex-col gap-4 border-l border-linha bg-white px-6 py-5 md:py-7 lg:sticky lg:top-0 lg:h-screen lg:w-80 lg:overflow-auto">
         <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Resumo</p>
         <div className="flex justify-between text-sm"><span className="text-cinza">Subtotal</span><span>{formatarReal(conta.subtotal)}</span></div>
         <div className="flex justify-between text-sm"><span className="text-cinza">Descontos nos itens</span><span className="text-ganho">− {formatarReal(conta.descontoItens)}</span></div>

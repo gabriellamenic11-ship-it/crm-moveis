@@ -127,20 +127,20 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
   const filtro = (ativo: boolean) => `h-[38px] rounded-lg border px-2.5 text-[13px] font-semibold ${ativo ? "border-azul bg-azul-claro text-azul" : "border-linha bg-white"}`;
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-7">
+    <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-baseline gap-3.5">
           <h1 className="text-[28px] font-bold tracking-tight">Contatos</h1>
           <span className="text-sm text-cinza">{contatos.length} contatos da loja</span>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <input
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por nome ou telefone…"
             aria-label="Buscar contato por nome ou telefone"
-            className="h-[38px] w-72 rounded-lg border border-linha bg-white px-3 text-sm outline-azul"
+            className="h-[38px] w-full rounded-lg sm:w-72 border border-linha bg-white px-3 text-sm outline-azul"
           />
           <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={filtro(!!origem)}>
             <option value="">Origem: todas</option>

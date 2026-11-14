@@ -178,7 +178,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
 
   return (
     // Sem permissão (o dono desligou "editar funil" para vendedores), tudo aparece só para consulta.
-    <fieldset disabled={!podeEditar} className="flex min-w-0 flex-col gap-5 px-8 py-7">
+    <fieldset disabled={!podeEditar} className="flex min-w-0 flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
       {!podeEditar && (
         <p className="rounded-lg bg-azul-claro px-3 py-2 text-[13px] text-marinho">Só o dono da loja pode mudar as etapas e as tags do funil. Você pode consultar.</p>
       )}

@@ -41,7 +41,7 @@ export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }
   }
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-7">
+    <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-baseline gap-3.5">
           <h1 className="text-[28px] font-bold tracking-tight">Orçamentos</h1>

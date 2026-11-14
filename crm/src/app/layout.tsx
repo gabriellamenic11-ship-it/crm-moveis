@@ -19,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
-      <body className="flex h-full">{children}</body>
+      <body className="flex h-full flex-col md:flex-row">{children}</body>
     </html>
   );
 }

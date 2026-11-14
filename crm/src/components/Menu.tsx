@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ABAS } from "@/lib/abas";
@@ -35,11 +36,12 @@ const ICONES: Record<string, React.ReactNode> = {
   admin: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />,
 };
 
-function ItemMenu({ rota, nome }: { rota: string; nome: string }) {
+function ItemMenu({ rota, nome, aoClicar }: { rota: string; nome: string; aoClicar: () => void }) {
   const ativo = usePathname().startsWith(`/${rota}`);
   return (
     <Link
       href={`/${rota}`}
+      onClick={aoClicar}
       aria-current={ativo ? "page" : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
         ativo ? "bg-azul font-semibold text-white" : "font-medium text-menu-texto hover:bg-white/10"
@@ -62,6 +64,8 @@ type Props = { lojaNome: string; meuNome: string; papel: "dono" | "vendedor" };
 export default function Menu({ lojaNome, meuNome, papel }: Props) {
   const router = useRouter();
   const principais = ABAS.filter((a) => a.rota !== "admin");
+  const [aberto, setAberto] = useState(false); // menu do celular
+  const fechar = () => setAberto(false);
 
   async function sair() {
     await supabaseNavegador().auth.signOut();
@@ -69,26 +73,47 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
     router.refresh();
   }
 
+  const logo = (
+    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-[15px] font-extrabold text-marinho">L</div>
+  );
+
   return (
-    <nav className="flex w-58 shrink-0 flex-col gap-7 bg-marinho px-4 py-6">
+    <>
+      {/* Celular: barra no topo com o botão ☰ que abre o menu por cima da tela. */}
+      <header className="flex h-14 shrink-0 items-center gap-3 bg-marinho px-4 md:hidden">
+        <button type="button" onClick={() => setAberto(true)} aria-label="Abrir menu" aria-expanded={aberto} className="-ml-1 p-1 text-white">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        {logo}
+        <div className="min-w-0">
+          <div className="text-[15px] font-bold leading-tight text-white">Lumi CRM</div>
+          <div className="truncate text-xs text-menu-icone">{lojaNome}</div>
+        </div>
+      </header>
+      {aberto && <div className="fixed inset-0 z-20 bg-texto/40 md:hidden" onClick={fechar} aria-hidden />}
+
+    <nav
+      className={`${aberto ? "fixed inset-y-0 left-0 z-30 flex w-64 overflow-auto shadow-xl" : "hidden"} shrink-0 flex-col gap-7 bg-marinho px-4 py-6 md:static md:flex md:w-58 md:shadow-none`}
+    >
       <div className="flex items-center gap-2.5 px-2">
-        <div className="flex size-8 items-center justify-center rounded-lg bg-white text-[15px] font-extrabold text-marinho">
-          L
-        </div>
-        <div>
+        {logo}
+        <div className="min-w-0 flex-1">
           <div className="text-[15px] font-bold text-white">Lumi CRM</div>
-          <div className="text-xs text-menu-icone">{lojaNome}</div>
+          <div className="truncate text-xs text-menu-icone">{lojaNome}</div>
         </div>
+        <button type="button" onClick={fechar} aria-label="Fechar menu" className="text-2xl leading-none text-menu-texto md:hidden">×</button>
       </div>
 
       <div className="flex flex-col gap-0.5">
         {principais.map((a) => (
-          <ItemMenu key={a.rota} rota={a.rota} nome={a.nome} />
+          <ItemMenu key={a.rota} rota={a.rota} nome={a.nome} aoClicar={fechar} />
         ))}
       </div>
 
       <div className="mt-auto flex flex-col gap-2">
-        <ItemMenu rota="admin" nome="Admin" />
+        <ItemMenu rota="admin" nome="Admin" aoClicar={fechar} />
         <div className="flex items-center gap-2.5 border-t border-white/15 p-3">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-azul-claro text-xs font-bold text-marinho">
             {iniciais(meuNome)}
@@ -103,5 +128,6 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
         </div>
       </div>
     </nav>
+    </>
   );
 }

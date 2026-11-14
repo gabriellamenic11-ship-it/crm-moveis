@@ -12,7 +12,7 @@ export default function Gaveta({ titulo, aoFechar, children }: { titulo: string;
 
   return (
     <div role="dialog" aria-modal="true" aria-label={titulo} className="fixed inset-0 z-10 flex justify-end bg-texto/30" onClick={aoFechar}>
-      <div onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col gap-4 overflow-auto bg-white p-7 shadow-xl">
+      <div onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col gap-4 overflow-auto bg-white p-5 shadow-xl md:p-7">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold">{titulo}</h2>
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="text-2xl leading-none text-cinza">×</button>

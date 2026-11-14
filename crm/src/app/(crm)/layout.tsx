@@ -13,7 +13,7 @@ export default function LayoutCrm({ children }: LayoutProps<"/">) {
   return (
     <>
       <AvisoMensagens />
-      <Suspense fallback={<nav className="w-58 shrink-0 bg-marinho" />}>
+      <Suspense fallback={<nav className="h-14 shrink-0 bg-marinho md:h-auto md:w-58" />}>
         <MenuDaLoja />
       </Suspense>
       <main className="flex min-w-0 flex-1 flex-col overflow-auto">

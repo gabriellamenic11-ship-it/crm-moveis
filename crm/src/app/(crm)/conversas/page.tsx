@@ -69,6 +69,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
     <Conversas
       contatos={lista}
       abertaInicial={aberta?.id ?? null}
+      abrirNoCelular={!!contato}
       mensagensIniciais={mensagens}
       fases={fases.data.map((f): Fase => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo }))}
       membros={equipe.data.map((m): Membro => ({ id: m.usuario_id, nome: m.nome }))}

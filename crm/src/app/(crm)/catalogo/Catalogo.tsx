@@ -55,7 +55,7 @@ export default function Catalogo(props: Props) {
   );
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-7">
+    <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
       <header className="flex flex-col gap-4">
         <h1 className="text-[28px] font-bold tracking-tight">Catálogo</h1>
         <div role="tablist" className="flex gap-6 border-b border-linha">
