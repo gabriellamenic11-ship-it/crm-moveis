@@ -27,6 +27,17 @@
   (mesmo CNPJ) assim que possível, com contador. Prioridade agora: **CRM no ar** para fechar a primeira loja.
 - **2026-11-14** — Nome do produto: **Lumi CRM**. Hospedagem: **Cloudflare** (Workers + OpenNext), testada no computador
   com todas as telas funcionando; para isso o `cacheComponents` do Next.js foi desligado.
+- **2026-11-15** — Endereço do CRM: **https://lumidev.com.br** (domínio do registro.br com DNS na Cloudflare, ligado ao Worker
+  `lumi-crm`). O workers.dev continua ligado como reserva. Supabase (Site URL e Redirect URLs) e Turnstile atualizados.
+  Portfólio da Meta: **Lumidev**; nas páginas legais aparece o nome empresarial do MEI + "(Lumidev)".
+- **2026-11-15** — E-mail profissional **contato@lumidev.com.br** no **Zoho** (plano Standard pago, ~R$ 16/mês; o plano grátis
+  não está disponível para a conta). O repasse grátis da Cloudflare foi descartado porque não envia e-mails.
+- **2026-11-15** — Verificação da empresa na Meta **enviada** (CCMEI para o nome; Cartão CNPJ para o telefone; confirmação por
+  e-mail @lumidev.com.br e WhatsApp). A Receita mostra o celular sem o 9 da frente; se a Meta recusar por isso, reenviar.
+- **2026-11-15** — Ajustes no CRM: relatório da equipe (diário, semanal e mensal, com planilha, só o dono vê); filtros e
+  páginas de 50 em Orçamentos; várias formas de pagamento; acabamento, cor e fornecedor (só a equipe vê) nos produtos; SKU
+  opcional; ambiente personalizado; catálogos de fornecedor sem "tipo" e aceitando imagens e Office (até 50 MB, limite do
+  Supabase grátis); barra lateral só fecha no ×; "ver senha"; botões do tema escuro corrigidos.
 
 ## Etapas concluídas
 

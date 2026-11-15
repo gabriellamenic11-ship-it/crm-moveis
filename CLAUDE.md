@@ -43,7 +43,7 @@ Leia esses arquivos antes de propor telas ou escrever código. Atualize-os confo
   Depois de mudar permissões, rodar `crm/supabase/testes/isolamento_lojas.sql` (resultado esperado: "Success").
 - Chaves em `crm/.env.local` (fora do GitHub): só a publishable. Nunca usar a secret/service_role no app.
 - Como abrir a prévia: `ferramentas/README.md`.
-- Hospedagem: **Cloudflare Workers** com o adaptador OpenNext (`wrangler.jsonc`, `open-next.config.ts`).
+- Hospedagem: **Cloudflare Workers** (https://lumidev.com.br) com o adaptador OpenNext (`wrangler.jsonc`, `open-next.config.ts`).
   Testar localmente como na Cloudflare: `npm --prefix crm run preview` (http://localhost:8787).
 
 ## Skills deste projeto (`.claude/skills/`)
