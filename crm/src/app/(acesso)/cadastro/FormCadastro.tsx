@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
+import Campo, { BotaoPrincipal, CampoSenha, Erro } from "@/components/Campo";
 import VerificacaoRobo, { tokenDaVerificacao, verificacaoLigada } from "@/components/VerificacaoRobo";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
@@ -81,7 +81,7 @@ export default function FormCadastro({ convite, emailConvite }: { convite: strin
       <Campo rotulo="Seu nome" name="nome" autoComplete="name" required minLength={2} />
       {!convite && <Campo rotulo="Nome da loja" name="loja" required minLength={2} maxLength={120} />}
       <Campo rotulo="E-mail" name="email" type="email" autoComplete="email" required defaultValue={emailConvite} readOnly={!!convite && !!emailConvite} />
-      <Campo rotulo="Senha (mínimo 8 caracteres)" name="senha" type="password" autoComplete="new-password" required minLength={8} />
+      <CampoSenha rotulo="Senha (mínimo 8 caracteres)" name="senha" autoComplete="new-password" required minLength={8} />
       <VerificacaoRobo key={tentativa} />
         <Erro texto={erro} />
       <BotaoPrincipal disabled={enviando}>{enviando ? "Cadastrando…" : "Cadastrar"}</BotaoPrincipal>

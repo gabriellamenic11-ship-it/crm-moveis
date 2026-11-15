@@ -60,7 +60,7 @@ export default function Catalogo(props: Props) {
         <h1 className="text-[28px] font-bold tracking-tight">Catálogo</h1>
         <div role="tablist" className="flex gap-6 border-b border-linha">
           {botaoAba("produtos", `Produtos (${props.produtosIniciais.length})`)}
-          {botaoAba("pdfs", "Catálogos de fornecedores (PDF)")}
+          {botaoAba("pdfs", "Catálogos de fornecedores")}
         </div>
       </header>
       {/* As duas abas ficam montadas (só escondidas) para não perder o que foi criado ao trocar de aba. */}

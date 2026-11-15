@@ -4,13 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { Erro } from "@/components/Campo";
 import FotoProduto from "@/components/FotoProduto";
-import { FORMAS_PAGAMENTO, numeroOrcamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
+import { FORMAS_PAGAMENTO, numeroOrcamento, textoPagamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
 import { useRouter } from "next/navigation";
 import { calcularOrcamento, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { dataDaquiA } from "@/lib/criar-orcamento";
 
-export type ProdutoBusca = { id: string; nome: string; sku: string; preco: number; estoque: number; foto: string | null };
+export type ProdutoBusca = {
+  id: string; nome: string; sku: string; preco: number; estoque: number; foto: string | null;
+  detalhes: string | null; acabamento: string | null; cor: string | null; fornecedor: string | null;
+};
 
 type Props = {
   inicial: Orcamento;
@@ -43,15 +46,15 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
   const mudarItem = (chave: string, campos: Partial<ItemOrcamento>) =>
     mudar({ itens: o.itens.map((i) => (i.chave === chave ? { ...i, ...campos } : i)) });
 
-  const parcelas = o.formaPagamento === "cartao" ? o.parcelas : 1;
+  const parcelas = o.formasPagamento.includes("cartao") ? o.parcelas : 1;
   const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
   const empresa = empresas.find((e) => e.id === o.empresaId);
 
   const termo = busca.trim().toLowerCase();
-  const resultados = termo ? catalogo.filter((p) => p.nome.toLowerCase().includes(termo) || p.sku.toLowerCase().includes(termo)).slice(0, 8) : [];
+  const resultados = termo ? catalogo.filter((p) => p.nome.toLowerCase().includes(termo) || p.sku.toLowerCase().includes(termo) || (p.fornecedor ?? "").toLowerCase().includes(termo)).slice(0, 8) : [];
 
   function adicionarProduto(p: ProdutoBusca) {
-    mudar({ itens: [...o.itens, { chave: crypto.randomUUID(), produtoId: p.id, descricao: p.nome, sku: p.sku, foto: p.foto, quantidade: 1, precoUnit: p.preco, descontoPct: 0 }] });
+    mudar({ itens: [...o.itens, { chave: crypto.randomUUID(), produtoId: p.id, descricao: p.nome, sku: p.sku || null, foto: p.foto, detalhes: p.detalhes, acabamento: p.acabamento, cor: p.cor, fornecedor: p.fornecedor, quantidade: 1, precoUnit: p.preco, descontoPct: 0 }] });
     setBusca("");
   }
 
@@ -67,6 +70,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       }
     }
     if (o.frete < 0) return "O frete não pode ser negativo.";
+    if (o.formasPagamento.length === 0) return "Escolha pelo menos uma forma de pagamento.";
     for (const i of o.itens) {
       if (!i.descricao.trim()) return "Todo item precisa de uma descrição.";
       if (!Number.isInteger(i.quantidade) || i.quantidade < 1 || i.quantidade > 9999) return `Quantidade inválida em "${i.descricao}".`;
@@ -91,7 +95,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       cliente_nome: o.clienteNome.trim(),
       arquiteto: o.arquiteto.trim() || null,
       empresa_id: o.empresaId,
-      forma_pagamento: o.formaPagamento,
+      formas_pagamento: o.formasPagamento,
+      forma_pagamento: o.formasPagamento[0], // coluna antiga, mantida igual à primeira opção
       parcelas,
       validade: o.validade,
       desconto_geral_pct: o.descontoGeralPct,
@@ -142,7 +147,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
 
     const linhas = o.itens.map((i) => {
       const totalItem = i.quantidade * i.precoUnit * (1 - i.descontoPct / 100);
-      return `• ${i.quantidade}x ${i.descricao}${i.descontoPct ? ` (${i.descontoPct}% de desconto)` : ""}: ${formatarReal(totalItem)}`;
+      const extras = [i.acabamento?.trim(), i.cor?.trim()].filter(Boolean).join(", ");
+      return `• ${i.quantidade}x ${i.descricao}${extras ? ` (${extras})` : ""}${i.descontoPct ? ` (${i.descontoPct}% de desconto)` : ""}: ${formatarReal(totalItem)}`;
     });
     const saudacao = `Olá, ${o.clienteNome.split(" ")[0]}! Segue o orçamento ${numeroOrcamento(o.numero)} da ${lojaNome}`;
     const mensagem = formato === "pdf" ? `${saudacao} em PDF.` : [
@@ -152,7 +158,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       ...(o.descontoGeralPct ? [`Desconto geral: ${o.descontoGeralPct}%`] : []),
       ...(o.frete ? [`Frete e montagem: ${formatarReal(o.frete)}`] : []),
       `Total: ${formatarReal(conta.total)}${parcelas > 1 ? ` (em ${parcelas}x de ${formatarReal(conta.parcela)})` : ""}`,
-      `Pagamento: ${FORMAS_PAGAMENTO[o.formaPagamento]}`,
+      `Formas de pagamento: ${textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela))}`,
       `Válido até ${formatarData(new Date(`${o.validade}T12:00:00`))}.`,
       ...(empresa ? ["", `${empresa.razaoSocial} · CNPJ ${formatarCnpj(empresa.cnpj)}`] : []),
     ].join("\n");
@@ -250,7 +256,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
               {resultados.map((p) => (
                 <li key={p.id}>
                   <button type="button" onClick={() => adicionarProduto(p)} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-fundo">
-                    <span className="flex items-center gap-3"><FotoProduto caminho={p.foto} nome={p.nome} tamanho={36} /><span><strong>{p.nome}</strong> <span className="text-xs text-cinza">SKU {p.sku} · {p.estoque} em estoque</span></span></span>
+                    <span className="flex items-center gap-3"><FotoProduto caminho={p.foto} nome={p.nome} tamanho={36} /><span><strong>{p.nome}</strong> <span className="text-xs text-cinza">{p.sku ? `SKU ${p.sku} · ` : ""}{p.estoque} em estoque{p.fornecedor ? ` · ${p.fornecedor}` : ""}</span></span></span>
                     <span className="font-semibold">{formatarReal(p.preco)}</span>
                   </button>
                 </li>
@@ -282,6 +288,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
                         <span className="min-w-0">
                           <span className="block font-semibold">{i.descricao}</span>
                           {i.sku && <span className="block text-xs text-cinza">SKU {i.sku}</span>}
+                          {(i.acabamento || i.cor) && <span className="block text-xs text-cinza">{[i.acabamento, i.cor].filter(Boolean).join(" · ")}</span>}
+                          {i.fornecedor && <span className="block text-xs font-semibold text-alerta" title="Só a equipe vê o fornecedor">Fornecedor: {i.fornecedor} (só a equipe vê)</span>}
                         </span>
                       </span>
                     ) : (
@@ -329,16 +337,20 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
         </div>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="pb-2 text-[13px] font-semibold">Forma de pagamento</legend>
+          <legend className="pb-2 text-[13px] font-semibold">Formas de pagamento <span className="font-normal text-cinza">(escolha uma ou mais)</span></legend>
           <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(FORMAS_PAGAMENTO) as FormaPagamento[]).map((f) => (
-              <button key={f} type="button" aria-pressed={o.formaPagamento === f} onClick={() => mudar({ formaPagamento: f })}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${o.formaPagamento === f ? "border-[1.5px] border-azul bg-azul-claro text-azul" : "border border-linha"}`}>
-                {FORMAS_PAGAMENTO[f]}
-              </button>
-            ))}
+            {(Object.keys(FORMAS_PAGAMENTO) as FormaPagamento[]).map((f) => {
+              const marcada = o.formasPagamento.includes(f);
+              return (
+                <button key={f} type="button" aria-pressed={marcada}
+                  onClick={() => mudar({ formasPagamento: marcada ? o.formasPagamento.filter((x) => x !== f) : (Object.keys(FORMAS_PAGAMENTO) as FormaPagamento[]).filter((x) => x === f || o.formasPagamento.includes(x)) })}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${marcada ? "border-[1.5px] border-azul bg-azul-claro text-azul" : "border border-linha"}`}>
+                  {marcada ? "✓ " : ""}{FORMAS_PAGAMENTO[f]}
+                </button>
+              );
+            })}
           </div>
-          {o.formaPagamento === "cartao" && (
+          {o.formasPagamento.includes("cartao") && (
             <select value={o.parcelas} onChange={(e) => mudar({ parcelas: Number(e.target.value) })} aria-label="Parcelas" className="h-9 rounded-lg border border-linha bg-white px-3 text-[13px]">
               {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>{n === 1 ? "À vista" : `Em até ${n}x sem juros`}</option>

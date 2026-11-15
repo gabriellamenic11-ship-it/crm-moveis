@@ -65,3 +65,21 @@ export const AMBIENTES =["Sala", "Quarto", "Cozinha", "Banheiro", "Escritório",
 
 // Contato usado para escolher a quem enviar um catálogo ou orçamento.
 export type ContatoSimples = { id: string; nome: string; telefone: string };
+
+// Arquivos aceitos em "Catálogos de fornecedores" (até 50 MB): PDF, imagens e documentos do Office.
+export const ARQUIVOS_CATALOGO: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** Extensão de um arquivo em minúsculas ("Catalogo.PDF" → "pdf"). */
+export const extensao = (nome: string) => nome.split(".").pop()?.toLowerCase() ?? "";

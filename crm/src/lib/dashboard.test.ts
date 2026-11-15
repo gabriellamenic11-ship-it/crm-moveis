@@ -94,3 +94,21 @@ test("por agência: leads chegados no mês e vendas fechadas no mês, maior valo
     { agencia: null, leads: 1, vendas: 0, valor: 0 },
   ]);
 });
+
+test("relatório da equipe: leads, vendas e conversão por vendedor no período", async () => {
+  const { relatorioEquipe, periodoDaSemana, periodoDoDia } = await import("./dashboard.ts");
+  const semana = periodoDaSemana(new Date(2026, 10, 14)); // sábado 14/11 → semana de 09/11 a 15/11
+  assert.deepEqual(semana.inicio, new Date(2026, 10, 9));
+  assert.deepEqual(periodoDoDia(new Date(2026, 10, 14, 18)).fim, new Date(2026, 10, 15));
+  const lista = [
+    negocio({ vendedorId: "ana", criadoEm: new Date(2026, 10, 10) }),
+    negocio({ vendedorId: "ana", criadoEm: new Date(2026, 10, 11), faseId: "fv", faseDesde: new Date(2026, 10, 12), valor: 1000 }),
+    negocio({ vendedorId: "bia", criadoEm: new Date(2026, 10, 1), faseId: "fv", faseDesde: new Date(2026, 10, 13), valor: 500 }), // lead antigo, venda na semana
+    negocio({ vendedorId: "bia", criadoEm: new Date(2026, 10, 20) }), // fora da semana
+  ];
+  const r = relatorioEquipe(lista, fases, semana);
+  assert.deepEqual(r, [
+    { vendedorId: "ana", leads: 2, vendas: 1, valor: 1000, conversao: 50 },
+    { vendedorId: "bia", leads: 0, vendas: 1, valor: 500, conversao: null },
+  ]);
+});

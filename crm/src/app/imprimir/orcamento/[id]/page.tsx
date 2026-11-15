@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { minhaLoja } from "@/lib/loja";
 import { carregarOrcamento } from "@/lib/orcamento";
-import { FORMAS_PAGAMENTO, numeroOrcamento } from "@/lib/orcamento-tipos";
+import { detalhesDoItem, numeroOrcamento, textoPagamento } from "@/lib/orcamento-tipos";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { urlFoto } from "@/lib/tipos";
 import { calcularOrcamento, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
@@ -20,7 +20,7 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
     (await supabaseServidor()).from("lojas").select("logo").eq("id", loja.lojaId).single(),
   ]);
   const empresa = empresas.find((e) => e.id === o.empresaId);
-  const parcelas = o.formaPagamento === "cartao" ? o.parcelas : 1;
+  const parcelas = o.formasPagamento.includes("cartao") ? o.parcelas : 1;
   const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
 
   return (
@@ -80,7 +80,7 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
                   {i.descricao}
                 </span>
               </td>
-              <td className="max-w-60 whitespace-pre-line py-2.5 pl-3 text-xs text-cinza">{i.detalhes?.trim() || "—"}</td>
+              <td className="max-w-60 whitespace-pre-line py-2.5 pl-3 text-xs text-cinza">{detalhesDoItem(i).join("\n") || "—"}</td>
               <td className="py-2.5 text-center">{i.quantidade}</td>
               <td className="py-2.5 text-right">{formatarReal(i.precoUnit)}</td>
               <td className="py-2.5 text-right font-semibold">{formatarReal(i.quantidade * i.precoUnit * (1 - i.descontoPct / 100))}</td>
@@ -97,11 +97,11 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
         )}
         {o.frete > 0 && <div className="flex justify-between"><span className="text-cinza">Frete e montagem</span><span>{formatarReal(o.frete)}</span></div>}
         <div className="mt-1 flex justify-between border-t border-texto pt-2 text-lg font-bold"><span>Total</span><span>{formatarReal(conta.total)}</span></div>
-        {parcelas > 1 && <p className="text-right text-cinza">em {parcelas}x de {formatarReal(conta.parcela)}</p>}
+        {parcelas > 1 && <p className="text-right text-cinza">ou em até {parcelas}x de {formatarReal(conta.parcela)} no cartão</p>}
       </section>
 
       <footer className="flex flex-col gap-1 border-t border-linha pt-4 text-cinza">
-        <p><strong className="text-texto">Forma de pagamento:</strong> {FORMAS_PAGAMENTO[o.formaPagamento]}{parcelas > 1 ? ` em até ${parcelas}x` : ""}</p>
+        <p><strong className="text-texto">Formas de pagamento:</strong> {textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela))}</p>
         <p><strong className="text-texto">Validade:</strong> até {formatarData(new Date(`${o.validade}T12:00:00`))}</p>
       </footer>
     </article>

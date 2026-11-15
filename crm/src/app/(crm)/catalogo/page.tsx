@@ -17,7 +17,7 @@ export default async function CatalogoPage() {
     supabase.from("tipos").select("id, categoria_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase
       .from("produtos")
-      .select("id, nome, descricao, sku, categoria_id, tipo_id, ambiente, estoque, preco, foto")
+      .select("id, nome, descricao, acabamento, cor, fornecedor, sku, categoria_id, tipo_id, ambiente, estoque, preco, foto")
       .eq("loja_id", loja.lojaId)
       .order("nome"),
     supabase
@@ -45,7 +45,10 @@ export default async function CatalogoPage() {
           id: p.id,
           nome: p.nome,
           descricao: p.descricao,
-          sku: p.sku,
+          acabamento: p.acabamento ?? "",
+          cor: p.cor ?? "",
+          fornecedor: p.fornecedor ?? "",
+          sku: p.sku ?? "",
           categoriaId: p.categoria_id ?? "",
           tipoId: p.tipo_id ?? "",
           ambiente: p.ambiente ?? "",

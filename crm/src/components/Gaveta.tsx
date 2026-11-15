@@ -1,18 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-
-// Painel que abre pela direita sobre a tela (Novo negócio, Editar negócio, Novo contato). Fecha no × ou com Esc.
+// Painel que abre pela direita sobre a tela (Novo negócio, Editar produto, Novo contato…).
+// Só fecha no ×: clicar fora ou apertar Esc não fecha, para não perder o que foi digitado.
 export default function Gaveta({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [aoFechar]);
-
   return (
-    <div role="dialog" aria-modal="true" aria-label={titulo} className="fixed inset-0 z-10 flex justify-end bg-texto/30" onClick={aoFechar}>
-      <div onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col gap-4 overflow-auto bg-white p-5 shadow-xl md:p-7">
+    <div role="dialog" aria-modal="true" aria-label={titulo} className="fixed inset-0 z-10 flex justify-end bg-black/40">
+      <div className="flex h-full w-full max-w-md flex-col gap-4 overflow-auto bg-white p-5 shadow-xl md:p-7">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold">{titulo}</h2>
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="text-2xl leading-none text-cinza">×</button>

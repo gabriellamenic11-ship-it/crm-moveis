@@ -76,3 +76,38 @@ export function resumoDashboard(negocios: NegocioDash[], fases: FaseDash[], orca
     equipe: [...porVendedor.entries()].map(([vendedorId, v]) => ({ vendedorId, ...v })).sort((a, b) => b.valor - a.valor),
   };
 }
+
+/** Período de um dia (00h até 00h do dia seguinte). */
+export function periodoDoDia(d: Date): Periodo {
+  const inicio = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return { inicio, fim: new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 1) };
+}
+
+/** Período da semana de uma data, de segunda a domingo. */
+export function periodoDaSemana(d: Date): Periodo {
+  const voltar = (d.getDay() + 6) % 7; // segunda = 0
+  const inicio = new Date(d.getFullYear(), d.getMonth(), d.getDate() - voltar);
+  return { inicio, fim: new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 7) };
+}
+
+export type LinhaRelatorio = { vendedorId: string | null; leads: number; vendas: number; valor: number; conversao: number | null };
+
+/**
+ * Relatório da equipe no período: leads atendidos (negócios que chegaram para o vendedor), vendas fechadas
+ * (entraram em "Vendido" no período), valor vendido e conversão (vendas ÷ leads, em %).
+ */
+export function relatorioEquipe(negocios: Pick<NegocioDash, "valor" | "faseId" | "vendedorId" | "criadoEm" | "faseDesde">[], fases: FaseDash[], periodo: Periodo): LinhaRelatorio[] {
+  const vendido = new Set(fases.filter((f) => f.tipo === "vendido").map((f) => f.id));
+  const linhas = new Map<string | null, LinhaRelatorio>();
+  const linha = (id: string | null) => linhas.get(id) ?? { vendedorId: id, leads: 0, vendas: 0, valor: 0, conversao: null };
+  for (const n of negocios) {
+    if (dentro(n.criadoEm, periodo)) linhas.set(n.vendedorId, { ...linha(n.vendedorId), leads: linha(n.vendedorId).leads + 1 });
+    if (vendido.has(n.faseId) && dentro(n.faseDesde, periodo)) {
+      const l = linha(n.vendedorId);
+      linhas.set(n.vendedorId, { ...l, vendas: l.vendas + 1, valor: l.valor + (n.valor ?? 0) });
+    }
+  }
+  return [...linhas.values()]
+    .map((l) => ({ ...l, conversao: l.leads ? Math.round((l.vendas / l.leads) * 100) : null }))
+    .sort((a, b) => b.valor - a.valor || b.leads - a.leads);
+}

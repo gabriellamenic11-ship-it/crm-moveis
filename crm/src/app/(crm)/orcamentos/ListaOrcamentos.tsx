@@ -24,11 +24,42 @@ export type LeadParaOrcamento = { negocioId: string; nome: string; telefone: str
 
 type Props = { orcamentos: ResumoOrcamento[]; leads: LeadParaOrcamento[]; lojaId: string; usuarioId: string };
 
+const POR_PAGINA = 50;
+const diaLocal = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }: Props) {
   const router = useRouter();
   const [escolhendo, setEscolhendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const criando = useRef(false);
+  const [nome, setNome] = useState("");
+  const [numero, setNumero] = useState("");
+  const [de, setDe] = useState(""); // AAAA-MM-DD (data de criação)
+  const [ate, setAte] = useState("");
+  const [pagina, setPagina] = useState(1);
+
+  const termo = nome.trim().toLowerCase();
+  const soNumero = numero.replace(/\D/g, "");
+  const filtrados = orcamentos.filter(
+    (o) =>
+      (!termo || o.cliente.toLowerCase().includes(termo)) &&
+      (!soNumero || String(o.numero).includes(soNumero)) &&
+      (!de || diaLocal(o.criadoEm) >= de) &&
+      (!ate || diaLocal(o.criadoEm) <= ate),
+  );
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const daPagina = filtrados.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
+  const filtrando = termo || soNumero || de || ate;
+  // Mudar um filtro volta para a página 1.
+  const filtrar = (mudar: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    mudar(e.target.value);
+    setPagina(1);
+  };
+  const campo = "h-[38px] rounded-lg border border-linha bg-white px-3 text-sm";
 
   // Cria o orçamento (rascunho) para o lead escolhido e abre o editor.
   async function criar(lead: LeadParaOrcamento) {
@@ -53,6 +84,24 @@ export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }
       </header>
       <Erro texto={erro} />
 
+      {orcamentos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-linha bg-white p-3">
+          <input type="search" value={nome} onChange={filtrar(setNome)} placeholder="Nome do cliente…" aria-label="Filtrar por nome do cliente" className={`${campo} w-56`} />
+          <input type="search" inputMode="numeric" value={numero} onChange={filtrar(setNumero)} placeholder="Nº do orçamento" aria-label="Filtrar por número" className={`${campo} w-40`} />
+          <label className="flex items-center gap-1.5 text-[13px] text-cinza">
+            De <input type="date" value={de} onChange={filtrar(setDe)} aria-label="Criado a partir de" className={campo} />
+          </label>
+          <label className="flex items-center gap-1.5 text-[13px] text-cinza">
+            até <input type="date" value={ate} onChange={filtrar(setAte)} aria-label="Criado até" className={campo} />
+          </label>
+          {filtrando && (
+            <button type="button" onClick={() => { setNome(""); setNumero(""); setDe(""); setAte(""); setPagina(1); }} className="text-[13px] font-semibold text-azul">
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      )}
+
       {orcamentos.length === 0 ? (
         <p className="text-sm text-cinza">Nenhum orçamento ainda. Clique em “+ Novo orçamento” e escolha o cliente, ou use “Criar orçamento” no painel de um negócio.</p>
       ) : (
@@ -66,7 +115,7 @@ export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }
               </tr>
             </thead>
             <tbody>
-              {orcamentos.map((o) => (
+              {daPagina.map((o) => (
                 <tr key={o.id} className="border-t border-[#f1f3f6] hover:bg-fundo">
                   <td className="px-5 py-3 font-mono text-[13px]">
                     <Link href={`/orcamentos/${o.id}`} className="font-semibold text-azul hover:underline">{numeroOrcamento(o.numero)}</Link>
@@ -84,7 +133,26 @@ export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }
               ))}
             </tbody>
           </table>
+          {filtrados.length === 0 && <p className="px-5 py-4 text-sm text-cinza">Nenhum orçamento com esses filtros.</p>}
         </div>
+      )}
+
+      {filtrados.length > POR_PAGINA && (
+        <nav aria-label="Páginas" className="flex flex-wrap items-center justify-center gap-1.5">
+          <button type="button" onClick={() => setPagina(paginaAtual - 1)} disabled={paginaAtual === 1} className="h-9 rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">‹ Anterior</button>
+          {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((n) => (
+            <button key={n} type="button" onClick={() => setPagina(n)} aria-current={n === paginaAtual ? "page" : undefined}
+              className={`size-9 rounded-lg text-[13px] font-semibold ${n === paginaAtual ? "bg-azul text-white" : "border border-linha bg-white"}`}>
+              {n}
+            </button>
+          ))}
+          <button type="button" onClick={() => setPagina(paginaAtual + 1)} disabled={paginaAtual === totalPaginas} className="h-9 rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">Próxima ›</button>
+        </nav>
+      )}
+      {filtrados.length > 0 && (
+        <p className="text-center text-xs text-cinza">
+          Mostrando {(paginaAtual - 1) * POR_PAGINA + 1}–{Math.min(paginaAtual * POR_PAGINA, filtrados.length)} de {filtrados.length} orçamentos
+        </p>
       )}
 
       {escolhendo && (

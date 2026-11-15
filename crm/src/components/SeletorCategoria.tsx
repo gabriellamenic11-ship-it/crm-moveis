@@ -15,6 +15,7 @@ type Props = {
   aoCriarTipo: (t: TipoProduto) => void;
   aoExcluirCategoria: (id: string) => void;
   aoExcluirTipo: (id: string) => void;
+  semTipo?: boolean; // só a categoria (ex.: catálogos de fornecedor em PDF)
 };
 
 // Escolha de Categoria → Tipo (ex.: Mesa → Mesa de vidro), com opção de criar uma nova na hora.
@@ -89,7 +90,7 @@ export default function SeletorCategoria(props: Props) {
           {categoriaId && <button type="button" onClick={() => excluir("categoria")} className={botaoExcluir}>Excluir</button>}
         </div>
       </label>
-      <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+      {!props.semTipo && <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
         Tipo {categoriaId ? "" : <span className="font-normal text-cinza">(escolha a categoria antes)</span>}
         <div className="flex gap-2">
           <select value={tipoId} onChange={(e) => aoMudar(categoriaId, e.target.value)} disabled={!categoriaId} className={`${seletor} disabled:bg-fundo`}>
@@ -101,7 +102,7 @@ export default function SeletorCategoria(props: Props) {
           <button type="button" onClick={() => setCriando("tipo")} disabled={!categoriaId} className={botaoNovo}>+ Novo</button>
           {tipoId && <button type="button" onClick={() => excluir("tipo")} className={botaoExcluir}>Excluir</button>}
         </div>
-      </label>
+      </label>}
 
       {erro && !criando && <p className="text-xs text-perdido">{erro}</p>}
       {criando && (
@@ -124,7 +125,7 @@ export default function SeletorCategoria(props: Props) {
               aria-label="Nome"
               className="h-9 min-w-0 flex-1 rounded-lg border border-linha bg-white px-3 text-sm"
             />
-            <button type="button" onClick={criar} className="h-9 rounded-lg bg-texto px-3 text-xs font-semibold text-white">Criar</button>
+            <button type="button" onClick={criar} className="h-9 rounded-lg bg-azul px-3 text-xs font-semibold text-white">Criar</button>
             <button type="button" onClick={() => { setCriando(null); setErro(null); }} className="h-9 px-2 text-xs text-cinza">Cancelar</button>
           </div>
           {erro && <p className="text-xs text-perdido">{erro}</p>}

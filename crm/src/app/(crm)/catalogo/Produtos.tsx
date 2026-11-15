@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import FotoProduto from "@/components/FotoProduto";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
-import Gaveta, { Escolha } from "@/components/Gaveta";
+import Gaveta from "@/components/Gaveta";
 import SeletorCategoria from "@/components/SeletorCategoria";
 import { formatarReal } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
@@ -13,7 +13,10 @@ export type Produto = {
   id: string;
   nome: string;
   descricao: string;
-  sku: string;
+  acabamento: string;
+  cor: string;
+  fornecedor: string; // só para a equipe (não vai para o cliente)
+  sku: string; // "" = sem SKU
   categoriaId: string;
   tipoId: string;
   ambiente: string;
@@ -39,8 +42,10 @@ type Comum = {
   aoExcluirTipo: (id: string) => void;
 };
 
-function FormProduto({ produto, aoSalvar, aoApagar, aoFechar, ...comum }: Comum & {
+function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoFechar, ...comum }: Comum & {
   produto: Produto | null; // null = novo
+  ambientes: string[];
+  fornecedores: string[];
   aoSalvar: (p: Produto) => void;
   aoApagar: (id: string) => void;
   aoFechar: () => void;
@@ -68,13 +73,17 @@ function FormProduto({ produto, aoSalvar, aoApagar, aoFechar, ...comum }: Comum 
     const estoque = Number(form.get("estoque") || 0);
     if (Number.isNaN(preco) || preco < 0) return setErro("Preço inválido.");
     if (!Number.isInteger(estoque) || estoque < 0) return setErro("Estoque inválido: use um número inteiro.");
+    const texto = (campo: string) => String(form.get(campo) ?? "").trim();
     const dados = {
-      nome: String(form.get("nome")).trim(),
-      sku: String(form.get("sku")).trim().toUpperCase(),
-      descricao: String(form.get("descricao")).trim(),
+      nome: texto("nome"),
+      sku: texto("sku").toUpperCase() || null,
+      descricao: texto("descricao"),
+      acabamento: texto("acabamento") || null,
+      cor: texto("cor") || null,
+      fornecedor: texto("fornecedor") || null,
       categoria_id: comum.categorias.some((c) => c.id === categoriaId) ? categoriaId : null,
       tipo_id: comum.tipos.some((t) => t.id === tipoId) ? tipoId : null,
-      ambiente: String(form.get("ambiente")) || null,
+      ambiente: texto("ambiente") || null,
       estoque,
       preco,
     };
@@ -107,8 +116,11 @@ function FormProduto({ produto, aoSalvar, aoApagar, aoFechar, ...comum }: Comum 
     aoSalvar({
       id: resposta.data.id,
       nome: dados.nome,
-      sku: dados.sku,
+      sku: dados.sku ?? "",
       descricao: dados.descricao,
+      acabamento: dados.acabamento ?? "",
+      cor: dados.cor ?? "",
+      fornecedor: dados.fornecedor ?? "",
       categoriaId,
       tipoId,
       ambiente: dados.ambiente ?? "",
@@ -151,17 +163,27 @@ function FormProduto({ produto, aoSalvar, aoApagar, aoFechar, ...comum }: Comum 
         </div>
         <Campo rotulo="Nome *" name="nome" required maxLength={150} defaultValue={produto?.nome} autoFocus={!produto} />
         <div className="flex gap-3">
-          <div className="flex-1"><Campo rotulo="SKU *" name="sku" required maxLength={40} defaultValue={produto?.sku} /></div>
+          <div className="flex-1"><Campo rotulo="SKU (opcional)" name="sku" maxLength={40} defaultValue={produto?.sku} /></div>
           <div className="flex-1">
-            <Escolha rotulo="Ambiente" name="ambiente" defaultValue={produto?.ambiente ?? ""}>
-              <option value="">—</option>
-              {AMBIENTES.map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </Escolha>
+            {/* Escolhe um ambiente da lista ou digita um novo (ex.: Varanda gourmet). */}
+            <Campo rotulo="Ambiente" name="ambiente" list="lista-ambientes" maxLength={40} defaultValue={produto?.ambiente} placeholder="Escolha ou crie" />
+            <datalist id="lista-ambientes">
+              {ambientes.map((a) => <option key={a} value={a} />)}
+            </datalist>
           </div>
         </div>
-        <Campo rotulo="Descrição" name="descricao" maxLength={300} defaultValue={produto?.descricao} placeholder="Ex.: suede cinza · 2,30 m" />
+        <Campo rotulo="Descrição" name="descricao" maxLength={300} defaultValue={produto?.descricao} placeholder="Ex.: sofá 3 lugares · 2,30 m" />
+        <div className="flex gap-3">
+          <div className="flex-1"><Campo rotulo="Acabamento (opcional)" name="acabamento" maxLength={80} defaultValue={produto?.acabamento} placeholder="Ex.: laca fosca" /></div>
+          <div className="flex-1"><Campo rotulo="Cor (opcional)" name="cor" maxLength={60} defaultValue={produto?.cor} placeholder="Ex.: cinza" /></div>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Campo rotulo="Fornecedor (opcional)" name="fornecedor" list="lista-fornecedores-produto" maxLength={80} defaultValue={produto?.fornecedor} />
+          <datalist id="lista-fornecedores-produto">
+            {fornecedores.map((f) => <option key={f} value={f} />)}
+          </datalist>
+          <span className="text-xs text-cinza">Só a equipe vê. Não aparece no orçamento enviado ao cliente.</span>
+        </div>
         <SeletorCategoria
           {...comum}
           categoriaId={categoriaId}
@@ -196,10 +218,14 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
   const [ambiente, setAmbiente] = useState("");
   const [soBaixo, setSoBaixo] = useState(false);
 
+  // Ambientes prontos + os criados pela loja nos produtos; fornecedores já usados, para sugerir ao digitar.
+  const ambientes = [...new Set([...AMBIENTES, ...produtos.map((p) => p.ambiente).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  const fornecedores = [...new Set(produtos.map((p) => p.fornecedor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
   const termo = busca.trim().toLowerCase();
   const visiveis = produtos.filter(
     (p) =>
-      (!termo || p.nome.toLowerCase().includes(termo) || p.sku.toLowerCase().includes(termo)) &&
+      (!termo || p.nome.toLowerCase().includes(termo) || p.sku.toLowerCase().includes(termo) || p.fornecedor.toLowerCase().includes(termo)) &&
       (!categoriaId || p.categoriaId === categoriaId) &&
       (!tipoId || p.tipoId === tipoId) &&
       (!ambiente || p.ambiente === ambiente) &&
@@ -211,7 +237,7 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-linha bg-white p-3">
-        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou SKU…" aria-label="Buscar produto" className={`${filtro} w-56`} />
+        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, SKU ou fornecedor…" aria-label="Buscar produto" className={`${filtro} w-56`} />
         <select value={categoriaId} onChange={(e) => { setCategoriaId(e.target.value); setTipoId(""); }} aria-label="Filtrar por categoria" className={filtro}>
           <option value="">Todas as categorias</option>
           {comum.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -222,7 +248,7 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
         </select>
         <select value={ambiente} onChange={(e) => setAmbiente(e.target.value)} aria-label="Filtrar por ambiente" className={filtro}>
           <option value="">Todos os ambientes</option>
-          {AMBIENTES.map((a) => <option key={a} value={a}>{a}</option>)}
+          {ambientes.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
         <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-alerta-claro px-3 py-2 text-[13px] font-semibold text-alerta">
           <input type="checkbox" checked={soBaixo} onChange={(e) => setSoBaixo(e.target.checked)} />
@@ -263,6 +289,8 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
                       <div>
                         <p className="font-semibold">{p.nome}</p>
                         {p.descricao && <p className="text-xs text-cinza">{p.descricao}</p>}
+                        {(p.acabamento || p.cor) && <p className="text-xs text-cinza">{[p.acabamento, p.cor].filter(Boolean).join(" · ")}</p>}
+                        {p.fornecedor && <p className="text-xs text-cinza">Fornecedor: {p.fornecedor}</p>}
                       </div>
                     </div>
                   </td>
@@ -273,7 +301,7 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
                       <span className="text-cinza">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-3 font-mono text-[13px]">{p.sku}</td>
+                  <td className="px-5 py-3 font-mono text-[13px]">{p.sku || "—"}</td>
                   <td className="px-5 py-3 text-cinza">{p.ambiente || "—"}</td>
                   <td className={`px-5 py-3 text-right font-semibold ${p.estoque <= ESTOQUE_BAIXO ? "text-alerta" : ""}`}>{p.estoque} un.</td>
                   <td className="px-5 py-3 text-right font-bold whitespace-nowrap">{formatarReal(p.preco)}</td>
@@ -290,6 +318,8 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
           {...comum}
           key={aberto === "novo" ? "novo" : aberto.id}
           produto={aberto === "novo" ? null : aberto}
+          ambientes={ambientes}
+          fornecedores={fornecedores}
           aoFechar={() => setAberto(null)}
           aoSalvar={(p) => {
             setProdutos((lista) => (lista.some((x) => x.id === p.id) ? lista.map((x) => (x.id === p.id ? p : x)) : [...lista, p]));

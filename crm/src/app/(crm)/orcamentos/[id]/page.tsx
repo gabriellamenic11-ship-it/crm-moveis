@@ -11,13 +11,16 @@ export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[
   const loja = await minhaLoja();
   const [{ orcamento, empresas }, produtos, faseProposta] = await Promise.all([
     carregarOrcamento(id, loja.lojaId),
-    (await supabaseServidor()).from("produtos").select("id, nome, sku, preco, estoque, foto").eq("loja_id", loja.lojaId).order("nome"),
+    (await supabaseServidor()).from("produtos").select("id, nome, sku, preco, estoque, foto, descricao, acabamento, cor, fornecedor").eq("loja_id", loja.lojaId).order("nome"),
     // Ao enviar, o negócio vai para a fase "Proposta enviada" (se a loja tiver uma com esse nome).
     (await supabaseServidor()).from("fases").select("id").eq("loja_id", loja.lojaId).ilike("nome", "proposta enviada").limit(1).maybeSingle(),
   ]);
   if (produtos.error) throw new Error(`Não foi possível carregar o catálogo: ${produtos.error.message}`);
 
-  const catalogo: ProdutoBusca[] = produtos.data.map((p) => ({ id: p.id, nome: p.nome, sku: p.sku, preco: Number(p.preco), estoque: p.estoque, foto: p.foto }));
+  const catalogo: ProdutoBusca[] = produtos.data.map((p) => ({
+    id: p.id, nome: p.nome, sku: p.sku ?? "", preco: Number(p.preco), estoque: p.estoque, foto: p.foto,
+    detalhes: p.descricao, acabamento: p.acabamento, cor: p.cor, fornecedor: p.fornecedor,
+  }));
 
   return (
     <EditorOrcamento

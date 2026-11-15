@@ -7,7 +7,7 @@ import { criarOrcamento } from "@/lib/criar-orcamento";
 import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, textoDias } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
-import { corDaTag, type Fase, type Membro, type Tag } from "@/lib/tipos";
+import { corDaTag, extensao, type Fase, type Membro, type Tag } from "@/lib/tipos";
 import EscolherTags from "@/components/EscolherTags";
 import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
 import Anexo from "./Anexo";
@@ -242,7 +242,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     const { data, error } = await supabaseNavegador().storage.from("catalogos").createSignedUrl(arquivo, 600);
     if (error || !data) {
       aba?.close();
-      return setErro("Não foi possível abrir o PDF. Ele pode ter sido apagado do Catálogo.");
+      return setErro("Não foi possível abrir o arquivo. Ele pode ter sido apagado do Catálogo.");
     }
     if (aba) aba.location.href = data.signedUrl;
   }
@@ -417,13 +417,13 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                         {m.catalogo && (
                           // O PDF vai como anexo para o cliente; aqui aparece como um cartão em vez do link comprido.
                           <span className="mt-2 flex items-center gap-2.5 rounded-lg bg-white/15 p-2.5 whitespace-normal">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-[10px] font-bold text-perdido">PDF</span>
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-[10px] font-bold uppercase text-perdido">{extensao(m.catalogo.arquivo)}</span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-semibold">{m.catalogo.titulo}</span>
                               <span className="block text-xs opacity-80">{m.catalogo.fornecedor}</span>
                             </span>
                             <button type="button" onClick={() => abrirPdf(m.catalogo!.arquivo)} className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-azul">
-                              Abrir PDF
+                              Abrir
                             </button>
                           </span>
                         )}
@@ -446,7 +446,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   <div className="rounded-xl rounded-br-sm border-[1.5px] border-dashed border-azul bg-white px-3.5 py-2.5 text-sm leading-5 whitespace-pre-wrap">{pendente.texto}</div>
                   <div className="flex items-center gap-2.5">
                     <span className="text-xs font-semibold text-cinza">Enviando em {Math.max(pendente.segundos, 0)}s…</span>
-                    <button type="button" onClick={desfazer} className="rounded-md bg-texto px-2.5 py-1 text-xs font-bold text-white">Desfazer</button>
+                    <button type="button" onClick={desfazer} className="rounded-md bg-azul px-2.5 py-1 text-xs font-bold text-white">Desfazer</button>
                   </div>
                 </div>
               )}

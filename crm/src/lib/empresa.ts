@@ -1,10 +1,10 @@
 // Dados da empresa dona do Lumi CRM, usados nos Termos de uso e na Política de privacidade.
-// PREENCHER quando o CNPJ e o e-mail estiverem prontos (enquanto isso, aparecem como "[a definir]").
+// Iguais ao Cartão CNPJ do MEI (a Meta confere). "Lumidev" é o nome comercial (domínio lumidev.com.br).
 export const EMPRESA = {
   produto: "Lumi CRM",
-  razaoSocial: "[razão social a definir]",
-  cnpj: "[CNPJ a definir]",
-  email: "[e-mail de contato a definir]",
-  cidadeUf: "[cidade/UF a definir]", // foro dos Termos de uso
-  atualizadoEm: "14/11/2026",
+  razaoSocial: "70.141.964 GABRIELL NASCIMENTO SILVA (Lumidev)",
+  cnpj: "70.141.964/0001-35",
+  email: "contato@lumidev.com.br",
+  cidadeUf: "Campinas/SP", // foro dos Termos de uso
+  atualizadoEm: "15/11/2026",
 };

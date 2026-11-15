@@ -26,6 +26,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
   const [mudandoCor, setMudandoCor] = useState<string | null>(null); // id da tag com as cores abertas
   const salvarCor = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroTag, setErroTag] = useState<{ grupo: Tag["grupo"]; texto: string } | null>(null); // aparece logo abaixo do "Criar"
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
@@ -109,12 +110,20 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
 
   async function criarTag(grupo: Tag["grupo"], form: FormData) {
     const nome = String(form.get("nome")).trim();
-    if (!nome) return;
-    if (tags.some((t) => t.grupo === grupo && t.nome.toLowerCase() === nome.toLowerCase())) return setErro(`A tag "${nome}" já existe.`);
+    const falhou = (texto: string) => setErroTag({ grupo, texto });
+    if (!nome) return falhou("Digite o nome da tag.");
+    if (tags.some((t) => t.grupo === grupo && t.nome.toLowerCase() === nome.toLowerCase())) return falhou(`A tag "${nome}" já existe.`);
     const { data, error } = await supabaseNavegador().from("tags").insert({ loja_id: lojaId, grupo, nome, ...(grupo === "andamento" ? { cor: corNova } : {}) }).select("id, grupo, nome, cor").single();
-    if (error) return setErro("Não foi possível criar a tag. Tente de novo.");
+    if (error) {
+      return falhou(
+        error.code === "23505" ? `A tag "${nome}" já existe.`
+        : error.code === "42501" ? "Você não tem permissão para criar tags. Peça ao dono da loja."
+        : error.code === "23514" ? "Nome ou cor inválidos. Use até 40 letras e escolha a cor de novo."
+        : "Não foi possível criar a tag. Confira sua internet e tente de novo.",
+      );
+    }
     setTags((lista) => [...lista, data as Tag]);
-    setErro(null);
+    setErroTag(null);
   }
 
   // Muda a cor na tela na hora; salva no banco quando a pessoa para de mexer na paleta (evita salvar a cada arrasto).
@@ -259,8 +268,9 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
               <form action={(form) => criarTag(grupo, form)} className="flex gap-2">
                 <input name="nome" maxLength={40} placeholder="Nova tag…" aria-label={`Nova tag de ${GRUPOS[grupo]}`}
                   className="h-9 min-w-0 flex-1 rounded-lg border border-linha px-3 text-[13px]" />
-                <button className="h-9 rounded-lg bg-texto px-3 text-xs font-semibold text-white">Criar</button>
+                <button className="h-9 rounded-lg bg-azul px-3 text-xs font-semibold text-white">Criar</button>
               </form>
+              {erroTag?.grupo === grupo && <p role="alert" className="text-xs font-semibold text-perdido">{erroTag.texto}</p>}
             </div>
           ))}
         </section>

@@ -4,6 +4,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
+import RelatorioEquipe, { type NegocioRelatorio } from "./RelatorioEquipe";
 
 export const metadata: Metadata = { title: "Admin · Lumi CRM" };
 
@@ -12,14 +13,17 @@ export default async function AdminPage() {
   const supabase = await supabaseServidor();
   const souDono = loja.papel === "dono";
 
-  const [empresas, membros, convites, config] = await Promise.all([
+  const [empresas, membros, convites, config, negocios, fases] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
     supabase.from("membros").select("usuario_id, nome, papel, email").eq("loja_id", loja.lojaId).order("criado_em"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
     supabase.from("convites").select("id, email, papel, token, expira_em").eq("loja_id", loja.lojaId).is("aceito_em", null).order("criado_em", { ascending: false }),
     supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, vendedor_exporta, logo").eq("id", loja.lojaId).single(),
+    // Relatório da equipe: só o dono vê (vendedor não carrega esses dados).
+    souDono ? supabase.from("negocios").select("valor, fase_id, vendedor_id, criado_em, fase_desde").eq("loja_id", loja.lojaId) : null,
+    souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
   ]);
-  const falha = empresas.error ?? membros.error ?? convites.error ?? config.error;
+  const falha = empresas.error ?? membros.error ?? convites.error ?? config.error ?? negocios?.error ?? fases?.error;
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
     throw new Error(`Não foi possível carregar o Admin: ${falha?.message}`);
   }
@@ -39,6 +43,20 @@ export default async function AdminPage() {
             euId={loja.usuarioId}
             souDono={souDono}
           />
+          {souDono && negocios?.data && fases?.data && (
+            <RelatorioEquipe
+              negocios={negocios.data.map((n): NegocioRelatorio => ({
+                valor: n.valor == null ? null : Number(n.valor),
+                faseId: n.fase_id,
+                vendedorId: n.vendedor_id,
+                criadoEm: n.criado_em,
+                faseDesde: n.fase_desde,
+              }))}
+              fases={fases.data.map((f) => ({ id: f.id, nome: f.nome, tipo: f.tipo, alertaDias: f.alerta_dias }))}
+              pessoas={membros.data.map((m) => ({ id: m.usuario_id, nome: m.nome }))}
+              lojaNome={loja.lojaNome}
+            />
+          )}
           <DadosEmpresa
             empresasIniciais={empresas.data.map((e): Empresa => ({ id: e.id, razaoSocial: e.razao_social, cnpj: e.cnpj }))}
             logoInicial={config.data.logo}

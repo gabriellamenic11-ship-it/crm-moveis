@@ -8,7 +8,7 @@ import Gaveta from "@/components/Gaveta";
 import SeletorCategoria from "@/components/SeletorCategoria";
 import { formatarData } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
-import type { Categoria, ContatoSimples, TipoProduto } from "@/lib/tipos";
+import { ARQUIVOS_CATALOGO, extensao, type Categoria, type ContatoSimples, type TipoProduto } from "@/lib/tipos";
 
 export type CatalogoPdf = {
   id: string;
@@ -23,6 +23,7 @@ export type CatalogoPdf = {
 
 const PASTA = "catalogos";
 const MAX_BYTES = 50 * 1024 * 1024; // limite do plano grátis do Supabase por arquivo
+const ACEITOS = Object.keys(ARQUIVOS_CATALOGO).map((e) => `.${e}`).join(",");
 
 const tamanho = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.ceil(bytes / 1024)} KB`);
 
@@ -53,25 +54,26 @@ function SubirCatalogo({ usuarioId, fornecedores, aoSubir, aoFechar, ...comum }:
   function escolherArquivo(f: File | undefined) {
     setErro(null);
     if (!f) return setArquivo(null);
-    if (f.type !== "application/pdf") return setErro("O arquivo precisa ser PDF.");
-    if (f.size > MAX_BYTES) return setErro("O PDF passa de 50 MB. Tente uma versão menor do catálogo.");
+    if (!ARQUIVOS_CATALOGO[extensao(f.name)]) return setErro("Use PDF, imagem (JPG, PNG, WEBP), Word, Excel ou PowerPoint.");
+    if (f.size > MAX_BYTES) return setErro("O arquivo passa de 50 MB. Tente uma versão menor do catálogo.");
     setArquivo(f);
-    if (!titulo) setTitulo(f.name.replace(/\.pdf$/i, ""));
+    if (!titulo) setTitulo(f.name.replace(/\.[^.]+$/, ""));
   }
 
   async function subir(form: FormData) {
-    if (!arquivo) return setErro("Escolha o arquivo PDF.");
+    if (!arquivo) return setErro("Escolha o arquivo do catálogo.");
     const id = crypto.randomUUID();
-    const caminho = `${comum.lojaId}/${id}.pdf`;
+    const ext = extensao(arquivo.name);
+    const caminho = `${comum.lojaId}/${id}.${ext}`;
     const fornecedor = String(form.get("fornecedor")).trim();
     setEnviando(true);
     setErro(null);
     const supabase = supabaseNavegador();
 
-    const envio = await supabase.storage.from(PASTA).upload(caminho, arquivo, { contentType: "application/pdf" });
+    const envio = await supabase.storage.from(PASTA).upload(caminho, arquivo, { contentType: ARQUIVOS_CATALOGO[ext] });
     if (envio.error) {
       setEnviando(false);
-      return setErro("Não foi possível enviar o PDF. Confira sua internet e tente de novo.");
+      return setErro("Não foi possível enviar o arquivo. Confira sua internet e tente de novo.");
     }
     const registro = await supabase
       .from("catalogos_fornecedor")
@@ -101,10 +103,10 @@ function SubirCatalogo({ usuarioId, fornecedores, aoSubir, aoFechar, ...comum }:
     <Gaveta titulo="Subir catálogo do fornecedor" aoFechar={aoFechar}>
       <form action={subir} className="flex flex-1 flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
-          Arquivo PDF * <span className="font-normal text-cinza">(até 50 MB)</span>
+          Arquivo * <span className="font-normal text-cinza">(PDF, imagem, Word, Excel ou PowerPoint, até 50 MB)</span>
           <input
             type="file"
-            accept="application/pdf"
+            accept={ACEITOS}
             required
             onChange={(e) => escolherArquivo(e.target.files?.[0])}
             className="rounded-lg border border-dashed border-[#c7d0dc] p-3 text-sm font-normal file:mr-3 file:rounded-md file:border-0 file:bg-azul-claro file:px-3 file:py-1.5 file:font-semibold file:text-azul"
@@ -117,6 +119,7 @@ function SubirCatalogo({ usuarioId, fornecedores, aoSubir, aoFechar, ...comum }:
         <Campo rotulo="Título *" value={titulo} onChange={(e) => setTitulo(e.target.value)} required maxLength={120} placeholder="Ex.: Linha Sala 2026" />
         <SeletorCategoria
           {...comum}
+          semTipo
           categoriaId={categoriaId}
           tipoId={tipoId}
           aoMudar={(c, t) => {
@@ -126,7 +129,7 @@ function SubirCatalogo({ usuarioId, fornecedores, aoSubir, aoFechar, ...comum }:
         />
         <Erro texto={erro} />
         <div className="mt-auto">
-          <BotaoPrincipal disabled={enviando || !arquivo} className="w-full">{enviando ? "Enviando PDF…" : "Subir catálogo"}</BotaoPrincipal>
+          <BotaoPrincipal disabled={enviando || !arquivo} className="w-full">{enviando ? "Enviando arquivo…" : "Subir catálogo"}</BotaoPrincipal>
         </div>
       </form>
     </Gaveta>
@@ -187,7 +190,6 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
   const [busca, setBusca] = useState("");
   const [fornecedor, setFornecedor] = useState("");
   const [categoriaId, setCategoriaId] = useState("");
-  const [tipoId, setTipoId] = useState("");
 
   const fornecedores = [...new Set(pdfs.map((p) => p.fornecedor))].sort((a, b) => a.localeCompare(b));
   const termo = busca.trim().toLowerCase();
@@ -195,8 +197,7 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
     (p) =>
       (!termo || p.titulo.toLowerCase().includes(termo) || p.fornecedor.toLowerCase().includes(termo)) &&
       (!fornecedor || p.fornecedor === fornecedor) &&
-      (!categoriaId || p.categoriaId === categoriaId) &&
-      (!tipoId || p.tipoId === tipoId),
+      (!categoriaId || p.categoriaId === categoriaId),
   );
 
   async function abrir(p: CatalogoPdf) {
@@ -204,7 +205,7 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
     const { data, error } = await supabaseNavegador().storage.from(PASTA).createSignedUrl(p.arquivo, 60 * 10);
     if (error || !data) {
       aba?.close();
-      return setErro("Não foi possível abrir o PDF. Tente de novo.");
+      return setErro("Não foi possível abrir o arquivo. Tente de novo.");
     }
     if (aba) aba.location.href = data.signedUrl;
   }
@@ -228,36 +229,32 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
           <option value="">Todos os fornecedores</option>
           {fornecedores.map((f) => <option key={f} value={f}>{f}</option>)}
         </select>
-        <select value={categoriaId} onChange={(e) => { setCategoriaId(e.target.value); setTipoId(""); }} aria-label="Filtrar por categoria" className={filtro}>
+        <select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Filtrar por categoria" className={filtro}>
           <option value="">Todas as categorias</option>
           {comum.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </select>
-        <select value={tipoId} onChange={(e) => setTipoId(e.target.value)} disabled={!categoriaId} aria-label="Filtrar por tipo" className={`${filtro} disabled:bg-fundo disabled:text-cinza`}>
-          <option value="">{categoriaId ? "Todos os tipos" : "Tipo (escolha a categoria)"}</option>
-          {comum.tipos.filter((t) => t.categoriaId === categoriaId).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-        </select>
         <button type="button" onClick={() => setSubindo(true)} className="ml-auto h-[38px] rounded-lg bg-azul px-4 text-sm font-semibold text-white">
-          + Subir catálogo (PDF)
+          + Subir catálogo
         </button>
       </div>
 
       <Erro texto={erro} />
 
       {pdfs.length === 0 ? (
-        <p className="text-sm text-cinza">Nenhum catálogo ainda. Suba os PDFs dos fornecedores para encontrar tudo num lugar só.</p>
+        <p className="text-sm text-cinza">Nenhum catálogo ainda. Suba os catálogos dos fornecedores (PDF, imagem, Word, Excel ou PowerPoint) para encontrar tudo num lugar só.</p>
       ) : (
         <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
           {visiveis.map((p) => (
             <li key={p.id} className="flex flex-col gap-3 rounded-xl border border-linha bg-white p-4">
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-perdido-claro text-[11px] font-bold text-perdido">PDF</span>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-perdido-claro text-[11px] font-bold uppercase text-perdido">{extensao(p.arquivo)}</span>
                 <div className="min-w-0">
                   <p className="truncate font-semibold" title={p.titulo}>{p.titulo}</p>
                   <p className="text-[13px] text-cinza">{p.fornecedor}</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                {comum.categorias.some((c) => c.id === p.categoriaId) && <span className="rounded-full bg-azul-claro px-2 py-0.5 text-azul">{comum.nomeCategoria(p.categoriaId, p.tipoId)}</span>}
+                {comum.categorias.some((c) => c.id === p.categoriaId) && <span className="rounded-full bg-azul-claro px-2 py-0.5 text-azul">{comum.nomeCategoria(p.categoriaId, "")}</span>}
                 <span className="rounded-full border border-linha px-2 py-0.5 text-cinza">{tamanho(p.tamanhoBytes)}</span>
                 <span className="rounded-full border border-linha px-2 py-0.5 text-cinza">{formatarData(new Date(p.criadoEm))}</span>
               </div>

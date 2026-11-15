@@ -93,7 +93,7 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
           <div className="truncate text-xs text-menu-icone">{lojaNome}</div>
         </div>
       </header>
-      {aberto && <div className="fixed inset-0 z-20 bg-texto/40 md:hidden" onClick={fechar} aria-hidden />}
+      {aberto && <div className="fixed inset-0 z-20 bg-black/40 md:hidden" onClick={fechar} aria-hidden />}
 
     <nav
       className={`${aberto ? "fixed inset-y-0 left-0 z-30 flex w-64 overflow-auto shadow-xl" : "hidden"} shrink-0 flex-col gap-7 bg-marinho px-4 py-6 md:static md:flex md:w-58 md:shadow-none`}

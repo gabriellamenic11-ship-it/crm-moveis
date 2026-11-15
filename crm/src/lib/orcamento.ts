@@ -9,9 +9,9 @@ export async function carregarOrcamento(id: string, lojaId: string) {
     supabase
       .from("orcamentos")
       .select(
-        "id, numero, negocio_id, cliente_nome, arquiteto, empresa_id, forma_pagamento, parcelas, validade, desconto_geral_pct, frete, status, enviado_em, criado_em, " +
+        "id, numero, negocio_id, cliente_nome, arquiteto, empresa_id, formas_pagamento, parcelas, validade, desconto_geral_pct, frete, status, enviado_em, criado_em, " +
           "negocio:negocios(contato_id, contato:contatos(telefone)), " +
-          "itens:orcamento_itens(id, produto_id, descricao, quantidade, preco_unit, desconto_pct, ordem, produto:produtos(sku, foto, descricao))",
+          "itens:orcamento_itens(id, produto_id, descricao, quantidade, preco_unit, desconto_pct, ordem, produto:produtos(sku, foto, descricao, acabamento, cor, fornecedor))",
       )
       .eq("loja_id", lojaId)
       .eq("id", id)
@@ -24,10 +24,10 @@ export async function carregarOrcamento(id: string, lojaId: string) {
   // shortcut: o tipo dos dados embutidos não é inferido pelo cliente sem os tipos gerados do banco.
   const o = orc.data as unknown as {
     id: string; numero: number; negocio_id: string | null; cliente_nome: string; arquiteto: string | null; empresa_id: string | null;
-    forma_pagamento: FormaPagamento; parcelas: number; validade: string; desconto_geral_pct: number; frete: number;
+    formas_pagamento: FormaPagamento[]; parcelas: number; validade: string; desconto_geral_pct: number; frete: number;
     status: "rascunho" | "enviado"; enviado_em: string | null; criado_em: string;
     negocio: { contato_id: string; contato: { telefone: string } | null } | null;
-    itens: { id: string; produto_id: string | null; descricao: string; quantidade: number; preco_unit: number; desconto_pct: number; ordem: number; produto: { sku: string; foto: string | null; descricao: string | null } | null }[];
+    itens: { id: string; produto_id: string | null; descricao: string; quantidade: number; preco_unit: number; desconto_pct: number; ordem: number; produto: { sku: string | null; foto: string | null; descricao: string | null; acabamento: string | null; cor: string | null; fornecedor: string | null } | null }[];
   };
 
   const orcamento: Orcamento = {
@@ -39,7 +39,7 @@ export async function carregarOrcamento(id: string, lojaId: string) {
     contatoId: o.negocio?.contato_id ?? null,
     arquiteto: o.arquiteto ?? "",
     empresaId: o.empresa_id,
-    formaPagamento: o.forma_pagamento,
+    formasPagamento: o.formas_pagamento,
     parcelas: o.parcelas,
     validade: o.validade,
     descontoGeralPct: Number(o.desconto_geral_pct),
@@ -56,6 +56,9 @@ export async function carregarOrcamento(id: string, lojaId: string) {
         sku: i.produto?.sku ?? null,
         foto: i.produto?.foto ?? null,
         detalhes: i.produto?.descricao ?? null,
+        acabamento: i.produto?.acabamento ?? null,
+        cor: i.produto?.cor ?? null,
+        fornecedor: i.produto?.fornecedor ?? null,
         quantidade: i.quantidade,
         precoUnit: Number(i.preco_unit),
         descontoPct: Number(i.desconto_pct),
