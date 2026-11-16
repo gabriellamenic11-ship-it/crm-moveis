@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { prepararTempoReal, supabaseNavegador } from "@/lib/supabase/navegador";
 import { ligarAvisosNoAparelho } from "@/lib/push";
 
 export const EVENTO_NOVA_MENSAGEM = "crm:nova-mensagem";
@@ -51,7 +51,12 @@ export default function AvisoMensagens() {
     document.addEventListener("visibilitychange", aoVoltar);
 
     const supabase = supabaseNavegador();
-    const canal = supabase
+    let canal: ReturnType<typeof supabase.channel> | null = null;
+    let ativo = true;
+    // Só liga depois de passar o login para a conexão ao vivo (senão o banco não entrega nada).
+    prepararTempoReal(supabase).then(() => {
+      if (!ativo) return;
+      canal = supabase
       .channel("mensagens-recebidas")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: "direcao=eq.entrada" }, ({ new: m }) => {
         window.dispatchEvent(new CustomEvent(EVENTO_NOVA_MENSAGEM, { detail: m }));
@@ -70,10 +75,12 @@ export default function AvisoMensagens() {
         }
       })
       .subscribe();
+    });
 
     return () => {
+      ativo = false;
       document.removeEventListener("visibilitychange", aoVoltar);
-      supabase.removeChannel(canal);
+      if (canal) supabase.removeChannel(canal);
     };
   }, [router]);
 

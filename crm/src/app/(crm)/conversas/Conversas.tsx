@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias } from "@/lib/regras";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
-import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { prepararTempoReal, supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
 import { corDaTag, extensao, type Fase, type Membro, type Tag } from "@/lib/tipos";
 import EscolherTags from "@/components/EscolherTags";
@@ -140,14 +140,20 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   useEffect(() => {
     if (!abertaId || !whatsappLigado) return;
     const supabase = supabaseNavegador();
-    const canal = supabase
-      .channel(`status-${abertaId}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
-        setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null } : x)));
-      })
-      .subscribe();
+    let canal: ReturnType<typeof supabase.channel> | null = null;
+    let ativo = true;
+    prepararTempoReal(supabase).then(() => {
+      if (!ativo) return;
+      canal = supabase
+        .channel(`status-${abertaId}`)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
+          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null } : x)));
+        })
+        .subscribe();
+    });
     return () => {
-      supabase.removeChannel(canal);
+      ativo = false;
+      if (canal) supabase.removeChannel(canal);
     };
   }, [abertaId, whatsappLigado]);
 
