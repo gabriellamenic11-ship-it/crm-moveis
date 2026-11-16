@@ -206,7 +206,7 @@ ${pode("qualificar") ? "- Quando descobrir algo novo sobre o que o cliente procu
   let texto = "", entradaTokens = 0, saidaTokens = 0;
   for (let volta = 0; volta < 6; volta++) {
     const resposta = await cliente.messages.create({
-      model: Deno.env.get("IA_MODELO") || "claude-opus-5-5",
+      model: Deno.env.get("IA_MODELO") || "claude-haiku-5-5",
       max_tokens: 4000,
       thinking: { type: "adaptive" },
       system: [{ type: "text", text: fixo, cache_control: { type: "ephemeral" } }, { type: "text", text: agora }],

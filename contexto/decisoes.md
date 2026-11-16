@@ -71,7 +71,7 @@
   espera, máximo de respostas, funções), Passar para a equipe (fila ou vendedor), Agendamento (horário de visitas, etapa do funil,
   visitas só para donos), Retomar cliente parado (a cada 10 min pelo pg_cron, segredo no Vault), Base de conhecimento e Consumo.
   Conversas: selo "✦ IA" e botão "Assumir conversa"/"Devolver para a IA". Regras fixas da Lumi ficam no servidor
-  (`whatsapp-webhook/ia.ts`). Modelo padrão Opus 5.5, trocável pelo segredo IA_MODELO.
+  (`whatsapp-webhook/ia.ts`). Modelo escolhido pela usuária: Claude Haiku 5.5 (~R$ 0,02 por conversa), trocável pelo segredo IA_MODELO.
 - **2026-11-16** — Prévia local: o antivírus do computador inspeciona HTTPS e o Node não confiava no certificado (login voltava
   para /entrar). Solução: `NODE_OPTIONS=--use-system-ca` no `.claude/launch.json`.
 - **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,
