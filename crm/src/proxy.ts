@@ -27,7 +27,10 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const caminho = request.nextUrl.pathname;
-  const publica = PUBLICAS.some((p) => caminho === p || caminho.startsWith(`${p}/`));
+  const publica = caminho === "/" || PUBLICAS.some((p) => caminho === p || caminho.startsWith(`${p}/`));
+
+  // Página inicial: visitante vê o site da Lumi; quem já está logado vai direto para o CRM.
+  if (caminho === "/" && data?.claims) return NextResponse.redirect(new URL("/negocios", request.url));
 
   if (!data?.claims && !publica) {
     return NextResponse.redirect(new URL("/entrar", request.url));

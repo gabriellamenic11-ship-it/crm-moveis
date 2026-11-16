@@ -45,6 +45,9 @@
   Lumi CRM (campo `messages`), número de teste (+1 555 151-8768) ligado à loja de testes "Lumi móveis". O número de teste
   **não envia** para celulares do Brasil (erro 130497); para testar envio, usar um **chip brasileiro** da Lumi. Mensagens reais
   só chegam depois de **publicar o app** (ícone em `ferramentas/lumi-crm-icone-1024.png`).
+- **2026-11-16** — Meta **recusou de novo** a verificação (razão social no site). Decisão: página inicial pública em lumidev.com.br
+  apresentando o Lumi CRM e a empresa (razão social, nome comercial Lumidev, CNPJ, e-mail, Campinas/SP; **sem o endereço da casa**).
+  Visitante vê o site; quem está logado vai direto para o CRM. Estilo inspirado no site de referência viamotriz.com.br (sem copiar).
 - **2026-11-15** — **Telas da etapa 5 aprovadas** (4 quadros no Paper, ver "Telas aprovadas"). Liberado programar a etapa 5.
 
 ## Etapas concluídas
@@ -179,3 +182,4 @@ o Catálogo com **Categoria → Tipo** e a seção **Dados da empresa** no Admin
 | 2026-11-15 | Etapa 5: janela fechada | `Conversas — WhatsApp ligado, janela fechada (Azul A)` | Status ✓✓; aviso de 24 h; escolher mensagem modelo. Uma tela só para os dois modos (variação "responder pelo celular" descartada) |
 | 2026-11-15 | Etapa 5: gravar áudio | `Conversas — gravando áudio (Azul A)` | Tempo, onda, apagar, pausar, "Enviar áudio"; janela aberta em verde |
 | 2026-11-15 | Etapa 5: mensagens modelo | `Admin — Mensagens modelo (Azul A)` | Lista com tipo, custo e situação (aprovada, em análise, recusada) + prévia com campos automáticos |
+| 2026-11-16 | Site público (página inicial) | Prévia local no navegador (o Paper atingiu o limite semanal; a usuária escolheu aprovar pela prévia) | Fundo marinho escuro, degradê do logo, prévia do CRM, problema em 3 momentos, recursos, 3 passos, quem somos com razão social/CNPJ/e-mail/cidade (sem endereço), botões para cadastro e login, efeitos de luz, brilho e rolagem |
