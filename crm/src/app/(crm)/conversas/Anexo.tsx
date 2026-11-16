@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import type { Mensagem } from "./mensagens";
+import PlayerAudio from "./PlayerAudio";
 
 // Mostra o arquivo da conversa: imagem e vídeo aparecem na hora; outros arquivos viram um cartão para abrir.
 // A pasta é privada, então cada arquivo abre com um link temporário (1 hora).
-export default function Anexo({ anexo }: { anexo: NonNullable<Mensagem["anexo"]> }) {
+export default function Anexo({ anexo, minha = false }: { anexo: NonNullable<Mensagem["anexo"]>; minha?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
 
@@ -38,7 +39,7 @@ export default function Anexo({ anexo }: { anexo: NonNullable<Mensagem["anexo"]>
     return <video src={url} controls className="mt-1 max-h-72 max-w-full rounded-lg bg-black" />;
   }
   if (anexo.tipo.startsWith("audio/") && url) {
-    return <audio src={url} controls className="mt-1 h-10 w-64 max-w-full" aria-label={anexo.nome} />;
+    return <PlayerAudio src={url} tom={minha ? "azul" : "claro"} />;
   }
   const extensao = anexo.nome.split(".").pop()?.slice(0, 4).toUpperCase() || "ARQ";
   return (

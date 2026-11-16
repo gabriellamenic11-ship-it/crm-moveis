@@ -473,7 +473,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                         {m.tipo === "orcamento" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Orçamento</p>}
                         {m.tipo === "modelo" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Mensagem modelo</p>}
                         {!(m.anexo && m.texto === m.anexo.nome) && m.texto}
-                        {m.anexo && <Anexo anexo={m.anexo} />}
+                        {m.anexo && <Anexo anexo={m.anexo} minha={minha} />}
                         {m.tipo === "orcamento_pdf" && m.orcamentoId && (
                           // O PDF vai como anexo para o cliente quando o WhatsApp estiver ligado; aqui a equipe confere.
                           <span className="mt-2 flex items-center gap-2.5 rounded-lg bg-white/15 p-2.5 whitespace-normal">
