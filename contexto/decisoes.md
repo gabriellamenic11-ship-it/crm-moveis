@@ -51,6 +51,8 @@
   (Web Push, respeitando "ver só os próprios leads"). Falta: aprovação da Meta, publicar o app, chip brasileiro + token, configuração do
   "Login do Facebook para Empresas" (NEXT_PUBLIC_META_APP_ID e NEXT_PUBLIC_META_CONFIG_ID na Cloudflare), e-mail pelo Zoho (SMTP).
   A importação do histórico e dos contatos da coexistência (webhooks history e smb_app_state_sync) ainda não grava no CRM.
+- **2026-11-16** — ✅ **Verificação da empresa APROVADA pela Meta** (portfólio Lumidev, CNPJ do MEI). Próximos passos: publicar o app,
+  configurar o "Login do Facebook para Empresas", análise do app (vídeo + permissões) e verificação de acesso (Tech Provider).
 - **2026-11-16** — Verificação da empresa **reenviada pela 3ª vez**, com o site novo e confirmação por **verificação de domínio**.
 - **2026-11-16** — Meta **recusou de novo** a verificação (razão social no site). Decisão: página inicial pública em lumidev.com.br
   apresentando o Lumi CRM e a empresa (razão social, nome comercial Lumidev, CNPJ, e-mail, Campinas/SP; **sem o endereço da casa**).
