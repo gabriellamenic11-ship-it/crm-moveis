@@ -28,6 +28,7 @@ export function paraContato(linha: unknown): ContatoConversa {
     observacao: c.observacao,
     criadoEm: c.criado_em,
     ultima: ultima ? { texto: ultima.texto, direcao: ultima.direcao, criadaEm: ultima.criada_em } : null,
+    naoLidas: 0, // preenchido à parte (contagem das mensagens do cliente ainda não abertas)
     negocio: n
       ? { id: n.id, faseId: n.fase_id, valor: n.valor == null ? null : Number(n.valor), vendedorId: n.vendedor_id, tags: n.tags ?? [], ultimaResposta: n.ultima_resposta }
       : null,

@@ -13,7 +13,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
 
-  const [contatos, fases, equipe, tags, whatsapp] = await Promise.all([
+  const [contatos, fases, equipe, tags, whatsapp, naoLidas] = await Promise.all([
     supabase
       .from("contatos")
       .select(CAMPOS_CONTATO)
@@ -24,13 +24,20 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia"]).order("criada_em"),
     supabase.from("whatsapp_numeros").select("loja_id").eq("loja_id", loja.lojaId).maybeSingle(),
+    // Mensagens de clientes que ninguém da equipe abriu ainda (o RLS só conta as conversas que a pessoa pode ver).
+    supabase.from("mensagens").select("contato_id").eq("loja_id", loja.lojaId).eq("direcao", "entrada").is("lida_em", null),
   ]);
   const falha = contatos.error ?? fases.error ?? equipe.error ?? tags.error;
   if (falha || !contatos.data || !fases.data || !equipe.data || !tags.data) {
     throw new Error(`Não foi possível carregar as conversas: ${falha?.message}`);
   }
 
-  const lista: ContatoConversa[] = contatos.data.map(paraContato);
+  const contagem = new Map<string, number>();
+  for (const m of naoLidas.data ?? []) contagem.set(m.contato_id, (contagem.get(m.contato_id) ?? 0) + 1);
+  const lista: ContatoConversa[] = contatos.data.map((c) => {
+    const contato = paraContato(c);
+    return { ...contato, naoLidas: contagem.get(contato.id) ?? 0 };
+  });
 
   // Conversas com atividade mais recente primeiro (última mensagem ou, sem mensagem, a data de entrada).
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;

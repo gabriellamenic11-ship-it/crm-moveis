@@ -27,6 +27,7 @@ export type ContatoConversa = {
   observacao: string;
   criadoEm: string;
   ultima: { texto: string; direcao: string; criadaEm: string } | null;
+  naoLidas: number; // mensagens do cliente que ninguém da equipe abriu ainda (bolinha na lista)
   negocio: { id: string; faseId: string; valor: number | null; vendedorId: string | null; tags: string[]; ultimaResposta: string } | null;
 };
 
@@ -59,6 +60,8 @@ const nomeMes = (mes: string) => {
 };
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+// Na lista: hoje mostra a hora (14:32), outros dias mostra a data (15/11), como no WhatsApp.
+const quando = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? hora(iso) : formatarData(new Date(iso)).slice(0, 5));
 
 export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, lojaNome }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
@@ -108,7 +111,9 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     const aoChegar = (e: Event) => {
       const linha = (e as CustomEvent).detail;
       const m = paraMensagem(linha);
+      const vendoAgora = linha.contato_id === abertaIdRef.current && document.visibilityState === "visible";
       if (linha.contato_id === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]));
+      if (vendoAgora) supabaseNavegador().rpc("marcar_conversa_lida", { p_contato: linha.contato_id }).then();
       // Busca o contato no banco (cliente novo entra na lista; o negócio e a última resposta se atualizam) e sobe para o topo.
       supabaseNavegador()
         .from("contatos")
@@ -123,7 +128,8 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
             const novo = data ? paraContato(data) : antigo && { ...antigo, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } };
             if (!novo) return lista;
             // Observação que a pessoa está digitando continua a da tela (não é sobrescrita pelo banco).
-            return [antigo ? { ...novo, observacao: antigo.observacao } : novo, ...lista.filter((x) => x.id !== novo.id)];
+            const naoLidas = vendoAgora ? 0 : (antigo?.naoLidas ?? 0) + 1;
+            return [{ ...novo, naoLidas, observacao: antigo ? antigo.observacao : novo.observacao }, ...lista.filter((x) => x.id !== novo.id)];
           });
         });
     };
@@ -134,6 +140,37 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   useEffect(() => {
     const t = setInterval(() => setAgora(new Date()), 60000);
     return () => clearInterval(t);
+  }, []);
+
+  // A conversa que já abre na tela conta como lida; e ao voltar para a aba, a conversa aberta também.
+  useEffect(() => {
+    const lerAberta = () => {
+      const id = abertaIdRef.current;
+      if (id && document.visibilityState === "visible") marcarLida(id);
+    };
+    lerAberta();
+    document.addEventListener("visibilitychange", lerAberta);
+    return () => document.removeEventListener("visibilitychange", lerAberta);
+  }, []);
+
+  // Alguém da equipe abriu a conversa em outro computador: a bolinha some aqui também.
+  useEffect(() => {
+    const supabase = supabaseNavegador();
+    let canal: ReturnType<typeof supabase.channel> | null = null;
+    let ativo = true;
+    prepararTempoReal(supabase).then(() => {
+      if (!ativo) return;
+      canal = supabase
+        .channel("mensagens-lidas")
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: "direcao=eq.entrada" }, ({ new: m }) => {
+          if (m.lida_em) setContatos((lista) => lista.map((c) => (c.id === m.contato_id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
+        })
+        .subscribe();
+    });
+    return () => {
+      ativo = false;
+      if (canal) supabase.removeChannel(canal);
+    };
   }, []);
 
   // ✓ enviada → ✓✓ entregue → ✓✓ lida: a Meta avisa e a tela da conversa aberta muda na hora.
@@ -197,10 +234,17 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     [lojaId, usuarioId],
   );
 
+  // Abriu a conversa: as mensagens do cliente ficam lidas para a equipe toda e a bolinha some.
+  function marcarLida(id: string) {
+    setContatos((lista) => lista.map((c) => (c.id === id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
+    supabaseNavegador().rpc("marcar_conversa_lida", { p_contato: id }).then();
+  }
+
   async function abrir(id: string) {
     if (pendenteRef.current) gravarPendente(); // não deixa a mensagem da conversa anterior para trás
     setAbertaId(id);
     abertaIdRef.current = id;
+    marcarLida(id);
     setErro(null);
     setCarregando(true);
     const { data, error } = await supabaseNavegador().from("mensagens").select(CAMPOS_MENSAGEM).eq("contato_id", id).order("criada_em");
@@ -425,10 +469,17 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex justify-between gap-2">
                       <span className="truncate text-sm font-bold">{c.nome}</span>
-                      <span className="shrink-0 text-xs text-cinza">{c.ultima ? formatarData(new Date(c.ultima.criadaEm)).slice(0, 5) : ""}</span>
+                      <span className={`shrink-0 text-xs ${c.naoLidas ? "font-bold text-ganho" : "text-cinza"}`}>{c.ultima ? quando(c.ultima.criadaEm) : ""}</span>
                     </span>
-                    <span className="truncate text-[13px] text-cinza">
-                      {c.ultima ? `${c.ultima.direcao === "saida" ? "Você: " : ""}${c.ultima.texto}` : "Nenhuma mensagem ainda"}
+                    <span className="flex items-center justify-between gap-2">
+                      <span className={`truncate text-[13px] ${c.naoLidas ? "font-semibold text-texto" : "text-cinza"}`}>
+                        {c.ultima ? `${c.ultima.direcao === "saida" ? "Você: " : ""}${c.ultima.texto}` : "Nenhuma mensagem ainda"}
+                      </span>
+                      {c.naoLidas > 0 && (
+                        <span aria-label={`${c.naoLidas} mensagens novas`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ganho px-1.5 text-[11px] font-bold text-white">
+                          {c.naoLidas > 99 ? "99+" : c.naoLidas}
+                        </span>
+                      )}
                     </span>
                     {(c.origem || !!c.negocio?.tags.length) && (
                       <span className="flex gap-1 pt-0.5 text-[11px] font-semibold">

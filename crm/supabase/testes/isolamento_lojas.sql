@@ -354,6 +354,7 @@ begin
   end if;
   insert into public.push_inscricoes (loja_id, usuario_id, endpoint, p256dh, auth)
   values (loja_a, usuario_a, 'https://push.exemplo.invalid/a', 'chave-publica-de-teste-12345', 'auth-de-teste');
+  perform set_config('teste.contato_zap', (select id::text from public.contatos where loja_id = loja_a and telefone = '21987654321'), true);
   -- A loja B não enxerga o número nem as mensagens de WhatsApp da loja A.
   perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
@@ -361,6 +362,8 @@ begin
   if n <> 0 then raise exception 'FALHOU: B enxerga o WhatsApp da loja A'; end if;
   select count(*) into n from public.mensagens where wamid like 'wamid.teste%';
   if n <> 0 then raise exception 'FALHOU: B enxerga mensagens de WhatsApp da loja A'; end if;
+  -- B não consegue marcar como lida a conversa de um cliente da loja A.
+  perform public.marcar_conversa_lida(current_setting('teste.contato_zap')::uuid);
   select count(*) into n from public.push_inscricoes where loja_id = loja_a;
   if n <> 0 then raise exception 'FALHOU: B enxerga os aparelhos (avisos) da loja A'; end if;
   begin
@@ -369,6 +372,10 @@ begin
     raise exception 'FALHOU: B cadastrou aparelho na loja A';
   exception when insufficient_privilege or foreign_key_violation or check_violation then null;
   end;
+
+  execute 'reset role';
+  select count(*) into n from public.mensagens where contato_id = current_setting('teste.contato_zap')::uuid and direcao = 'entrada' and lida_em is null;
+  if n = 0 then raise exception 'FALHOU: B marcou como lida a conversa da loja A'; end if;
 
   -- ===== Limpeza: apaga as lojas e os usuários de teste =====
   execute 'reset role';
