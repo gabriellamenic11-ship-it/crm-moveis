@@ -130,11 +130,13 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
 
   return (
     <div className="flex flex-col gap-5 px-4 py-5 md:px-8 md:py-7">
-      {configurado && !conexao && souDono && (
+      {/* Carrega sempre para o dono (não só quando a tela abre desconectada): assim, depois de "Desconectar",
+          o botão já fica pronto sem precisar atualizar a página. onReady roda a cada vez que a tela monta. */}
+      {configurado && souDono && (
         <Script
           src="https://connect.facebook.net/pt_BR/sdk.js"
           strategy="afterInteractive"
-          onLoad={() => {
+          onReady={() => {
             window.FB?.init({ appId, autoLogAppEvents: true, xfbml: false, version: "v27.0" });
             setSdkPronto(true);
           }}
