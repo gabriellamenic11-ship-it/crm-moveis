@@ -72,6 +72,10 @@
   visitas só para donos), Retomar cliente parado (a cada 10 min pelo pg_cron, segredo no Vault), Base de conhecimento e Consumo.
   Conversas: selo "✦ IA" e botão "Assumir conversa"/"Devolver para a IA". Regras fixas da Lumi ficam no servidor
   (`whatsapp-webhook/ia.ts`). Modelo escolhido pela usuária: Claude Haiku 5.5 (~R$ 0,02 por conversa), trocável pelo segredo IA_MODELO.
+- **2026-11-16** — Assistente IA fica **pausada até o primeiro cliente** (a Lumi paga os créditos da Anthropic e não vai investir
+  antes disso). A aba continua no CRM como vitrine. Faltam para ligar: chave ANTHROPIC_API_KEY, publicar a função whatsapp-webhook
+  nova, migração do agendador + segredo IA_CRON_SEGREDO. Mais para frente: limite de mensagens de IA por plano (referência: planos
+  com 2.000 / 5.000 / 10.000 mensagens de IA por mês).
 - **2026-11-16** — Prévia local: o antivírus do computador inspeciona HTTPS e o Node não confiava no certificado (login voltava
   para /entrar). Solução: `NODE_OPTIONS=--use-system-ca` no `.claude/launch.json`.
 - **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,
