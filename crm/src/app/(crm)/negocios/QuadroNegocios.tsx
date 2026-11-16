@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
+import { CAMPOS_NEGOCIO, paraNegocio } from "./mapear";
 import Link from "next/link";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
@@ -243,6 +245,25 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
   const [aviso, setAviso] = useState<string | null>(null);
   const [negocios, setNegocios] = useState(negociosIniciais);
   const [abertoId, setAbertoId] = useState<string | null>(null);
+
+  // Mensagem de cliente chegando: busca os negócios dele no banco (negócio novo entra no quadro e a
+  // "última resposta" se atualiza), sem precisar apertar F5.
+  useEffect(() => {
+    const nomeVendedor = new Map(membros.map((m) => [m.id, m.nome]));
+    const aoChegar = async (e: Event) => {
+      const contatoId = (e as CustomEvent).detail?.contato_id;
+      if (!contatoId) return;
+      const { data } = await supabaseNavegador().from("negocios").select(CAMPOS_NEGOCIO).eq("loja_id", lojaId).eq("contato_id", contatoId);
+      if (!data?.length) return;
+      const atualizados = data.map((n) => paraNegocio(n, nomeVendedor));
+      setNegocios((lista) => [
+        ...atualizados.filter((n) => !lista.some((x) => x.id === n.id)), // novos no começo
+        ...lista.map((x) => atualizados.find((n) => n.id === x.id) ?? x),
+      ]);
+    };
+    window.addEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
+    return () => window.removeEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
+  }, [lojaId, membros]);
   const aberto = negocios.find((n) => n.id === abertoId);
 
   // Muda a fase na tela na hora e salva no banco; se o banco recusar, volta como estava.

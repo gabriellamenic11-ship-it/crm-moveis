@@ -16,6 +16,7 @@ import Emojis from "./Emojis";
 import EscolherModelo from "./EscolherModelo";
 import GravarAudio from "./GravarAudio";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
+import { CAMPOS_CONTATO, paraContato } from "./contatos";
 
 export type ContatoConversa = {
   id: string;
@@ -108,11 +109,23 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       const linha = (e as CustomEvent).detail;
       const m = paraMensagem(linha);
       if (linha.contato_id === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]));
-      setContatos((lista) => {
-        const c = lista.find((x) => x.id === linha.contato_id);
-        if (!c) return lista; // contato novo: aparece ao atualizar a página
-        return [{ ...c, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } }, ...lista.filter((x) => x !== c)];
-      });
+      // Busca o contato no banco (cliente novo entra na lista; o negócio e a última resposta se atualizam) e sobe para o topo.
+      supabaseNavegador()
+        .from("contatos")
+        .select(CAMPOS_CONTATO)
+        .eq("id", linha.contato_id)
+        .order("criada_em", { referencedTable: "mensagens", ascending: false })
+        .limit(1, { referencedTable: "mensagens" })
+        .maybeSingle()
+        .then(({ data }) => {
+          setContatos((lista) => {
+            const antigo = lista.find((x) => x.id === linha.contato_id);
+            const novo = data ? paraContato(data) : antigo && { ...antigo, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } };
+            if (!novo) return lista;
+            // Observação que a pessoa está digitando continua a da tela (não é sobrescrita pelo banco).
+            return [antigo ? { ...novo, observacao: antigo.observacao } : novo, ...lista.filter((x) => x.id !== novo.id)];
+          });
+        });
     };
     window.addEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
     return () => window.removeEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
