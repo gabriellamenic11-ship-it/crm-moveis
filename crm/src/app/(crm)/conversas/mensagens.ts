@@ -13,14 +13,15 @@ export type Mensagem = {
   catalogo: { titulo: string; fornecedor: string; arquivo: string } | null;
   // Arquivo enviado na conversa (imagem, vídeo, PDF…), guardado na pasta privada "anexos".
   anexo: { caminho: string; nome: string; tipo: string } | null;
+  pelaIa: boolean; // escrita pela Assistente IA (selo "IA")
 };
 
-export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
 
 export function paraMensagem(m: {
   id: string; direcao: string; tipo: string; texto: string; status: string; erro?: string | null; criada_em: string; orcamento_id: string | null;
   anexo?: string | null; anexo_nome?: string | null; anexo_tipo?: string | null;
-  catalogo?: unknown;
+  catalogo?: unknown; pela_ia?: boolean | null;
 }): Mensagem {
   return {
     id: m.id,
@@ -34,5 +35,6 @@ export function paraMensagem(m: {
     orcamentoId: m.orcamento_id,
     catalogo: (m.catalogo as Mensagem["catalogo"]) ?? null,
     anexo: m.anexo ? { caminho: m.anexo, nome: m.anexo_nome ?? "arquivo", tipo: m.anexo_tipo ?? "" } : null,
+    pelaIa: !!m.pela_ia,
   };
 }

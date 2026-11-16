@@ -25,6 +25,7 @@ export type ContatoConversa = {
   origem: string | null;
   agencia: string | null;
   observacao: string;
+  iaPausada: boolean; // alguém da equipe assumiu: a Assistente IA não responde este cliente
   criadoEm: string;
   ultima: { texto: string; direcao: string; criadaEm: string } | null;
   naoLidas: number; // mensagens do cliente que ninguém da equipe abriu ainda (bolinha na lista)
@@ -44,6 +45,7 @@ type Props = {
   podeCriarTag: boolean;
   abrirNoCelular: boolean; // veio de um link para uma conversa: no celular já abre a conversa, não a lista
   whatsappLigado: boolean; // a loja conectou o WhatsApp oficial (etapa 5)
+  iaLigada: boolean; // a loja ligou a Assistente IA
   lojaNome: string;
 };
 
@@ -63,7 +65,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: 
 // Na lista: hoje mostra a hora (14:32), outros dias mostra a data (15/11), como no WhatsApp.
 const quando = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? hora(iso) : formatarData(new Date(iso)).slice(0, 5));
 
-export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, lojaNome }: Props) {
+export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
   const [telaCelular, setTelaCelular] = useState<"lista" | "conversa" | "ficha">(abrirNoCelular ? "conversa" : "lista");
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
@@ -185,6 +187,12 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
         .channel(`status-${abertaId}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
           setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null } : x)));
+        })
+        // Resposta da Assistente IA ou mensagem mandada pelo celular (coexistência): aparece na hora.
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
+          if (m.direcao !== "saida" || m.enviado_por) return; // as da equipe já entram pela própria tela
+          const nova = paraMensagem(m as Parameters<typeof paraMensagem>[0]);
+          setMensagens((lista) => (lista.some((x) => x.id === nova.id) ? lista : [...lista, nova]));
         })
         .subscribe();
     });
@@ -377,6 +385,14 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     setContatos((lista) => lista.map((c) => (c.id === aberta.id && c.negocio ? { ...c, negocio: { ...c.negocio, ...local } } : c)));
   }
 
+  // "Assumir conversa": a Assistente IA para de responder este cliente (e "Devolver para a IA" religa).
+  async function mudarIa(pausar: boolean) {
+    if (!aberta) return;
+    const { error } = await supabaseNavegador().from("contatos").update({ ia_pausada: pausar }).eq("id", aberta.id);
+    if (error) return setErro("Não foi possível mudar a assistente nesta conversa. Tente de novo.");
+    setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, iaPausada: pausar } : c)));
+  }
+
   // Agência que trouxe o lead: salva no contato.
   async function mudarAgencia(valor: string | null) {
     if (!aberta) return;
@@ -514,6 +530,16 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               ) : (
                 parado && <span className="hidden rounded-md bg-alerta-claro px-2.5 py-1.5 text-xs font-bold text-alerta sm:inline">Sem resposta há {textoDias(diasSemResposta)}</span>
               )}
+              {iaLigada && whatsappLigado && (
+                <button
+                  type="button"
+                  onClick={() => mudarIa(!aberta.iaPausada)}
+                  title={aberta.iaPausada ? "A assistente volta a responder este cliente" : "A assistente para de responder este cliente"}
+                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${aberta.iaPausada ? "border border-linha text-azul" : "bg-azul text-white"}`}
+                >
+                  {aberta.iaPausada ? "Devolver para a IA" : "Assumir conversa"}
+                </button>
+              )}
               <button type="button" onClick={() => setTelaCelular("ficha")} className="shrink-0 rounded-lg border border-linha px-2.5 py-1.5 text-xs font-semibold lg:hidden">
                 Ficha
               </button>
@@ -541,6 +567,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                         } ${minha ? "rounded-br-sm bg-azul text-white" : "rounded-bl-sm border border-linha bg-white"}`}
                       >
                         {m.tipo === "orcamento" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Orçamento</p>}
+                        {m.pelaIa && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">✦ IA</p>}
                         {m.tipo === "modelo" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Mensagem modelo</p>}
                         {!(m.anexo && m.texto === m.anexo.nome) && m.texto}
                         {m.anexo && <Anexo anexo={m.anexo} minha={minha} />}

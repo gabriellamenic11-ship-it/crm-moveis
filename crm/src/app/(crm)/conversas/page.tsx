@@ -13,7 +13,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
 
-  const [contatos, fases, equipe, tags, whatsapp, naoLidas] = await Promise.all([
+  const [contatos, fases, equipe, tags, whatsapp, naoLidas, ia] = await Promise.all([
     supabase
       .from("contatos")
       .select(CAMPOS_CONTATO)
@@ -26,6 +26,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
     supabase.from("whatsapp_numeros").select("loja_id").eq("loja_id", loja.lojaId).maybeSingle(),
     // Mensagens de clientes que ninguém da equipe abriu ainda (o RLS só conta as conversas que a pessoa pode ver).
     supabase.from("mensagens").select("contato_id").eq("loja_id", loja.lojaId).eq("direcao", "entrada").is("lida_em", null),
+    supabase.from("ia_config").select("ligada").eq("loja_id", loja.lojaId).maybeSingle(),
   ]);
   const falha = contatos.error ?? fases.error ?? equipe.error ?? tags.error;
   if (falha || !contatos.data || !fases.data || !equipe.data || !tags.data) {
@@ -63,6 +64,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       usuarioId={loja.usuarioId}
       podeCriarTag={loja.podeEditarFunil}
       whatsappLigado={!!whatsapp.data}
+      iaLigada={!!ia.data?.ligada}
       lojaNome={loja.lojaNome}
     />
   );

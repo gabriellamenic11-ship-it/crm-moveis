@@ -26,9 +26,18 @@ export default function Entrar() {
     setEnviando(false);
     if (error) {
       setTentativa((t) => t + 1);
-      setErro(error.message.includes("not confirmed")
-        ? "Confirme seu e-mail primeiro: abra o link que enviamos para você."
-        : "E-mail ou senha incorretos.");
+      // Cada motivo com a sua mensagem (antes, qualquer falha aparecia como "senha incorreta").
+      setErro(
+        error.code === "email_not_confirmed" || error.message.includes("not confirmed")
+          ? "Confirme seu e-mail primeiro: abra o link que enviamos para você."
+          : error.code === "invalid_credentials"
+            ? "E-mail ou senha incorretos."
+            : error.code === "captcha_failed" || /captcha/i.test(error.message)
+              ? "A verificação de segurança falhou. Marque “Confirme que é humano” de novo e tente outra vez."
+              : error.status === 429
+                ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+                : `Não foi possível entrar (${error.message}). Tente de novo.`,
+      );
       return;
     }
     // Veio pelo link de convite: volta para a página do convite para aceitar.

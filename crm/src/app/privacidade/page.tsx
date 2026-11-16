@@ -49,6 +49,8 @@ export default function Privacidade() {
         <li><strong>Supabase</strong>: banco de dados, login e armazenamento de arquivos.</li>
         <li><strong>Cloudflare</strong>: hospedagem do site e proteção contra ataques.</li>
         <li><strong>Meta (WhatsApp Business Platform)</strong>: envio e recebimento de mensagens, quando a loja conecta o WhatsApp.</li>
+        <li><strong>Anthropic (Claude)</strong>: inteligência artificial da Assistente IA, só quando a loja liga a assistente. Recebe as mensagens da
+          conversa e informações do catálogo para escrever a resposta; pelos termos comerciais da Anthropic, esses dados não são usados para treinar os modelos.</li>
       </ul>
       <p>
         Alguns desses fornecedores guardam dados em servidores fora do Brasil (por exemplo, nos Estados Unidos). Essas transferências

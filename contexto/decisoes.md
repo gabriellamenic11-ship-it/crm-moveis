@@ -64,6 +64,16 @@
   - Modelo: Claude (Anthropic) pela API, chave só nos segredos da Supabase. Sugestão de teste: Claude Sonnet 5.5
     (custo estimado ~R$ 0,30–0,40 por conversa de ~10 recados; Haiku 5.5 ~R$ 0,02; Opus 5.5 ~R$ 0,60–0,80).
   - LGPD: incluir o fornecedor de IA como operador na Política de privacidade.
+- **2026-11-16** — **Assistente IA aprovada pela prévia local** (sem Paper, a pedido da usuária), com referência em prints de outro CRM
+  e no arquivo de instruções da usuária (adaptado de planejados para produto pronto). Aba "Assistente IA" logo abaixo de Contatos,
+  com menu interno: Visão geral (números de 30 dias e situação de cada parte), Testar a assistente (sem gravar nem enviar),
+  Instruções (ficha guiada em 5 blocos que gera o texto, ou texto livre), Resposta automática (quando, horário da loja, tamanho,
+  espera, máximo de respostas, funções), Passar para a equipe (fila ou vendedor), Agendamento (horário de visitas, etapa do funil,
+  visitas só para donos), Retomar cliente parado (a cada 10 min pelo pg_cron, segredo no Vault), Base de conhecimento e Consumo.
+  Conversas: selo "✦ IA" e botão "Assumir conversa"/"Devolver para a IA". Regras fixas da Lumi ficam no servidor
+  (`whatsapp-webhook/ia.ts`). Modelo padrão Opus 5.5, trocável pelo segredo IA_MODELO.
+- **2026-11-16** — Prévia local: o antivírus do computador inspeciona HTTPS e o Node não confiava no certificado (login voltava
+  para /entrar). Solução: `NODE_OPTIONS=--use-system-ca` no `.claude/launch.json`.
 - **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,
   zerada para a equipe toda ao abrir (função marcar_conversa_lida). Abrir no CRM não manda "visto" ao cliente.
 - **2026-11-16** — Pendente: conectar o número da Lumi (já no WhatsApp Business) pelo "Conectar com a Meta" em modo coexistência

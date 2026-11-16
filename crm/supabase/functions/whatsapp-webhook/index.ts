@@ -3,6 +3,7 @@
 // Segredos (Supabase → Edge Functions → Secrets): WHATSAPP_VERIFY_TOKEN e META_APP_SECRET.
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem dentro da Supabase e nunca saem do servidor.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { responderComIA, retomarParados, testarIA } from "./ia.ts";
 
 // Deixa terminar um trabalho depois de responder à Meta (baixar a foto não pode atrasar a resposta).
 declare const EdgeRuntime: { waitUntil(promessa: Promise<unknown>): void };
@@ -48,10 +49,11 @@ async function guardarMidia(supabase: SupabaseClient, mensagemId: string, m: Rec
   if (error) console.error("Erro ao ligar a mídia à mensagem:", error.message);
 }
 
-// Avisa a equipe (notificação no celular/computador, mesmo com o CRM fechado) que chegou mensagem.
+// Avisa a equipe (notificação no celular/computador, mesmo com o CRM fechado).
 // Respeita "Ver só os próprios leads": o vendedor só é avisado dos clientes dele ou dos que ainda não têm responsável.
+// soDonos: avisos que só os donos recebem (ex.: visita agendada pela IA).
 // Segredos: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e VAPID_SUBJECT. Sem eles, não avisa (o resto funciona igual).
-async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
+async function enviarAviso(supabase: SupabaseClient, lojaId: string, contatoId: string, titulo: string, corpo: string, soDonos: boolean) {
   const publica = Deno.env.get("VAPID_PUBLIC_KEY"), privada = Deno.env.get("VAPID_PRIVATE_KEY");
   if (!publica || !privada) return;
   // Carregada só aqui: se a biblioteca falhar, só o aviso deixa de ir; receber mensagens continua funcionando.
@@ -63,21 +65,18 @@ async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
   }
   webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:contato@lumidev.com.br", publica, privada);
 
-  const { data: msg } = await supabase.from("mensagens").select("loja_id, contato_id, texto, contato:contatos(nome)").eq("id", mensagemId).single();
-  if (!msg) return;
   const [{ data: loja }, { data: negocio }, { data: equipe }, { data: aparelhos }] = await Promise.all([
-    supabase.from("lojas").select("vendedor_ve_so_proprios").eq("id", msg.loja_id).single(),
-    supabase.from("negocios").select("vendedor_id").eq("contato_id", msg.contato_id).order("criado_em", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("membros").select("usuario_id, papel").eq("loja_id", msg.loja_id),
-    supabase.from("push_inscricoes").select("id, usuario_id, endpoint, p256dh, auth").eq("loja_id", msg.loja_id),
+    supabase.from("lojas").select("vendedor_ve_so_proprios").eq("id", lojaId).single(),
+    supabase.from("negocios").select("vendedor_id").eq("contato_id", contatoId).order("criado_em", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("membros").select("usuario_id, papel").eq("loja_id", lojaId),
+    supabase.from("push_inscricoes").select("id, usuario_id, endpoint, p256dh, auth").eq("loja_id", lojaId),
   ]);
   const responsavel = negocio?.vendedor_id ?? null;
   const podeVer = (m: { usuario_id: string; papel: string }) =>
-    m.papel === "dono" || !loja?.vendedor_ve_so_proprios || !responsavel || m.usuario_id === responsavel;
+    m.papel === "dono" || (!soDonos && (!loja?.vendedor_ve_so_proprios || !responsavel || m.usuario_id === responsavel));
   const avisados = new Set((equipe ?? []).filter(podeVer).map((m) => m.usuario_id));
 
-  const nome = (msg.contato as unknown as { nome: string } | null)?.nome ?? "Cliente";
-  const aviso = JSON.stringify({ titulo: `${nome} · WhatsApp`, corpo: String(msg.texto ?? "").slice(0, 140), url: `/conversas?contato=${msg.contato_id}`, tag: msg.contato_id });
+  const aviso = JSON.stringify({ titulo, corpo: corpo.slice(0, 140), url: `/conversas?contato=${contatoId}`, tag: contatoId });
   await Promise.all(
     (aparelhos ?? []).filter((a) => avisados.has(a.usuario_id)).map(async (a) => {
       try {
@@ -90,6 +89,14 @@ async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
       }
     }),
   );
+}
+
+// Chegou mensagem do cliente: avisa quem pode ver a conversa.
+async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
+  const { data: msg } = await supabase.from("mensagens").select("loja_id, contato_id, texto, contato:contatos(nome)").eq("id", mensagemId).single();
+  if (!msg) return;
+  const nome = (msg.contato as unknown as { nome: string } | null)?.nome ?? "Cliente";
+  await enviarAviso(supabase, msg.loja_id, msg.contato_id, `${nome} · WhatsApp`, String(msg.texto ?? ""), false);
 }
 
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
@@ -120,8 +127,52 @@ async function assinaturaValida(corpo: string, assinatura: string | null, segred
   return diferenca === 0;
 }
 
+const ORIGENS = ["https://lumidev.com.br", "https://lumi-crm.contatolumimotion.workers.dev", "http://localhost:3000", "http://localhost:8787"];
+const servidor = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+// "Testar a assistente" (tela do CRM): só quem é da equipe da loja. Nada é gravado nem enviado ao WhatsApp.
+async function rotaTestar(req: Request): Promise<Response> {
+  const origem = req.headers.get("origin") ?? "";
+  const h = {
+    "Access-Control-Allow-Origin": ORIGENS.includes(origem) ? origem : ORIGENS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Content-Type": "application/json",
+  };
+  if (req.method === "OPTIONS") return new Response("ok", { headers: h });
+  const responder = (corpo: Record<string, unknown>, status = 200) => new Response(JSON.stringify(corpo), { status, headers: h });
+  const supabase = servidor();
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: login } = await supabase.auth.getUser(token);
+  if (!login?.user) return responder({ ok: false, erro: "Entre no CRM de novo." }, 401);
+  let corpo: { lojaId?: string; mensagens?: { de: "cliente" | "loja"; texto: string }[] };
+  try {
+    corpo = await req.json();
+  } catch {
+    return responder({ ok: false, erro: "Pedido inválido." }, 400);
+  }
+  const { data: membro } = await supabase.from("membros").select("usuario_id").eq("loja_id", String(corpo.lojaId ?? "")).eq("usuario_id", login.user.id).maybeSingle();
+  if (!membro) return responder({ ok: false, erro: "Sem acesso a esta loja." }, 403);
+  try {
+    const { texto, acoes } = await testarIA(supabase, String(corpo.lojaId), Array.isArray(corpo.mensagens) ? corpo.mensagens : []);
+    return responder({ ok: true, texto, acoes });
+  } catch (e) {
+    return responder({ ok: false, erro: e instanceof Error ? e.message : "A IA não respondeu. Tente de novo." });
+  }
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  if (url.pathname.endsWith("/testar")) return rotaTestar(req);
+
+  // Retomar clientes parados: chamado pelo agendador do banco (pg_cron) a cada 10 minutos, com um segredo próprio.
+  if (url.pathname.endsWith("/retomar")) {
+    const segredoCron = Deno.env.get("IA_CRON_SEGREDO");
+    if (req.method !== "POST" || !segredoCron || req.headers.get("x-lumi-cron") !== segredoCron) return new Response("Proibido", { status: 403 });
+    const supabase = servidor();
+    const total = await retomarParados(supabase, (...a) => enviarAviso(supabase, ...a));
+    return new Response(JSON.stringify({ ok: true, retomados: total }), { headers: { "Content-Type": "application/json" } });
+  }
 
   // 1) Verificação feita pela Meta quando o endereço é cadastrado no app.
   if (req.method === "GET") {
@@ -195,6 +246,8 @@ Deno.serve(async (req) => {
         else if (mensagemId) {
           if (NOMES[m.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(mensagemId), m));
           EdgeRuntime.waitUntil(avisarEquipe(supabase, String(mensagemId)));
+          // Assistente de IA (se a loja ligou): responde depois de alguns segundos.
+          EdgeRuntime.waitUntil(responderComIA(supabase, String(mensagemId), (...a) => enviarAviso(supabase, ...a)));
         }
       }
 

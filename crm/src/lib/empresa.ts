@@ -6,5 +6,5 @@ export const EMPRESA = {
   cnpj: "70.141.964/0001-35",
   email: "contato@lumidev.com.br",
   cidadeUf: "Campinas/SP", // foro dos Termos de uso
-  atualizadoEm: "15/11/2026",
+  atualizadoEm: "16/11/2026",
 };
