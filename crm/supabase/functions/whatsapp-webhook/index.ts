@@ -48,6 +48,50 @@ async function guardarMidia(supabase: SupabaseClient, mensagemId: string, m: Rec
   if (error) console.error("Erro ao ligar a mídia à mensagem:", error.message);
 }
 
+// Avisa a equipe (notificação no celular/computador, mesmo com o CRM fechado) que chegou mensagem.
+// Respeita "Ver só os próprios leads": o vendedor só é avisado dos clientes dele ou dos que ainda não têm responsável.
+// Segredos: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e VAPID_SUBJECT. Sem eles, não avisa (o resto funciona igual).
+async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
+  const publica = Deno.env.get("VAPID_PUBLIC_KEY"), privada = Deno.env.get("VAPID_PRIVATE_KEY");
+  if (!publica || !privada) return;
+  // Carregada só aqui: se a biblioteca falhar, só o aviso deixa de ir; receber mensagens continua funcionando.
+  let webpush: { setVapidDetails: (...a: string[]) => void; sendNotification: (...a: unknown[]) => Promise<unknown> };
+  try {
+    webpush = (await import("npm:web-push@3.6.7")).default;
+  } catch (e) {
+    return console.error("Biblioteca de avisos indisponível:", String(e));
+  }
+  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:contato@lumidev.com.br", publica, privada);
+
+  const { data: msg } = await supabase.from("mensagens").select("loja_id, contato_id, texto, contato:contatos(nome)").eq("id", mensagemId).single();
+  if (!msg) return;
+  const [{ data: loja }, { data: negocio }, { data: equipe }, { data: aparelhos }] = await Promise.all([
+    supabase.from("lojas").select("vendedor_ve_so_proprios").eq("id", msg.loja_id).single(),
+    supabase.from("negocios").select("vendedor_id").eq("contato_id", msg.contato_id).order("criado_em", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("membros").select("usuario_id, papel").eq("loja_id", msg.loja_id),
+    supabase.from("push_inscricoes").select("id, usuario_id, endpoint, p256dh, auth").eq("loja_id", msg.loja_id),
+  ]);
+  const responsavel = negocio?.vendedor_id ?? null;
+  const podeVer = (m: { usuario_id: string; papel: string }) =>
+    m.papel === "dono" || !loja?.vendedor_ve_so_proprios || !responsavel || m.usuario_id === responsavel;
+  const avisados = new Set((equipe ?? []).filter(podeVer).map((m) => m.usuario_id));
+
+  const nome = (msg.contato as unknown as { nome: string } | null)?.nome ?? "Cliente";
+  const aviso = JSON.stringify({ titulo: `${nome} · WhatsApp`, corpo: String(msg.texto ?? "").slice(0, 140), url: `/conversas?contato=${msg.contato_id}`, tag: msg.contato_id });
+  await Promise.all(
+    (aparelhos ?? []).filter((a) => avisados.has(a.usuario_id)).map(async (a) => {
+      try {
+        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, aviso, { TTL: 3600 });
+      } catch (e) {
+        const codigo = (e as { statusCode?: number }).statusCode;
+        // Aparelho que desinstalou ou bloqueou: tira da lista.
+        if (codigo === 404 || codigo === 410) await supabase.from("push_inscricoes").delete().eq("id", a.id);
+        else console.error("Erro ao enviar aviso:", codigo ?? String(e));
+      }
+    }),
+  );
+}
+
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
 function textoDaMensagem(m: Record<string, any>): string {
   switch (m.type) {
@@ -108,6 +152,32 @@ Deno.serve(async (req) => {
     for (const mudanca of entrada.changes ?? []) {
       const valor = mudanca.value ?? {};
       const numeroDaLoja: string | undefined = valor.metadata?.phone_number_id;
+
+      // A loja desconectou o Lumi CRM pela própria Meta: apaga a conexão (o token deixa de valer).
+      if (mudanca.field === "account_update" && ["PARTNER_REMOVED", "ACCOUNT_OFFBOARDED"].includes(valor.event)) {
+        const { data: loja } = await supabase.from("whatsapp_numeros").select("loja_id").eq("waba_id", String(entrada.id ?? "")).maybeSingle();
+        if (loja) {
+          await supabase.from("whatsapp_tokens").delete().eq("loja_id", loja.loja_id);
+          await supabase.from("whatsapp_numeros").delete().eq("loja_id", loja.loja_id);
+        }
+        continue;
+      }
+
+      // Coexistência: mensagem que a loja mandou pelo WhatsApp Business do celular também entra na conversa do CRM.
+      if (mudanca.field === "smb_message_echoes" && numeroDaLoja) {
+        for (const eco of valor.message_echoes ?? []) {
+          const { error } = await supabase.rpc("registrar_eco_whatsapp", {
+            p_phone_number_id: numeroDaLoja,
+            p_para: eco.to ? String(eco.to) : null,
+            p_wamid: String(eco.id ?? ""),
+            p_texto: textoDaMensagem(eco),
+            p_quando: new Date(Number(eco.timestamp) * 1000 || Date.now()).toISOString(),
+          });
+          if (error) console.error("Erro ao gravar mensagem do celular:", error.message);
+        }
+        continue;
+      }
+
       if (mudanca.field !== "messages" || !numeroDaLoja) continue;
 
       for (const m of valor.messages ?? []) {
@@ -122,7 +192,10 @@ Deno.serve(async (req) => {
           p_veio_de_anuncio: Boolean(m.referral), // veio de um anúncio "clique para o WhatsApp"
         });
         if (error) console.error("Erro ao gravar mensagem:", error.message);
-        else if (mensagemId && NOMES[m.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(mensagemId), m));
+        else if (mensagemId) {
+          if (NOMES[m.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(mensagemId), m));
+          EdgeRuntime.waitUntil(avisarEquipe(supabase, String(mensagemId)));
+        }
       }
 
       for (const s of valor.statuses ?? []) {

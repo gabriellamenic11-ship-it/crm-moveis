@@ -116,9 +116,11 @@ Deno.serve(async (req) => {
   } else if (m.tipo === "texto" || m.tipo === "orcamento") {
     envio.type = "text";
     envio.text = { body: m.texto, preview_url: false };
-  } else if (m.tipo === "orcamento_pdf") {
-    return falhar("O envio do orçamento em PDF pelo WhatsApp chega na próxima parte. Por enquanto, use “Enviar em texto”.");
+  } else if (m.tipo === "orcamento_pdf" && !m.anexo) {
+    // Orçamentos em PDF antigos (de antes do CRM montar o arquivo) não têm o PDF guardado.
+    return falhar("Este orçamento em PDF não tem o arquivo guardado. Abra o orçamento e envie de novo.");
   } else {
+    // Arquivo da conversa, orçamento em PDF ou catálogo do fornecedor.
     // Arquivo da conversa ou catálogo do fornecedor: a Meta baixa por um link temporário (1 hora) da pasta privada.
     const catalogo = m.catalogo as unknown as { titulo: string; arquivo: string } | null;
     const pasta = m.tipo === "catalogo" ? "catalogos" : "anexos";

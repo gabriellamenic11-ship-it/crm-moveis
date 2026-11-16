@@ -9,11 +9,12 @@ export const metadata: Metadata = { title: "Orçamento · Lumi CRM" };
 export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[id]">) {
   const { id } = await params;
   const loja = await minhaLoja();
-  const [{ orcamento, empresas }, produtos, faseProposta] = await Promise.all([
+  const [{ orcamento, empresas }, produtos, faseProposta, dadosLoja] = await Promise.all([
     carregarOrcamento(id, loja.lojaId),
     (await supabaseServidor()).from("produtos").select("id, nome, sku, preco, estoque, foto, descricao, acabamento, cor, fornecedor").eq("loja_id", loja.lojaId).order("nome"),
     // Ao enviar, o negócio vai para a fase "Proposta enviada" (se a loja tiver uma com esse nome).
     (await supabaseServidor()).from("fases").select("id").eq("loja_id", loja.lojaId).ilike("nome", "proposta enviada").limit(1).maybeSingle(),
+    (await supabaseServidor()).from("lojas").select("logo").eq("id", loja.lojaId).single(),
   ]);
   if (produtos.error) throw new Error(`Não foi possível carregar o catálogo: ${produtos.error.message}`);
 
@@ -32,6 +33,7 @@ export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[
       usuarioId={loja.usuarioId}
       limiteDesconto={loja.limiteDesconto}
       fasePropostaId={faseProposta.data?.id ?? null}
+      logo={dadosLoja.data?.logo ?? null}
     />
   );
 }

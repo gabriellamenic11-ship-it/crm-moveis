@@ -77,10 +77,16 @@ export default async function AdminPage() {
               <p className="text-xs text-cinza">
                 {whatsapp.data.modo === "coexistencia" ? "WhatsApp Business no celular + CRM" : "Número só para o CRM"} · desde {formatarData(new Date(whatsapp.data.conectado_em))}
               </p>
-              <Link href="/admin/mensagens-modelo" className="text-[13px] font-semibold text-azul">Ver mensagens modelo →</Link>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <Link href="/admin/whatsapp" className="text-[13px] font-semibold text-azul">Gerenciar conexão →</Link>
+                <Link href="/admin/mensagens-modelo" className="text-[13px] font-semibold text-azul">Mensagens modelo →</Link>
+              </div>
             </>
           ) : (
-            <p className="text-sm text-cinza">Ainda não conectado. O botão “Conectar com a Meta” chega assim que a Meta aprovar o Lumi CRM; até lá as mensagens ficam guardadas aqui no CRM.</p>
+            <>
+              <p className="text-sm text-cinza">Ainda não conectado. Até conectar, as mensagens ficam guardadas aqui no CRM.</p>
+              <Link href="/admin/whatsapp" className="text-[13px] font-semibold text-azul">Conectar o WhatsApp →</Link>
+            </>
           )}
         </section>
         <Permissoes

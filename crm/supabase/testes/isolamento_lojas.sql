@@ -352,6 +352,8 @@ begin
   if public.receber_mensagem_whatsapp('000000000', '5521987654321', 'X', 'wamid.teste.3', 'x', now(), false) is not null then
     raise exception 'FALHOU: gravou mensagem de um número que não é de loja nenhuma';
   end if;
+  insert into public.push_inscricoes (loja_id, usuario_id, endpoint, p256dh, auth)
+  values (loja_a, usuario_a, 'https://push.exemplo.invalid/a', 'chave-publica-de-teste-12345', 'auth-de-teste');
   -- A loja B não enxerga o número nem as mensagens de WhatsApp da loja A.
   perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
@@ -359,6 +361,14 @@ begin
   if n <> 0 then raise exception 'FALHOU: B enxerga o WhatsApp da loja A'; end if;
   select count(*) into n from public.mensagens where wamid like 'wamid.teste%';
   if n <> 0 then raise exception 'FALHOU: B enxerga mensagens de WhatsApp da loja A'; end if;
+  select count(*) into n from public.push_inscricoes where loja_id = loja_a;
+  if n <> 0 then raise exception 'FALHOU: B enxerga os aparelhos (avisos) da loja A'; end if;
+  begin
+    insert into public.push_inscricoes (loja_id, usuario_id, endpoint, p256dh, auth)
+    values (loja_a, usuario_b, 'https://push.exemplo.invalid/intruso', 'chave-publica-de-teste-12345', 'auth-de-teste');
+    raise exception 'FALHOU: B cadastrou aparelho na loja A';
+  exception when insufficient_privilege or foreign_key_violation or check_violation then null;
+  end;
 
   -- ===== Limpeza: apaga as lojas e os usuários de teste =====
   execute 'reset role';

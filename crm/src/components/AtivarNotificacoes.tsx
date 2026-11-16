@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { ligarAvisosNoAparelho } from "@/lib/push";
 
 type Estado = NotificationPermission | "sem-suporte";
 
@@ -27,10 +28,14 @@ export default function AtivarNotificacoes() {
           <p className="text-xs leading-5 text-cinza">As notificações estão bloqueadas neste navegador. Clique no cadeado ao lado do endereço do site e libere “Notificações”.</p>
         ) : (
           <>
-            <p className="text-xs leading-5 text-cinza">Assim você sabe que chegou mensagem mesmo com o CRM em outra aba.</p>
+            <p className="text-xs leading-5 text-cinza">Assim você sabe que chegou mensagem mesmo com o CRM em outra aba ou fechado.</p>
             <button
               type="button"
-              onClick={async () => setEscolhida(await Notification.requestPermission())}
+              onClick={async () => {
+                const resposta = await Notification.requestPermission();
+                setEscolhida(resposta);
+                if (resposta === "granted") ligarAvisosNoAparelho();
+              }}
               className="mt-1 self-start rounded-lg bg-azul px-3.5 py-1.5 text-xs font-semibold text-white"
             >
               Ativar

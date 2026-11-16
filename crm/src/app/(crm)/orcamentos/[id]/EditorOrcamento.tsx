@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { Erro } from "@/components/Campo";
 import FotoProduto from "@/components/FotoProduto";
-import { FORMAS_PAGAMENTO, numeroOrcamento, textoPagamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
+import { FORMAS_PAGAMENTO, detalhesDoItem, numeroOrcamento, textoPagamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
 import { useRouter } from "next/navigation";
 import { calcularOrcamento, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { dataDaquiA } from "@/lib/criar-orcamento";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
+import { gerarPdfOrcamento } from "@/lib/pdf-orcamento";
+import { urlFoto } from "@/lib/tipos";
 
 export type ProdutoBusca = {
   id: string; nome: string; sku: string; preco: number; estoque: number; foto: string | null;
@@ -25,18 +27,20 @@ type Props = {
   usuarioId: string;
   fasePropostaId: string | null;
   limiteDesconto: number | null; // limite do vendedor (null = sem limite, ou é o dono)
+  logo: string | null; // logo da loja (pasta pública "fotos-produtos"), para o PDF
 };
 
 const VALIDADES = [7, 15, 30];
 const numeroCampo = "h-8 rounded-md border border-linha bg-white px-2 text-center text-sm font-semibold";
 
-export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto }: Props) {
+export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto, logo }: Props) {
   const router = useRouter();
   const [o, setO] = useState(inicial);
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
   const [alterado, setAlterado] = useState(false);
 
   const mudar = (campos: Partial<Orcamento>) => {
@@ -164,10 +168,47 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       ...(empresa ? ["", `${empresa.razaoSocial} · CNPJ ${formatarCnpj(empresa.cnpj)}`] : []),
     ].join("\n");
 
+    // Em PDF: o CRM monta o arquivo e guarda na pasta privada da conversa; ele vai para o cliente como documento.
+    let anexo: { anexo: string; anexo_nome: string; anexo_tipo: string } | null = null;
+    if (formato === "pdf") {
+      setGerandoPdf(true);
+      try {
+        const arquivo = await gerarPdfOrcamento({
+          lojaNome,
+          logoUrl: logo ? urlFoto(logo) : null,
+          empresa: empresa ? { razaoSocial: empresa.razaoSocial, cnpj: formatarCnpj(empresa.cnpj) } : null,
+          numero: numeroOrcamento(o.numero),
+          emitidoEm: formatarData(new Date(o.criadoEm)),
+          cliente: o.clienteNome,
+          telefone: o.clienteTelefone ? formatarTelefone(o.clienteTelefone) : null,
+          arquiteto: o.arquiteto.trim(),
+          itens: o.itens.map((i) => ({
+            descricao: i.descricao, detalhes: detalhesDoItem(i), fotoUrl: i.foto ? urlFoto(i.foto) : null,
+            quantidade: i.quantidade, precoUnit: i.precoUnit, descontoPct: i.descontoPct,
+          })),
+          ...conta,
+          descontoGeralPct: o.descontoGeralPct,
+          frete: o.frete,
+          parcelas,
+          valorParcela: conta.parcela,
+          pagamento: textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela)),
+          validade: formatarData(new Date(`${o.validade}T12:00:00`)),
+        });
+        const caminho = `${lojaId}/${o.contatoId}/orcamento-${o.numero}-${crypto.randomUUID()}.pdf`;
+        const envio = await supabase.storage.from("anexos").upload(caminho, arquivo, { contentType: "application/pdf" });
+        if (envio.error) throw envio.error;
+        anexo = { anexo: caminho, anexo_nome: `Orcamento ${numeroOrcamento(o.numero)} - ${lojaNome}.pdf`.slice(0, 200), anexo_tipo: "application/pdf" };
+      } catch {
+        setGerandoPdf(false);
+        return setErro("Não foi possível montar o PDF do orçamento. Tente de novo ou use “Enviar em texto”.");
+      }
+      setGerandoPdf(false);
+    }
+
     // O orçamento vai para a conversa do cliente dentro do CRM.
     const { data: gravada, error: erroMensagem } = await supabase
       .from("mensagens")
-      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: formato === "pdf" ? "orcamento_pdf" : "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId })
+      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: formato === "pdf" ? "orcamento_pdf" : "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId, ...anexo })
       .select("id")
       .single();
     if (erroMensagem || !gravada) return setErro("Não foi possível enviar o orçamento para a conversa. Tente de novo.");
@@ -385,8 +426,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
             <button type="button" onClick={() => enviar("texto")} disabled={salvando} className="h-11 flex-1 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
               {salvando ? "Salvando…" : "Enviar em texto"}
             </button>
-            <button type="button" onClick={() => enviar("pdf")} disabled={salvando} className="h-11 flex-1 rounded-lg border-2 border-azul text-sm font-semibold text-azul disabled:opacity-60">
-              Enviar em PDF
+            <button type="button" onClick={() => enviar("pdf")} disabled={salvando || gerandoPdf} className="h-11 flex-1 rounded-lg border-2 border-azul text-sm font-semibold text-azul disabled:opacity-60">
+              {gerandoPdf ? "Montando PDF…" : "Enviar em PDF"}
             </button>
           </div>
           <p className="text-center text-xs text-cinza">Vai para a conversa do cliente no CRM e, com o WhatsApp conectado, chega no WhatsApp dele.</p>

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { ligarAvisosNoAparelho } from "@/lib/push";
 
 export const EVENTO_NOVA_MENSAGEM = "crm:nova-mensagem";
 
@@ -29,6 +30,11 @@ function tocarAviso() {
 // mostra a notificação do computador (se ativada) e o contador "(2)" no título da aba.
 export default function AvisoMensagens() {
   const router = useRouter();
+
+  // Notificações já liberadas: garante que este aparelho recebe os avisos com o CRM fechado.
+  useEffect(() => {
+    ligarAvisosNoAparelho();
+  }, []);
 
   useEffect(() => {
     let naoLidas = 0;
