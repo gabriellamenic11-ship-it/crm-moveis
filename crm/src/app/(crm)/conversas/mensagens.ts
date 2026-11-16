@@ -3,7 +3,7 @@
 export type Mensagem = {
   id: string;
   direcao: "saida" | "entrada";
-  tipo: "texto" | "orcamento" | "orcamento_pdf" | "catalogo" | "arquivo";
+  tipo: "texto" | "orcamento" | "orcamento_pdf" | "catalogo" | "arquivo" | "modelo";
   texto: string;
   status: "aguardando_whatsapp" | "enviada" | "entregue" | "lida" | "erro";
   erro: string | null; // motivo quando o WhatsApp não entregou

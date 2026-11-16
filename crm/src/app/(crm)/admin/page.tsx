@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { formatarData, formatarTelefone } from "@/lib/regras";
 import { minhaLoja } from "@/lib/loja";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
@@ -13,7 +15,7 @@ export default async function AdminPage() {
   const supabase = await supabaseServidor();
   const souDono = loja.papel === "dono";
 
-  const [empresas, membros, convites, config, negocios, fases] = await Promise.all([
+  const [empresas, membros, convites, config, negocios, fases, whatsapp] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
     supabase.from("membros").select("usuario_id, nome, papel, email").eq("loja_id", loja.lojaId).order("criado_em"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
@@ -22,6 +24,7 @@ export default async function AdminPage() {
     // Relatório da equipe: só o dono vê (vendedor não carrega esses dados).
     souDono ? supabase.from("negocios").select("valor, fase_id, vendedor_id, criado_em, fase_desde").eq("loja_id", loja.lojaId) : null,
     souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
+    supabase.from("whatsapp_numeros").select("telefone, modo, conectado_em").eq("loja_id", loja.lojaId).maybeSingle(),
   ]);
   const falha = empresas.error ?? membros.error ?? convites.error ?? config.error ?? negocios?.error ?? fases?.error;
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
@@ -64,6 +67,22 @@ export default async function AdminPage() {
             souDono={souDono}
           />
         </div>
+        <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-4">
+        <section className="flex flex-col gap-3 rounded-xl border border-linha bg-white p-6">
+          <h2 className="text-base font-bold">WhatsApp</h2>
+          {whatsapp.data ? (
+            <>
+              <p className="flex items-center gap-2 text-sm font-semibold text-ganho"><span className="size-2.5 rounded-full bg-ganho" aria-hidden />Conectado</p>
+              <p className="text-xl font-bold">{formatarTelefone(whatsapp.data.telefone.replace(/^55/, ""))}</p>
+              <p className="text-xs text-cinza">
+                {whatsapp.data.modo === "coexistencia" ? "WhatsApp Business no celular + CRM" : "Número só para o CRM"} · desde {formatarData(new Date(whatsapp.data.conectado_em))}
+              </p>
+              <Link href="/admin/mensagens-modelo" className="text-[13px] font-semibold text-azul">Ver mensagens modelo →</Link>
+            </>
+          ) : (
+            <p className="text-sm text-cinza">Ainda não conectado. O botão “Conectar com a Meta” chega assim que a Meta aprovar o Lumi CRM; até lá as mensagens ficam guardadas aqui no CRM.</p>
+          )}
+        </section>
         <Permissoes
           inicial={{
             veSoProprios: config.data.vendedor_ve_so_proprios,
@@ -74,6 +93,7 @@ export default async function AdminPage() {
           lojaId={loja.lojaId}
           souDono={souDono}
         />
+        </div>
       </div>
     </div>
   );

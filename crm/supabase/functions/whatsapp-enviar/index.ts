@@ -2,7 +2,8 @@
 // Segurança:
 // - Exige login (Verify JWT ligado) e lê a mensagem COM o login da pessoa: o RLS só deixa ver mensagens da própria loja.
 // - O token da loja fica na tabela whatsapp_tokens, que só o servidor lê (service_role); ele nunca vai para o navegador.
-// - Respeita a regra da Meta: texto livre só até 24 h depois da última mensagem do cliente.
+// - Respeita a regra da Meta: texto livre só até 24 h depois da última mensagem do cliente
+//   (fora disso, só mensagem modelo aprovada, que vai mesmo com a janela fechada).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const GRAPH = "https://graph.facebook.com/v27.0";
@@ -12,6 +13,9 @@ const JANELA_MS = 24 * 60 * 60 * 1000;
 // Erros comuns da Meta, em português, para a equipe entender o que fazer.
 const ERROS_META: Record<number, string> = {
   131047: "Passaram 24 h desde a última mensagem do cliente. Use uma mensagem modelo.",
+  132001: "Esse modelo não existe ou ainda não foi aprovado pela Meta.",
+  132000: "Os campos do modelo não batem com o que foi aprovado.",
+  132015: "Esse modelo foi pausado pela Meta por baixa qualidade.",
   130497: "A Meta não permite enviar deste número para clientes deste país.",
   131026: "Não foi possível entregar: o número pode não ter WhatsApp.",
   131021: "Não dá para enviar mensagem para o próprio número da loja.",
@@ -63,7 +67,7 @@ Deno.serve(async (req) => {
 
   const { data: m } = await comoUsuario
     .from("mensagens")
-    .select("id, loja_id, contato_id, direcao, tipo, texto, status, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, arquivo), contato:contatos(telefone)")
+    .select("id, loja_id, contato_id, direcao, tipo, texto, status, anexo, anexo_nome, anexo_tipo, modelo, catalogo:catalogos_fornecedor(titulo, arquivo), contato:contatos(telefone)")
     .eq("id", mensagemId)
     .maybeSingle();
   if (!m) return responder({ ok: false, erro: "Mensagem não encontrada." }, 404);
@@ -90,7 +94,7 @@ Deno.serve(async (req) => {
     .order("criada_em", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!ultima || Date.now() - new Date(ultima.criada_em).getTime() > JANELA_MS) {
+  if (m.tipo !== "modelo" && (!ultima || Date.now() - new Date(ultima.criada_em).getTime() > JANELA_MS)) {
     return falhar(ERROS_META[131047]);
   }
 
@@ -98,7 +102,18 @@ Deno.serve(async (req) => {
   if (!contato) return falhar("Cliente sem telefone.");
   const envio: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", to: paraWhatsApp(contato.telefone) };
 
-  if (m.tipo === "texto" || m.tipo === "orcamento") {
+  if (m.tipo === "modelo") {
+    // Mensagem modelo: nome do modelo + campos preenchidos pelo CRM ({{nome}}, {{orcamento}}, {{loja}}).
+    const modelo = m.modelo as { nome?: string; idioma?: string; parametros?: Record<string, string> } | null;
+    if (!modelo?.nome) return falhar("Mensagem modelo sem nome.");
+    const parametros = Object.entries(modelo.parametros ?? {}).map(([nome, valor]) => ({ type: "text", parameter_name: nome, text: String(valor).slice(0, 200) }));
+    envio.type = "template";
+    envio.template = {
+      name: modelo.nome,
+      language: { code: modelo.idioma ?? "pt_BR" },
+      ...(parametros.length ? { components: [{ type: "body", parameters: parametros }] } : {}),
+    };
+  } else if (m.tipo === "texto" || m.tipo === "orcamento") {
     envio.type = "text";
     envio.text = { body: m.texto, preview_url: false };
   } else if (m.tipo === "orcamento_pdf") {

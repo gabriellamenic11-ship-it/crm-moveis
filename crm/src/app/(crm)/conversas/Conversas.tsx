@@ -13,6 +13,7 @@ import EscolherTags from "@/components/EscolherTags";
 import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
 import Anexo from "./Anexo";
 import Emojis from "./Emojis";
+import EscolherModelo from "./EscolherModelo";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
 
 export type ContatoConversa = {
@@ -40,6 +41,7 @@ type Props = {
   podeCriarTag: boolean;
   abrirNoCelular: boolean; // veio de um link para uma conversa: no celular já abre a conversa, não a lista
   whatsappLigado: boolean; // a loja conectou o WhatsApp oficial (etapa 5)
+  lojaNome: string;
 };
 
 const SEGUNDOS_PARA_DESFAZER = 5;
@@ -56,7 +58,7 @@ const nomeMes = (mes: string) => {
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado }: Props) {
+export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, lojaNome }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
   const [telaCelular, setTelaCelular] = useState<"lista" | "conversa" | "ficha">(abrirNoCelular ? "conversa" : "lista");
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
@@ -81,6 +83,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const fimDaConversa = useRef<HTMLDivElement>(null);
   const abertaIdRef = useRef(abertaInicial); // conversa aberta quando a mensagem termina de esperar
   const [agora, setAgora] = useState(() => new Date()); // atualiza o tempo da janela de 24 h a cada minuto
+  const [escolhendoModelo, setEscolhendoModelo] = useState(false);
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
@@ -138,6 +141,23 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   async function despachar(mensagemId: string) {
     const r = await enviarPeloWhatsApp(mensagemId);
     setMensagens((lista) => lista.map((x) => (x.id === mensagemId ? { ...x, status: r.status, erro: r.erro ?? null } : x)));
+  }
+
+  // Mensagem modelo (janela de 24 h fechada): grava na conversa e manda pelo WhatsApp.
+  async function enviarModelo(modelo: { nome: string; idioma: string; parametros: Record<string, string> }, textoPronto: string) {
+    if (!aberta) return;
+    const contatoId = aberta.id;
+    const { data, error } = await supabaseNavegador()
+      .from("mensagens")
+      .insert({ loja_id: lojaId, contato_id: contatoId, tipo: "modelo", modelo, texto: textoPronto.slice(0, 4000), enviado_por: usuarioId })
+      .select(CAMPOS_MENSAGEM)
+      .single();
+    if (error || !data) return setErro("Não foi possível enviar a mensagem modelo. Tente de novo.");
+    const m = paraMensagem(data);
+    if (contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
+    setContatos((lista) => lista.map((c) => (c.id === contatoId ? { ...c, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
+    setEscolhendoModelo(false);
+    despachar(m.id);
   }
 
   // Se sair da tela durante os 5 segundos, a mensagem é enviada assim mesmo (não se perde o que foi escrito).
@@ -450,6 +470,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                         } ${minha ? "rounded-br-sm bg-azul text-white" : "rounded-bl-sm border border-linha bg-white"}`}
                       >
                         {m.tipo === "orcamento" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Orçamento</p>}
+                        {m.tipo === "modelo" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Mensagem modelo</p>}
                         {!(m.anexo && m.texto === m.anexo.nome) && m.texto}
                         {m.anexo && <Anexo anexo={m.anexo} />}
                         {m.tipo === "orcamento_pdf" && m.orcamentoId && (
@@ -527,8 +548,18 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                 e.preventDefault();
                 enviar();
               }}
-              className="flex flex-wrap items-end gap-2 border-t border-linha bg-white px-3 py-3 md:flex-nowrap md:gap-2.5 md:px-6 md:py-3.5"
+              className="relative flex flex-wrap items-end gap-2 border-t border-linha bg-white px-3 py-3 md:flex-nowrap md:gap-2.5 md:px-6 md:py-3.5"
             >
+              {escolhendoModelo && (
+                <EscolherModelo
+                  lojaId={lojaId}
+                  lojaNome={lojaNome}
+                  cliente={aberta.nome}
+                  negocioId={aberta.negocio?.id ?? null}
+                  aoEnviar={enviarModelo}
+                  aoFechar={() => setEscolhendoModelo(false)}
+                />
+              )}
               <Emojis aoEscolher={colocarEmoji} />
               <label
                 title="Enviar arquivos, imagens ou vídeos (pode escolher vários)"
@@ -580,6 +611,12 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               <button type="button" disabled title="Gravar áudio: chega no próximo bloco" aria-label="Gravar áudio (em breve)" className="flex size-[42px] items-center justify-center rounded-lg border border-linha">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               </button>
+              {janelaFechada && (
+                <button type="button" onClick={() => setEscolhendoModelo(!escolhendoModelo)} className="flex h-[42px] shrink-0 items-center gap-2 rounded-lg bg-azul px-4 text-[13px] font-semibold text-white">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4" /></svg>
+                  Escolher mensagem modelo
+                </button>
+              )}
               <button type="submit" disabled={!texto.trim() || !!pendente || janelaFechada} aria-label="Enviar mensagem" className="ml-auto flex size-[42px] md:ml-0 items-center justify-center rounded-lg bg-azul text-white disabled:opacity-50">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M4 12l16-8-6 16-2-7z" /></svg>
               </button>

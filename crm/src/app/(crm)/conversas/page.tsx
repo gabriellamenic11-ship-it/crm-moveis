@@ -80,6 +80,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       usuarioId={loja.usuarioId}
       podeCriarTag={loja.podeEditarFunil}
       whatsappLigado={!!whatsapp.data}
+      lojaNome={loja.lojaNome}
     />
   );
 }
