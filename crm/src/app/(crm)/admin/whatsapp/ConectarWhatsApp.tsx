@@ -72,11 +72,24 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
     setErro(null);
     setConectando(true);
     evento.current = null;
+    // Se a janela da Meta não abrir (pop-up bloqueado), a página não perde o foco: avisa em vez de ficar em "Conectando…".
+    let abriu = false;
+    const aoSair = () => { abriu = true; };
+    window.addEventListener("blur", aoSair, { once: true });
+    setTimeout(() => {
+      window.removeEventListener("blur", aoSair);
+      if (!abriu) {
+        setConectando(false);
+        setErro("A janela da Meta não abriu. O navegador pode ter bloqueado: clique no ícone de pop-up bloqueado na barra de endereço, escolha “Sempre permitir” e tente de novo.");
+      }
+    }, 6000);
     window.FB.login(
       async (resposta) => {
+        abriu = true;
         const code = resposta.authResponse?.code;
         if (!code) {
           setConectando(false);
+          setErro("A janela da Meta foi fechada antes de terminar. Quando quiser, clique em “Conectar com a Meta” de novo.");
           return;
         }
         // Espera um pouquinho o aviso com a conta escolhida (às vezes ele chega depois do código).
