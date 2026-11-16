@@ -38,6 +38,13 @@
   páginas de 50 em Orçamentos; várias formas de pagamento; acabamento, cor e fornecedor (só a equipe vê) nos produtos; SKU
   opcional; ambiente personalizado; catálogos de fornecedor sem "tipo" e aceitando imagens e Office (até 50 MB, limite do
   Supabase grátis); barra lateral só fecha no ×; "ver senha"; botões do tema escuro corrigidos.
+- **2026-11-15** — Meta **recusou** a 1ª verificação da empresa: a razão social não aparecia no site. Correção: rodapé da tela de
+  entrar com razão social, CNPJ, cidade e e-mail; domínio **lumidev.com.br verificado** no portfólio (registro TXT na Cloudflare).
+  Verificação **reenviada** no mesmo dia.
+- **2026-11-15** — Etapa 5, parte 1 (receber mensagens) programada: função `whatsapp-webhook` na Supabase, webhook ligado no app
+  Lumi CRM (campo `messages`), número de teste (+1 555 151-8768) ligado à loja de testes "Lumi móveis". O número de teste
+  **não envia** para celulares do Brasil (erro 130497); para testar envio, usar um **chip brasileiro** da Lumi. Mensagens reais
+  só chegam depois de **publicar o app** (ícone em `ferramentas/lumi-crm-icone-1024.png`).
 - **2026-11-15** — **Telas da etapa 5 aprovadas** (4 quadros no Paper, ver "Telas aprovadas"). Liberado programar a etapa 5.
 
 ## Etapas concluídas
