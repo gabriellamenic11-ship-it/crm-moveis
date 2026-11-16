@@ -90,7 +90,7 @@ export default function PlayerAudio({ src, tom, duracaoConhecida }: { src: strin
         type="button"
         onClick={tocar}
         aria-label={tocando ? "Pausar áudio" : "Ouvir áudio"}
-        className={`flex size-[34px] shrink-0 items-center justify-center rounded-full ${azul ? "bg-white text-azul" : "bg-azul text-white"}`}
+        className={`flex size-[34px] shrink-0 items-center justify-center rounded-full ${azul ? "bg-[#ffffff] text-[#1f5aa6]" : "bg-azul text-white"}`}
       >
         {tocando ? (
           <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" /></svg>
@@ -102,7 +102,7 @@ export default function PlayerAudio({ src, tom, duracaoConhecida }: { src: strin
         <button type="button" onClick={pular} aria-label="Escolher o ponto do áudio" className="flex h-6 w-full items-center gap-[2px]">
           {(onda ?? Array(BARRAS).fill(0.15)).map((altura, i) => {
             const tocada = (i + 0.5) / BARRAS <= progresso;
-            const cor = azul ? (tocada ? "bg-white" : "bg-white/40") : tocada ? "bg-azul" : "bg-[#b8c4d4]";
+            const cor = azul ? (tocada ? "bg-[#ffffff]" : "bg-white/40") : tocada ? "bg-azul" : "bg-[#b8c4d4]";
             return <span key={i} className={`min-w-[2px] flex-1 rounded-full ${cor}`} style={{ height: `${Math.round(altura * 22) + 2}px` }} />;
           })}
         </button>

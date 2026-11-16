@@ -17,14 +17,14 @@ function Previa({ texto, botoes, lojaNome }: { texto: string; botoes: string[]; 
   const preenchido = preencherModelo(texto, { nome: "Marcos", orcamento: "#1004", loja: lojaNome });
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-[#ece5dd] p-4">
-      <div className="flex max-w-[300px] flex-col gap-1.5 self-start rounded-xl rounded-tl-sm bg-white px-3 py-2.5 shadow-sm">
+      <div className="flex max-w-[300px] flex-col gap-1.5 self-start rounded-xl rounded-tl-sm bg-[#ffffff] px-3 py-2.5 shadow-sm">
         <p className="text-sm leading-5 whitespace-pre-wrap text-[#0e1726]">{preenchido.trim() || "Escreva o texto da mensagem…"}</p>
         <span className="self-end text-[11px] text-[#8a94a3]">14:32</span>
       </div>
       {botoes.some((b) => b.trim()) && (
         <div className="flex flex-wrap gap-1.5">
           {botoes.filter((b) => b.trim()).map((b) => (
-            <span key={b} className="rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-[#1f5aa6]">{b}</span>
+            <span key={b} className="rounded-full bg-[#ffffff] px-3.5 py-2 text-[13px] font-semibold text-[#1f5aa6]">{b}</span>
           ))}
         </div>
       )}
