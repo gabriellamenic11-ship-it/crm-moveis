@@ -303,6 +303,18 @@ begin
   select count(*) into n from public.negocios where id = negocio_a and fase_desde < '2001-01-01';
   if n <> 0 then raise exception 'FALHOU: a data da fase foi forjada'; end if;
 
+  -- WhatsApp: ninguém pelo navegador cadastra número nem grava mensagem "como se fosse a Meta".
+  begin
+    insert into public.whatsapp_numeros (loja_id, phone_number_id, waba_id, telefone) values (loja_a, '123456', '123456', '5511900000000');
+    raise exception 'FALHOU: o dono cadastrou um número de WhatsApp pelo navegador';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.receber_mensagem_whatsapp('123456', '5511900000000', 'X', 'wamid.intruso', 'oi', now(), false);
+    raise exception 'FALHOU: o navegador gravou uma mensagem como se fosse a Meta';
+  exception when insufficient_privilege then null;
+  end;
+
   -- ===== Visitante sem login =====
   perform set_config('request.jwt.claims', '', true);
   execute 'set local role anon';
@@ -311,6 +323,32 @@ begin
     raise exception 'FALHOU: visitante sem login leu negócios';
   exception when insufficient_privilege then null;
   end;
+
+  -- ===== WhatsApp: a função do servidor grava cada mensagem na loja certa =====
+  execute 'reset role';
+  insert into public.whatsapp_numeros (loja_id, phone_number_id, waba_id, telefone) values (loja_a, '999000111', '999000222', '5511900000000');
+  if public.receber_mensagem_whatsapp('999000111', '5521987654321', 'Cliente Zap', 'wamid.teste.1', 'Oi, tem sofá?', now(), true) is null then
+    raise exception 'FALHOU: a mensagem do WhatsApp não foi gravada';
+  end if;
+  if public.receber_mensagem_whatsapp('999000111', '5521987654321', 'Cliente Zap', 'wamid.teste.1', 'Oi, tem sofá?', now(), true) is not null then
+    raise exception 'FALHOU: o mesmo aviso da Meta foi gravado duas vezes';
+  end if;
+  select count(*) into n from public.contatos c join public.negocios g on g.contato_id = c.id
+  where c.loja_id = loja_a and c.telefone = '21987654321' and c.origem = 'Meta' and 'Primeiro contato' = any (g.tags);
+  if n <> 1 then raise exception 'FALHOU: o lead do WhatsApp não virou contato e negócio em Primeiro contato (%)', n; end if;
+  perform public.receber_mensagem_whatsapp('999000111', '552187654321', 'Cliente Zap', 'wamid.teste.2', 'Sou eu de novo', now(), false);
+  select count(*) into n from public.contatos where loja_id = loja_a and telefone like '%87654321';
+  if n <> 1 then raise exception 'FALHOU: o mesmo celular sem o 9 virou outro contato (%)', n; end if;
+  if public.receber_mensagem_whatsapp('000000000', '5521987654321', 'X', 'wamid.teste.3', 'x', now(), false) is not null then
+    raise exception 'FALHOU: gravou mensagem de um número que não é de loja nenhuma';
+  end if;
+  -- A loja B não enxerga o número nem as mensagens de WhatsApp da loja A.
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.whatsapp_numeros where loja_id = loja_a;
+  if n <> 0 then raise exception 'FALHOU: B enxerga o WhatsApp da loja A'; end if;
+  select count(*) into n from public.mensagens where wamid like 'wamid.teste%';
+  if n <> 0 then raise exception 'FALHOU: B enxerga mensagens de WhatsApp da loja A'; end if;
 
   -- ===== Limpeza: apaga as lojas e os usuários de teste =====
   execute 'reset role';
