@@ -2,11 +2,53 @@
 // Segurança: só aceita avisos com a assinatura da Meta (X-Hub-Signature-256), feita com o App Secret do app Lumi CRM.
 // Segredos (Supabase → Edge Functions → Secrets): WHATSAPP_VERIFY_TOKEN e META_APP_SECRET.
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem dentro da Supabase e nunca saem do servidor.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
+// Deixa terminar um trabalho depois de responder à Meta (baixar a foto não pode atrasar a resposta).
+declare const EdgeRuntime: { waitUntil(promessa: Promise<unknown>): void };
+
+const GRAPH = "https://graph.facebook.com/v27.0";
+const MAX_BYTES = 16 * 1024 * 1024; // limite da pasta "anexos"
 const STATUS: Record<string, string> = { sent: "enviada", delivered: "entregue", read: "lida", failed: "erro" };
+const EXTENSOES: Record<string, string> = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/3gpp": "3gp",
+  "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr", "application/pdf": "pdf",
+};
+const NOMES: Record<string, string> = { image: "foto", video: "video", audio: "audio", sticker: "figurinha", document: "arquivo" };
 
-// Texto que aparece na conversa para cada tipo de mensagem (fotos, áudios e arquivos vêm numa próxima parte).
+// Foto, vídeo, áudio, figurinha ou documento do cliente: baixa da Meta e guarda na pasta privada "anexos" da loja.
+// Se algo falhar (sem token, arquivo grande demais), a mensagem continua na conversa com o texto "[Foto]", "[Áudio]"…
+async function guardarMidia(supabase: SupabaseClient, mensagemId: string, m: Record<string, any>) {
+  const midia = m[m.type];
+  if (!midia?.id) return;
+  const { data: msg } = await supabase.from("mensagens").select("loja_id, contato_id").eq("id", mensagemId).single();
+  if (!msg) return;
+  const { data: segredo } = await supabase.from("whatsapp_tokens").select("token").eq("loja_id", msg.loja_id).maybeSingle();
+  if (!segredo) return;
+  const autorizacao = { Authorization: `Bearer ${segredo.token}` };
+
+  const info = await fetch(`${GRAPH}/${midia.id}`, { headers: autorizacao }).then((r) => r.json()).catch(() => null);
+  if (!info?.url || Number(info.file_size) > MAX_BYTES) return;
+  const resposta = await fetch(info.url, { headers: autorizacao });
+  if (!resposta.ok) return;
+  const bytes = new Uint8Array(await resposta.arrayBuffer());
+  if (bytes.length > MAX_BYTES) return;
+
+  const mime = String(info.mime_type ?? midia.mime_type ?? "application/octet-stream").split(";")[0].trim();
+  const ext = (EXTENSOES[mime] ?? String(midia.filename ?? "").split(".").pop() ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "bin";
+  const nome = String(midia.filename ?? `${NOMES[m.type] ?? "arquivo"}-whatsapp.${ext}`).slice(0, 200);
+  const caminho = `${msg.loja_id}/${msg.contato_id}/${crypto.randomUUID()}.${ext}`;
+  const envio = await supabase.storage.from("anexos").upload(caminho, bytes, { contentType: mime });
+  if (envio.error) return console.error("Erro ao guardar mídia:", envio.error.message);
+
+  const { error } = await supabase
+    .from("mensagens")
+    .update({ tipo: "arquivo", anexo: caminho, anexo_nome: nome, anexo_tipo: mime.slice(0, 100), texto: String(midia.caption || nome).slice(0, 4000) })
+    .eq("id", mensagemId);
+  if (error) console.error("Erro ao ligar a mídia à mensagem:", error.message);
+}
+
+// Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
 function textoDaMensagem(m: Record<string, any>): string {
   switch (m.type) {
     case "text": return m.text?.body ?? "";
@@ -70,7 +112,7 @@ Deno.serve(async (req) => {
 
       for (const m of valor.messages ?? []) {
         const contato = (valor.contacts ?? []).find((c: Record<string, any>) => c.wa_id === m.from);
-        const { error } = await supabase.rpc("receber_mensagem_whatsapp", {
+        const { data: mensagemId, error } = await supabase.rpc("receber_mensagem_whatsapp", {
           p_phone_number_id: numeroDaLoja,
           p_wa_id: String(m.from ?? ""),
           p_nome: contato?.profile?.name ?? "",
@@ -80,6 +122,7 @@ Deno.serve(async (req) => {
           p_veio_de_anuncio: Boolean(m.referral), // veio de um anúncio "clique para o WhatsApp"
         });
         if (error) console.error("Erro ao gravar mensagem:", error.message);
+        else if (mensagemId && NOMES[m.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(mensagemId), m));
       }
 
       for (const s of valor.statuses ?? []) {

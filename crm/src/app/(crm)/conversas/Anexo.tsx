@@ -37,6 +37,9 @@ export default function Anexo({ anexo }: { anexo: NonNullable<Mensagem["anexo"]>
   if (anexo.tipo.startsWith("video/") && url) {
     return <video src={url} controls className="mt-1 max-h-72 max-w-full rounded-lg bg-black" />;
   }
+  if (anexo.tipo.startsWith("audio/") && url) {
+    return <audio src={url} controls className="mt-1 h-10 w-64 max-w-full" aria-label={anexo.nome} />;
+  }
   const extensao = anexo.nome.split(".").pop()?.slice(0, 4).toUpperCase() || "ARQ";
   return (
     <span className="mt-1 flex items-center gap-2.5 rounded-lg bg-white/15 p-2.5 whitespace-normal">
