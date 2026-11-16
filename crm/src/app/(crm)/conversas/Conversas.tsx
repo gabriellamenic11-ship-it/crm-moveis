@@ -14,6 +14,7 @@ import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
 import Anexo from "./Anexo";
 import Emojis from "./Emojis";
 import EscolherModelo from "./EscolherModelo";
+import GravarAudio from "./GravarAudio";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
 
 export type ContatoConversa = {
@@ -608,9 +609,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   Novo orçamento
                 </button>
               )}
-              <button type="button" disabled title="Gravar áudio: chega no próximo bloco" aria-label="Gravar áudio (em breve)" className="flex size-[42px] items-center justify-center rounded-lg border border-linha">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-              </button>
+              <GravarAudio desativado={janelaFechada || !!pendente || !!enviandoArquivo} aoGravar={(arquivo) => enviarArquivos([arquivo])} aoErro={setErro} />
               {janelaFechada && (
                 <button type="button" onClick={() => setEscolhendoModelo(!escolhendoModelo)} className="flex h-[42px] shrink-0 items-center gap-2 rounded-lg bg-azul px-4 text-[13px] font-semibold text-white">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4" /></svg>
