@@ -45,6 +45,13 @@
   Lumi CRM (campo `messages`), número de teste (+1 555 151-8768) ligado à loja de testes "Lumi móveis". O número de teste
   **não envia** para celulares do Brasil (erro 130497); para testar envio, usar um **chip brasileiro** da Lumi. Mensagens reais
   só chegam depois de **publicar o app** (ícone em `ferramentas/lumi-crm-icone-1024.png`).
+- **2026-11-16** — Etapa 5 avançou (programado e aplicado): enviar pelo WhatsApp (✓✓, janela de 24 h), receber fotos/áudios/arquivos,
+  mensagens modelo (Admin › Mensagens modelo), gravar áudio com pausar/ouvir e player no estilo do WhatsApp, orçamento em PDF como
+  documento, Admin › WhatsApp com "Conectar com a Meta" (Embedded Signup, coexistência e número só do CRM) e avisos com o CRM fechado
+  (Web Push, respeitando "ver só os próprios leads"). Falta: aprovação da Meta, publicar o app, chip brasileiro + token, configuração do
+  "Login do Facebook para Empresas" (NEXT_PUBLIC_META_APP_ID e NEXT_PUBLIC_META_CONFIG_ID na Cloudflare), e-mail pelo Zoho (SMTP).
+  A importação do histórico e dos contatos da coexistência (webhooks history e smb_app_state_sync) ainda não grava no CRM.
+- **2026-11-16** — Verificação da empresa **reenviada pela 3ª vez**, com o site novo e confirmação por **verificação de domínio**.
 - **2026-11-16** — Meta **recusou de novo** a verificação (razão social no site). Decisão: página inicial pública em lumidev.com.br
   apresentando o Lumi CRM e a empresa (razão social, nome comercial Lumidev, CNPJ, e-mail, Campinas/SP; **sem o endereço da casa**).
   Visitante vê o site; quem está logado vai direto para o CRM. Estilo inspirado no site de referência viamotriz.com.br (sem copiar).
