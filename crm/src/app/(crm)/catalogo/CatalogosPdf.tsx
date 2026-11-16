@@ -7,6 +7,7 @@ import EscolherContato from "@/components/EscolherContato";
 import Gaveta from "@/components/Gaveta";
 import SeletorCategoria from "@/components/SeletorCategoria";
 import { formatarData } from "@/lib/regras";
+import { enviarPeloWhatsApp } from "@/lib/whatsapp";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { ARQUIVOS_CATALOGO, extensao, type Categoria, type ContatoSimples, type TipoProduto } from "@/lib/tipos";
 
@@ -156,9 +157,15 @@ function EnviarParaCliente({ catalogo, contatos, lojaId, usuarioId, lojaNome, ao
     const texto = `Olá, ${primeiroNome}! Aqui é da ${lojaNome}. Segue o catálogo "${catalogo.titulo}" do fornecedor ${catalogo.fornecedor}.`;
     const envio = await supabaseNavegador()
       .from("mensagens")
-      .insert({ loja_id: lojaId, contato_id: c.id, tipo: "catalogo", catalogo_id: catalogo.id, texto, enviado_por: usuarioId });
+      .insert({ loja_id: lojaId, contato_id: c.id, tipo: "catalogo", catalogo_id: catalogo.id, texto, enviado_por: usuarioId })
+      .select("id")
+      .single();
+    if (envio.error || !envio.data) {
+      setEnviando(false);
+      return setErro("Não foi possível colocar o catálogo na conversa. Tente de novo.");
+    }
+    await enviarPeloWhatsApp(envio.data.id); // o resultado (✓ ou o motivo) aparece na conversa
     setEnviando(false);
-    if (envio.error) return setErro("Não foi possível colocar o catálogo na conversa. Tente de novo.");
     aoFechar();
     router.push(`/conversas?contato=${c.id}`);
   }
@@ -169,7 +176,7 @@ function EnviarParaCliente({ catalogo, contatos, lojaId, usuarioId, lojaNome, ao
         <strong className="text-texto">{catalogo.titulo}</strong> · {catalogo.fornecedor}
       </p>
       <p className="rounded-lg bg-azul-claro px-3 py-2 text-[13px] text-marinho">
-        O catálogo vai para a conversa do cliente aqui no CRM. Ele recebe no WhatsApp quando a conexão for ligada (etapa 5).
+        O catálogo vai para a conversa do cliente no CRM e, com o WhatsApp conectado, chega no WhatsApp dele.
       </p>
       <EscolherContato contatos={contatos} aoEscolher={enviar} />
       <Erro texto={erro} />

@@ -106,3 +106,12 @@ test("formata real e data no padrão brasileiro", () => {
   assert.equal(formatarReal(24750).replace(/\s/g, " "), "R$ 24.750,00");
   assert.equal(formatarData(hoje), "12/11/2026");
 });
+
+test("janela de 24 h do WhatsApp conta da última mensagem do cliente", async () => {
+  const { janelaWhatsApp } = await import("./regras.ts");
+  const agora = new Date(2026, 10, 15, 12, 0);
+  assert.equal(janelaWhatsApp(null, agora), null); // cliente nunca escreveu
+  assert.equal(janelaWhatsApp(new Date(2026, 10, 15, 11, 52), agora), "23 h 52 min");
+  assert.equal(janelaWhatsApp(new Date(2026, 10, 14, 12, 1), agora), "0 h 01 min");
+  assert.equal(janelaWhatsApp(new Date(2026, 10, 14, 12, 0), agora), null); // fechou
+});

@@ -310,6 +310,16 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform count(*) from public.whatsapp_tokens;
+    raise exception 'FALHOU: o dono leu o token do WhatsApp pelo navegador';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.whatsapp_tokens (loja_id, token) values (loja_a, 'token-falso-com-mais-de-vinte-letras');
+    raise exception 'FALHOU: o dono gravou um token do WhatsApp pelo navegador';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform public.receber_mensagem_whatsapp('123456', '5511900000000', 'X', 'wamid.intruso', 'oi', now(), false);
     raise exception 'FALHOU: o navegador gravou uma mensagem como se fosse a Meta';
   exception when insufficient_privilege then null;

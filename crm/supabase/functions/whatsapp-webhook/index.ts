@@ -85,7 +85,8 @@ Deno.serve(async (req) => {
       for (const s of valor.statuses ?? []) {
         const status = STATUS[s.status];
         if (!status) continue;
-        const { error } = await supabase.rpc("atualizar_status_whatsapp", { p_phone_number_id: numeroDaLoja, p_wamid: String(s.id ?? ""), p_status: status });
+        const motivo = s.errors?.[0] ? `${s.errors[0].code ?? ""} ${s.errors[0].title ?? ""}`.trim() : null;
+        const { error } = await supabase.rpc("atualizar_status_whatsapp", { p_phone_number_id: numeroDaLoja, p_wamid: String(s.id ?? ""), p_status: status, p_erro: motivo });
         if (error) console.error("Erro ao atualizar status:", error.message);
       }
     }

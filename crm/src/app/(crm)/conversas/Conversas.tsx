@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
-import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, textoDias } from "@/lib/regras";
+import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias } from "@/lib/regras";
+import { enviarPeloWhatsApp } from "@/lib/whatsapp";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
 import { corDaTag, extensao, type Fase, type Membro, type Tag } from "@/lib/tipos";
@@ -38,6 +39,7 @@ type Props = {
   usuarioId: string;
   podeCriarTag: boolean;
   abrirNoCelular: boolean; // veio de um link para uma conversa: no celular já abre a conversa, não a lista
+  whatsappLigado: boolean; // a loja conectou o WhatsApp oficial (etapa 5)
 };
 
 const SEGUNDOS_PARA_DESFAZER = 5;
@@ -54,7 +56,7 @@ const nomeMes = (mes: string) => {
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular }: Props) {
+export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
   const [telaCelular, setTelaCelular] = useState<"lista" | "conversa" | "ficha">(abrirNoCelular ? "conversa" : "lista");
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
@@ -78,6 +80,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const [enviandoArquivo, setEnviandoArquivo] = useState<string | null>(null); // "Enviando arquivo 2 de 5…"
   const fimDaConversa = useRef<HTMLDivElement>(null);
   const abertaIdRef = useRef(abertaInicial); // conversa aberta quando a mensagem termina de esperar
+  const [agora, setAgora] = useState(() => new Date()); // atualiza o tempo da janela de 24 h a cada minuto
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
@@ -111,12 +114,45 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     return () => window.removeEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
   }, []);
 
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ✓ enviada → ✓✓ entregue → ✓✓ lida: a Meta avisa e a tela da conversa aberta muda na hora.
+  useEffect(() => {
+    if (!abertaId || !whatsappLigado) return;
+    const supabase = supabaseNavegador();
+    const canal = supabase
+      .channel(`status-${abertaId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
+        setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null } : x)));
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, [abertaId, whatsappLigado]);
+
+  // Manda pelo WhatsApp a mensagem recém-gravada e mostra o resultado (✓ enviada ou o motivo de não ter ido).
+  async function despachar(mensagemId: string) {
+    const r = await enviarPeloWhatsApp(mensagemId);
+    setMensagens((lista) => lista.map((x) => (x.id === mensagemId ? { ...x, status: r.status, erro: r.erro ?? null } : x)));
+  }
+
   // Se sair da tela durante os 5 segundos, a mensagem é enviada assim mesmo (não se perde o que foi escrito).
   useEffect(
     () => () => {
       if (relogio.current) clearInterval(relogio.current);
       const p = pendenteRef.current;
-      if (p) supabaseNavegador().from("mensagens").insert({ loja_id: lojaId, contato_id: p.contatoId, texto: p.texto, enviado_por: usuarioId }).then();
+      if (p) {
+        supabaseNavegador()
+          .from("mensagens")
+          .insert({ loja_id: lojaId, contato_id: p.contatoId, texto: p.texto, enviado_por: usuarioId })
+          .select("id")
+          .single()
+          .then(({ data }) => data && enviarPeloWhatsApp(data.id));
+      }
     },
     [lojaId, usuarioId],
   );
@@ -153,6 +189,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     const m = paraMensagem(data);
     if (p.contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
     setContatos((lista) => lista.map((c) => (c.id === p.contatoId ? { ...c, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
+    despachar(m.id);
   }
 
   function enviar() {
@@ -224,6 +261,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       const m = paraMensagem(data);
       if (contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
       setContatos((lista) => lista.map((c) => (c.id === contatoId ? { ...c, ultima: { texto: `📎 ${m.texto}`, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
+      despachar(m.id);
     }
     setEnviandoArquivo(null);
   }
@@ -288,6 +326,10 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
 
   const fase = fases.find((f) => f.id === aberta?.negocio?.faseId);
   const parado = aberta?.negocio && fase ? estaParado(fase.alertaDias, new Date(aberta.negocio.ultimaResposta)) : false;
+  // Janela de 24 h do WhatsApp: só vale com o WhatsApp oficial ligado.
+  const ultimaDoCliente = [...mensagens].reverse().find((m) => m.direcao === "entrada");
+  const janela = janelaWhatsApp(ultimaDoCliente ? new Date(ultimaDoCliente.criadaEm) : null, agora);
+  const janelaFechada = whatsappLigado && !janela;
   const diasSemResposta = aberta?.negocio ? diasDesde(new Date(aberta.negocio.ultimaResposta)) : 0;
   const filtro = "h-[34px] min-w-0 flex-1 rounded-lg border border-linha bg-white px-2 text-xs font-semibold";
 
@@ -376,15 +418,21 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                 <p className="truncate text-[15px] font-bold">{aberta.nome}</p>
                 <p className="text-xs text-cinza">WhatsApp · {formatarTelefone(aberta.telefone)}{aberta.origem ? ` · via ${aberta.origem}` : ""}</p>
               </div>
-              {parado && <span className="hidden rounded-md bg-alerta-claro px-2.5 py-1.5 text-xs font-bold text-alerta sm:inline">Sem resposta há {textoDias(diasSemResposta)}</span>}
+              {whatsappLigado && janela ? (
+                <span className="hidden rounded-md bg-ganho-claro px-2.5 py-1.5 text-xs font-bold text-ganho sm:inline">Janela aberta · {janela}</span>
+              ) : (
+                parado && <span className="hidden rounded-md bg-alerta-claro px-2.5 py-1.5 text-xs font-bold text-alerta sm:inline">Sem resposta há {textoDias(diasSemResposta)}</span>
+              )}
               <button type="button" onClick={() => setTelaCelular("ficha")} className="shrink-0 rounded-lg border border-linha px-2.5 py-1.5 text-xs font-semibold lg:hidden">
                 Ficha
               </button>
             </header>
 
-            <p className="border-b border-[#fad9c4] bg-alerta-claro px-4 py-2 text-xs md:px-6 text-[#7c2d12]">
-              <strong>WhatsApp ainda não conectado.</strong> As mensagens ficam guardadas aqui e serão enviadas ao cliente quando a conexão for ligada (etapa 5).
-            </p>
+            {!whatsappLigado && (
+              <p className="border-b border-[#fad9c4] bg-alerta-claro px-4 py-2 text-xs md:px-6 text-[#7c2d12]">
+                <strong>WhatsApp ainda não conectado.</strong> As mensagens ficam guardadas aqui. O dono da loja conecta o WhatsApp em Admin.
+              </p>
+            )}
 
             <div className="flex flex-1 flex-col gap-3 overflow-auto px-4 py-5 md:px-6" aria-live="polite">
               {carregando && <p className="text-center text-xs text-cinza">Carregando…</p>}
@@ -435,8 +483,17 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                       )}
                       <span className="text-[11px] text-cinza">
                         {hora(m.criadaEm)}
-                        {minha && (m.status === "aguardando_whatsapp" ? " · ⏳ aguardando WhatsApp" : m.status === "erro" ? " · ⚠ não enviada" : " · ✓ enviada")}
+                        {minha && (
+                          {
+                            aguardando_whatsapp: " · ⏳ aguardando WhatsApp",
+                            enviada: " · ✓ Enviada",
+                            entregue: " · ✓✓ Entregue",
+                            lida: <span className="font-semibold text-azul"> · ✓✓ Lida</span>,
+                            erro: <span className="font-semibold text-perdido"> · ⚠ Não enviada</span>,
+                          }[m.status]
+                        )}
                       </span>
+                      {minha && m.status === "erro" && m.erro && <span className="max-w-[320px] text-right text-[11px] text-perdido">{m.erro}</span>}
                     </div>
                   </div>
                 );
@@ -455,6 +512,15 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
 
             {enviandoArquivo && <p role="status" className="bg-azul-claro px-6 py-2 text-[13px] font-semibold text-azul">{enviandoArquivo}</p>}
             {erro && <p role="alert" className="bg-perdido-claro px-6 py-2 text-[13px] text-perdido">{erro}</p>}
+            {janelaFechada && (
+              <div className="flex items-start gap-2.5 border-t border-linha bg-white px-4 pt-3.5 md:px-6">
+                <p className="flex-1 rounded-[10px] border border-[#fad9c4] bg-alerta-claro px-3 py-2.5 text-xs leading-[18px] text-[#7c2d12]">
+                  <strong>A janela de 24 h fechou.</strong>{" "}
+                  {ultimaDoCliente ? `${aberta.nome.split(" ")[0]} não responde há mais de 24 h.` : `${aberta.nome.split(" ")[0]} ainda não mandou mensagem pelo WhatsApp.`}{" "}
+                  Pela regra do WhatsApp, agora só dá para enviar uma mensagem modelo aprovada.
+                </p>
+              </div>
+            )}
 
             <form
               onSubmit={(e) => {
@@ -466,7 +532,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               <Emojis aoEscolher={colocarEmoji} />
               <label
                 title="Enviar arquivos, imagens ou vídeos (pode escolher vários)"
-                className={`flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-linha ${enviandoArquivo || pendente ? "pointer-events-none opacity-50" : ""}`}
+                className={`flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-linha ${enviandoArquivo || pendente || janelaFechada ? "pointer-events-none opacity-50" : ""}`}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>
                 <span className="sr-only">Enviar arquivo, imagem ou vídeo</span>
@@ -493,9 +559,10 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                 }}
                 rows={1}
                 maxLength={4000}
-                placeholder="Escreva uma mensagem…"
+                disabled={janelaFechada}
+                placeholder={janelaFechada ? "Texto livre volta quando o cliente responder" : "Escreva uma mensagem…"}
                 aria-label="Mensagem"
-                className="order-first max-h-36 min-h-[42px] min-w-0 flex-1 basis-full resize-y rounded-lg border border-linha px-3.5 py-2.5 text-sm outline-azul md:order-none md:basis-auto"
+                className="order-first max-h-36 min-h-[42px] min-w-0 flex-1 basis-full resize-y rounded-lg border border-linha px-3.5 py-2.5 text-sm outline-azul disabled:bg-fundo md:order-none md:basis-auto"
               />
               {aberta.negocio && (
                 <button
@@ -510,10 +577,10 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   Novo orçamento
                 </button>
               )}
-              <button type="button" disabled title="Gravar áudio: chega na etapa 5, com o WhatsApp" aria-label="Gravar áudio (em breve)" className="flex size-[42px] items-center justify-center rounded-lg border border-linha">
+              <button type="button" disabled title="Gravar áudio: chega no próximo bloco" aria-label="Gravar áudio (em breve)" className="flex size-[42px] items-center justify-center rounded-lg border border-linha">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               </button>
-              <button type="submit" disabled={!texto.trim() || !!pendente} aria-label="Enviar mensagem" className="ml-auto flex size-[42px] md:ml-0 items-center justify-center rounded-lg bg-azul text-white disabled:opacity-50">
+              <button type="submit" disabled={!texto.trim() || !!pendente || janelaFechada} aria-label="Enviar mensagem" className="ml-auto flex size-[42px] md:ml-0 items-center justify-center rounded-lg bg-azul text-white disabled:opacity-50">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M4 12l16-8-6 16-2-7z" /></svg>
               </button>
             </form>

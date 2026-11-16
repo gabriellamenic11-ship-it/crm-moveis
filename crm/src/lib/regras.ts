@@ -107,3 +107,15 @@ export function formatarReal(valor: number): string {
 export function formatarData(data: Date): string {
   return data.toLocaleDateString("pt-BR");
 }
+
+/**
+ * Janela de 24 h do WhatsApp: tempo que ainda resta para mandar texto livre, contado da última mensagem do CLIENTE.
+ * Devolve "h e min" restantes, ou null quando a janela está fechada (ou o cliente nunca escreveu).
+ */
+export function janelaWhatsApp(ultimaDoCliente: Date | null, agora = new Date()): string | null {
+  if (!ultimaDoCliente) return null;
+  const restante = ultimaDoCliente.getTime() + 24 * 60 * 60 * 1000 - agora.getTime();
+  if (restante <= 0) return null;
+  const minutos = Math.floor(restante / 60000);
+  return `${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, "0")} min`;
+}

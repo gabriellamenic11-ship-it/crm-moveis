@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { calcularOrcamento, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { dataDaquiA } from "@/lib/criar-orcamento";
+import { enviarPeloWhatsApp } from "@/lib/whatsapp";
 
 export type ProdutoBusca = {
   id: string; nome: string; sku: string; preco: number; estoque: number; foto: string | null;
@@ -164,10 +165,13 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     ].join("\n");
 
     // O orçamento vai para a conversa do cliente dentro do CRM.
-    const { error: erroMensagem } = await supabase
+    const { data: gravada, error: erroMensagem } = await supabase
       .from("mensagens")
-      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: formato === "pdf" ? "orcamento_pdf" : "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId });
-    if (erroMensagem) return setErro("Não foi possível enviar o orçamento para a conversa. Tente de novo.");
+      .insert({ loja_id: lojaId, contato_id: o.contatoId, tipo: formato === "pdf" ? "orcamento_pdf" : "orcamento", orcamento_id: o.id, texto: mensagem, enviado_por: usuarioId })
+      .select("id")
+      .single();
+    if (erroMensagem || !gravada) return setErro("Não foi possível enviar o orçamento para a conversa. Tente de novo.");
+    await enviarPeloWhatsApp(gravada.id); // o resultado (✓ ou o motivo) aparece na conversa
 
     const agora = new Date().toISOString();
     await supabase.from("orcamentos").update({ status: "enviado", enviado_em: agora }).eq("id", o.id);
@@ -385,7 +389,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
               Enviar em PDF
             </button>
           </div>
-          <p className="text-center text-xs text-cinza">Vai para a conversa do cliente aqui no CRM. Ele recebe no WhatsApp quando a conexão for ligada (etapa 5).</p>
+          <p className="text-center text-xs text-cinza">Vai para a conversa do cliente no CRM e, com o WhatsApp conectado, chega no WhatsApp dele.</p>
           <div className="flex gap-2">
             <button type="button" onClick={salvar} disabled={salvando || !alterado} className="h-10 flex-1 rounded-lg border border-linha text-[13px] font-semibold disabled:opacity-50">
               {alterado ? "Salvar" : "Salvo ✓"}

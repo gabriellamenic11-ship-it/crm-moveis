@@ -6,6 +6,7 @@ export type Mensagem = {
   tipo: "texto" | "orcamento" | "orcamento_pdf" | "catalogo" | "arquivo";
   texto: string;
   status: "aguardando_whatsapp" | "enviada" | "entregue" | "lida" | "erro";
+  erro: string | null; // motivo quando o WhatsApp não entregou
   criadaEm: string;
   orcamentoId: string | null;
   // Catálogo em PDF anexado (vai como arquivo para o cliente quando o WhatsApp estiver conectado).
@@ -14,10 +15,10 @@ export type Mensagem = {
   anexo: { caminho: string; nome: string; tipo: string } | null;
 };
 
-export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
 
 export function paraMensagem(m: {
-  id: string; direcao: string; tipo: string; texto: string; status: string; criada_em: string; orcamento_id: string | null;
+  id: string; direcao: string; tipo: string; texto: string; status: string; erro?: string | null; criada_em: string; orcamento_id: string | null;
   anexo?: string | null; anexo_nome?: string | null; anexo_tipo?: string | null;
   catalogo?: unknown;
 }): Mensagem {
@@ -28,6 +29,7 @@ export function paraMensagem(m: {
     // Mensagens antigas de catálogo tinham o link longo no texto: ele some da tela (o PDF abre pelo cartão).
     texto: m.tipo === "catalogo" ? m.texto.replace(/\s*https?:\/\/\S+/g, "").replace(/\s*O link vale por 7 dias\./, "").trim() : m.texto,
     status: m.status as Mensagem["status"],
+    erro: m.erro ?? null,
     criadaEm: m.criada_em,
     orcamentoId: m.orcamento_id,
     catalogo: (m.catalogo as Mensagem["catalogo"]) ?? null,

@@ -12,7 +12,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
 
-  const [contatos, fases, equipe, tags] = await Promise.all([
+  const [contatos, fases, equipe, tags, whatsapp] = await Promise.all([
     supabase
       .from("contatos")
       .select(
@@ -26,6 +26,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia"]).order("criada_em"),
+    supabase.from("whatsapp_numeros").select("loja_id").eq("loja_id", loja.lojaId).maybeSingle(),
   ]);
   const falha = contatos.error ?? fases.error ?? equipe.error ?? tags.error;
   if (falha || !contatos.data || !fases.data || !equipe.data || !tags.data) {
@@ -78,6 +79,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       lojaId={loja.lojaId}
       usuarioId={loja.usuarioId}
       podeCriarTag={loja.podeEditarFunil}
+      whatsappLigado={!!whatsapp.data}
     />
   );
 }
