@@ -51,6 +51,10 @@
   (Web Push, respeitando "ver só os próprios leads"). Falta: aprovação da Meta, publicar o app, chip brasileiro + token, configuração do
   "Login do Facebook para Empresas" (NEXT_PUBLIC_META_APP_ID e NEXT_PUBLIC_META_CONFIG_ID na Cloudflare), e-mail pelo Zoho (SMTP).
   A importação do histórico e dos contatos da coexistência (webhooks history e smb_app_state_sync) ainda não grava no CRM.
+- **2026-11-16** — App Lumi CRM **publicado** na Meta. Conta de teste assinada no app (POST /{waba}/subscribed_apps): as mensagens
+  reais passaram a chegar no CRM. "Login do Facebook para Empresas": configuração criada pelo modelo do Cadastro Incorporado do
+  WhatsApp (token do usuário do sistema, **expira em 60 dias**), ID 2046313612713360; NEXT_PUBLIC_META_APP_ID e
+  NEXT_PUBLIC_META_CONFIG_ID na Cloudflare. Pendente: tratar o vencimento do token (avisar o dono para reconectar).
 - **2026-11-16** — ✅ **Verificação da empresa APROVADA pela Meta** (portfólio Lumidev, CNPJ do MEI). Próximos passos: publicar o app,
   configurar o "Login do Facebook para Empresas", análise do app (vídeo + permissões) e verificação de acesso (Tech Provider).
 - **2026-11-16** — Verificação da empresa **reenviada pela 3ª vez**, com o site novo e confirmação por **verificação de domínio**.
