@@ -51,6 +51,23 @@
   (Web Push, respeitando "ver só os próprios leads"). Falta: aprovação da Meta, publicar o app, chip brasileiro + token, configuração do
   "Login do Facebook para Empresas" (NEXT_PUBLIC_META_APP_ID e NEXT_PUBLIC_META_CONFIG_ID na Cloudflare), e-mail pelo Zoho (SMTP).
   A importação do histórico e dos contatos da coexistência (webhooks history e smb_app_state_sync) ainda não grava no CRM.
+- **2026-11-16** — **Assistente de IA no WhatsApp (próxima etapa)**, aprovada sem desenho no Paper (a usuária pediu para ver
+  direto no servidor local e publicar depois). Requisitos:
+  - Cada loja liga/desliga e escolhe **quando** a IA responde: sempre, só fora do horário da loja, ou só no primeiro contato
+    (até passar para o vendedor), com horários configuráveis.
+  - Funções que o dono escolhe ligar: qualificar o lead (tags), mostrar produtos e preços, montar orçamento, agendar visita,
+    passar para humano (pedido do cliente, reclamação, desconto acima do limite, lead pronto).
+  - **Agendamento:** a IA escolhe com o cliente o melhor dia/horário dentro do horário de visitas da loja e confirma;
+    o negócio vai para "Agendado" e **só os donos** são avisados/veem.
+  - Mensagens da IA marcadas com selo "IA"; botão "Assumir conversa" para o vendedor; a IA se apresenta como assistente
+    virtual; só fala da loja (regra da Meta contra IA de uso geral); responde só dentro da janela de 24 h.
+  - Modelo: Claude (Anthropic) pela API, chave só nos segredos da Supabase. Sugestão de teste: Claude Sonnet 5.5
+    (custo estimado ~R$ 0,30–0,40 por conversa de ~10 recados; Haiku 5.5 ~R$ 0,02; Opus 5.5 ~R$ 0,60–0,80).
+  - LGPD: incluir o fornecedor de IA como operador na Política de privacidade.
+- **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,
+  zerada para a equipe toda ao abrir (função marcar_conversa_lida). Abrir no CRM não manda "visto" ao cliente.
+- **2026-11-16** — Pendente: conectar o número da Lumi (já no WhatsApp Business) pelo "Conectar com a Meta" em modo coexistência
+  na loja Lumi móveis (substitui o número de teste); tratar o vencimento do token de 60 dias.
 - **2026-11-16** — App Lumi CRM **publicado** na Meta. Conta de teste assinada no app (POST /{waba}/subscribed_apps): as mensagens
   reais passaram a chegar no CRM. "Login do Facebook para Empresas": configuração criada pelo modelo do Cadastro Incorporado do
   WhatsApp (token do usuário do sistema, **expira em 60 dias**), ID 2046313612713360; NEXT_PUBLIC_META_APP_ID e
