@@ -83,8 +83,9 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
         setErro("A janela da Meta não abriu. O navegador pode ter bloqueado: clique no ícone de pop-up bloqueado na barra de endereço, escolha “Sempre permitir” e tente de novo.");
       }
     }, 6000);
+    // A Meta só aceita uma função comum (não "async") como resposta do login: o trabalho assíncrono fica dentro dela.
     window.FB.login(
-      async (resposta) => {
+      (resposta) => void (async () => {
         abriu = true;
         const code = resposta.authResponse?.code;
         if (!code) {
@@ -100,7 +101,7 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
         setConectando(false);
         if (error || !data?.ok) return setErro(data?.erro ?? "Não foi possível conectar. Tente de novo.");
         router.refresh();
-      },
+      })(),
       {
         config_id: configId,
         response_type: "code",
