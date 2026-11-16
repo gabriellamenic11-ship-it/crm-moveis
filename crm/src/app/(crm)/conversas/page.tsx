@@ -43,8 +43,10 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
   lista.sort((a, b) => atividade(b).localeCompare(atividade(a)));
 
-  // A conversa aberta (a pedida no endereço ou a mais recente) já vem carregada do servidor.
-  const aberta = lista.find((c) => c.id === contato) ?? lista[0] ?? null;
+  // A conversa pedida no endereço já vem carregada do servidor.
+  // Só abre uma conversa quando ela é pedida no endereço (clique numa notificação, "Enviar ao cliente"…).
+  // Sem isso, a tela abre só com a lista: a pessoa escolhe quem quer ler (e a bolinha não some sozinha).
+  const aberta = lista.find((c) => c.id === contato) ?? null;
   const mensagens = aberta ? await carregarMensagens(aberta.id) : [];
 
   return (
