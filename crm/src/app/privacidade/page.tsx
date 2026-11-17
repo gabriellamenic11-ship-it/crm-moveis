@@ -83,7 +83,7 @@ export default function Privacidade() {
         ajudamos a loja a atender.
       </p>
 
-      <h2>9. Como pedir a exclusão dos seus dados</h2>
+      <h2 id="exclusao">9. Como pedir a exclusão dos seus dados</h2>
       <p>
         Envie um e-mail para <strong>{email}</strong> com o assunto “Exclusão de dados”, informando o e-mail da conta ou o telefone
         cadastrado. Respondemos em até 15 dias, confirmando o que foi apagado.
