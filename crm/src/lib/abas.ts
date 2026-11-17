@@ -4,7 +4,8 @@ export const ABAS = [
   { rota: "conversas", nome: "Conversas" },
   { rota: "negocios", nome: "Negócios" },
   { rota: "contatos", nome: "Contatos" },
-  { rota: "assistente", nome: "Assistente IA" },
+  // Assistente IA fora do menu até a Meta aprovar o app (a tela continua em /assistente). Para voltar: descomentar.
+  // { rota: "assistente", nome: "Assistente IA" },
   { rota: "orcamentos", nome: "Orçamentos" },
   { rota: "catalogo", nome: "Catálogo" },
   { rota: "funil", nome: "Funil" },
