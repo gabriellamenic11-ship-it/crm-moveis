@@ -56,7 +56,9 @@ Deno.serve(async (req) => {
     ]);
     if (!numero || !segredo) return responder({ ok: true, qualidade: null });
     const r = await meta(`${numero.phone_number_id}?fields=quality_rating,verified_name`, segredo.token);
-    return responder({ ok: true, qualidade: r.corpo?.quality_rating ?? null, nome: r.corpo?.verified_name ?? null });
+    // Token vencido ou acesso removido pela loja na Meta (erro 190 e parecidos): a tela pede para reconectar.
+    const caiu = !r.ok && [190, 102, 10, 200].includes(Number(r.corpo?.error?.code));
+    return responder({ ok: true, qualidade: r.corpo?.quality_rating ?? null, nome: r.corpo?.verified_name ?? null, caiu });
   }
 
   // ===== Desconectar =====

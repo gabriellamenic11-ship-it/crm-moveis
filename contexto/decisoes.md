@@ -81,6 +81,10 @@
   ("Lumi CRM Servidor"). O "Conectar com a Meta" mostra "Lumidev não pode integrar clientes" até a análise do app ser aprovada.
   Áudio do CRM sai em OGG/Opus com voice: true (chega como mensagem de voz). Análise do app (Tech Provider independente) preenchida
   com 2 vídeos. **Aba "Assistente IA" escondida do menu até a aprovação** (src/lib/abas.ts; a tela continua em /assistente).
+- **2026-11-17** — Token de 60 dias resolvido na raiz: nova configuração do "Login do Facebook para Empresas"
+  ("Conectar WhatsApp permanente", ID 1805254920595158) com token de usuário do sistema que **nunca expira**, só WhatsApp Cloud API,
+  permissão de ativo padrão (Gerenciar). NEXT_PUBLIC_META_CONFIG_ID trocado na Cloudflare e no .env.local. Admin › WhatsApp avisa
+  "A conexão com o WhatsApp caiu" quando a Meta recusa o token (ex.: loja removeu o acesso). A configuração antiga (60 dias) ficou sem uso.
 - **2026-11-16** — Prévia local: o antivírus do computador inspeciona HTTPS e o Node não confiava no certificado (login voltava
   para /entrar). Solução: `NODE_OPTIONS=--use-system-ca` no `.claude/launch.json`.
 - **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,

@@ -38,6 +38,7 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
   const [conectando, setConectando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [qualidade, setQualidade] = useState<string | null>(null);
+  const [caiu, setCaiu] = useState(false); // a conexão com a Meta deixou de valer: precisa reconectar
   const [aprovados, setAprovados] = useState<number | null>(null);
   const evento = useRef<{ wabaId?: string; phoneNumberId?: string } | null>(null);
   const configurado = !!(appId && configId);
@@ -45,7 +46,10 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
   // Conectado: busca a qualidade do número e quantos modelos estão aprovados.
   useEffect(() => {
     if (!conexao) return;
-    supabaseNavegador().functions.invoke("whatsapp-conectar", { body: { lojaId, acao: "situacao" } }).then(({ data }) => setQualidade(data?.qualidade ?? null));
+    supabaseNavegador().functions.invoke("whatsapp-conectar", { body: { lojaId, acao: "situacao" } }).then(({ data }) => {
+      setQualidade(data?.qualidade ?? null);
+      setCaiu(!!data?.caiu);
+    });
     chamarModelos<{ modelos: Modelo[] }>(lojaId, "listar").then((r) => r.ok && setAprovados(r.modelos.filter((m) => m.status === "APPROVED").length));
   }, [conexao, lojaId]);
 
@@ -163,6 +167,12 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
         <h1 className="text-[28px] font-bold tracking-tight">WhatsApp</h1>
       </header>
       <Erro texto={erro} />
+      {conexao && caiu && (
+        <p role="alert" className="rounded-lg border border-perdido bg-perdido-claro px-4 py-3 text-[13px] text-perdido">
+          <strong>A conexão com o WhatsApp caiu.</strong> O acesso do Lumi CRM foi removido ou venceu na Meta, e as mensagens não estão sendo enviadas.
+          {souDono ? " Clique em “Desconectar” e depois em “Conectar com a Meta” de novo." : " Avise o dono da loja para reconectar o WhatsApp."}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-start gap-5">
         {/* ===== Como conectar ===== */}
