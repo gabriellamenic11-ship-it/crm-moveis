@@ -51,6 +51,7 @@ export default function Entrar() {
       <h1 className="text-2xl font-bold tracking-tight">Entrar</h1>
       <Campo rotulo="E-mail" name="email" type="email" autoComplete="email" required />
       <CampoSenha rotulo="Senha" name="senha" autoComplete="current-password" required />
+      <Link href="/esqueci-senha" className="-mt-2 self-end text-[13px] font-semibold text-azul">Esqueci minha senha</Link>
       <VerificacaoRobo key={tentativa} />
       <Erro texto={erro} />
       <BotaoPrincipal disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</BotaoPrincipal>

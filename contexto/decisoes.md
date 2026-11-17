@@ -88,7 +88,7 @@
 - **2026-11-17** — E-mails do login saem pelo **Zoho** (contato@lumidev.com.br, SMTP smtppro.zoho.com:465, senha de aplicativo
   só no painel da Supabase), resolvendo o limite do e-mail padrão da Supabase (importante para o avaliador da Meta conseguir se
   cadastrar). Modelos em português com a marca (crm/supabase/emails): confirmar cadastro ("Olá, {nome}!"), redefinir senha e trocar
-  e-mail. Nos e-mails a marca é feminina ("na Lumi CRM"); no CRM e no site fica como está. Pendente: "Esqueci minha senha" na tela de entrar.
+  e-mail. Nos e-mails a marca é feminina ("na Lumi CRM"); no CRM e no site fica como está. "Esqueci minha senha" feito (/esqueci-senha → e-mail → /nova-senha).
 - **2026-11-16** — Prévia local: o antivírus do computador inspeciona HTTPS e o Node não confiava no certificado (login voltava
   para /entrar). Solução: `NODE_OPTIONS=--use-system-ca` no `.claude/launch.json`.
 - **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,
