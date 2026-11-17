@@ -1,39 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { audioParaWhatsApp } from "@/lib/audio-whatsapp";
 import PlayerAudio from "./PlayerAudio";
 
 const MAX_SEGUNDOS = 5 * 60;
 // Formatos que o WhatsApp toca como áudio: MP4 com AAC (Chrome novo e Safari) e OGG com Opus (Firefox).
 // Se o navegador só gravar WebM, o áudio ainda vai, mas chega para o cliente como arquivo.
 const FORMATOS = ["audio/mp4;codecs=mp4a.40.2", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
-const EXTENSAO: Record<string, string> = { "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/webm": "webm" };
-
-// O MP4 que o Chrome grava vem "fatiado" e a Meta recusa (erro 131053). Antes de enviar, o áudio vira MP3,
-// formato que o WhatsApp sempre aceita. O conversor só é carregado na hora de enviar. Se falhar, vai o original.
-async function paraMp3(audio: Blob): Promise<Blob | null> {
-  try {
-    const { Mp3Encoder } = await import("@breezystack/lamejs");
-    const contexto = new AudioContext();
-    const som = await contexto.decodeAudioData(await audio.arrayBuffer());
-    contexto.close().catch(() => {});
-    if (![32000, 44100, 48000].includes(som.sampleRate)) return null;
-    // Junta os canais num só (mono) e passa para números inteiros de 16 bits.
-    const canais = Array.from({ length: som.numberOfChannels }, (_, i) => som.getChannelData(i));
-    const amostras = new Int16Array(som.length);
-    for (let i = 0; i < som.length; i++) {
-      const v = canais.reduce((soma, c) => soma + c[i], 0) / canais.length;
-      amostras[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
-    }
-    const codificador = new Mp3Encoder(1, som.sampleRate, 64);
-    const partes: Uint8Array[] = [];
-    for (let i = 0; i < amostras.length; i += 1152) partes.push(codificador.encodeBuffer(amostras.subarray(i, i + 1152)));
-    partes.push(codificador.flush());
-    return new Blob(partes as BlobPart[], { type: "audio/mpeg" });
-  } catch {
-    return null;
-  }
-}
 
 const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -110,9 +84,8 @@ export default function GravarAudio({ desativado, aoGravar, aoErro }: Props) {
       const original = new Blob(pedacos.current, { type: tipoDoAudio() });
       const agora = new Date();
       const base = `audio-${agora.toLocaleDateString("pt-BR").replace(/\//g, "-")}-${agora.toTimeString().slice(0, 5).replace(":", "h")}`;
-      paraMp3(original).then((mp3) =>
-        aoGravar(mp3 ? new File([mp3], `${base}.mp3`, { type: "audio/mpeg" }) : new File([original], `${base}.${EXTENSAO[original.type] ?? "webm"}`, { type: original.type })),
-      );
+      // Vira mensagem de voz do WhatsApp (OGG/Opus); se o navegador não conseguir, MP3.
+      audioParaWhatsApp(original).then(({ arquivo, extensao }) => aoGravar(new File([arquivo], `${base}.${extensao}`, { type: arquivo.type })));
     };
 
     gravador.current = rec;
