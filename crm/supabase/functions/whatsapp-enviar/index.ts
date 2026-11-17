@@ -135,7 +135,8 @@ Deno.serve(async (req) => {
     const nome = m.tipo === "catalogo" ? `${catalogo?.titulo ?? "Catálogo"}.${ext}` : (m.anexo_nome ?? "arquivo");
     const legenda = m.texto && m.texto !== m.anexo_nome ? m.texto.slice(0, 1024) : undefined;
     envio.type = tipo;
-    envio[tipo] = tipo === "audio" ? { link: link.signedUrl } : tipo === "document" ? { link: link.signedUrl, filename: nome, caption: legenda } : { link: link.signedUrl, caption: legenda };
+    // OGG com Opus + "voice: true" = chega como MENSAGEM DE VOZ (onda, foto e download automático), não como arquivo.
+    envio[tipo] = tipo === "audio" ? { link: link.signedUrl, ...(mime.split(";")[0] === "audio/ogg" ? { voice: true } : {}) } : tipo === "document" ? { link: link.signedUrl, filename: nome, caption: legenda } : { link: link.signedUrl, caption: legenda };
   }
 
   const resposta = await fetch(`${GRAPH}/${numero.phone_number_id}/messages`, {
