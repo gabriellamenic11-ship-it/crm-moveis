@@ -180,12 +180,18 @@ export default function ConectarWhatsApp({ lojaId, lojaNome, souDono, conexao, a
           <section className="flex min-w-[min(100%,560px)] flex-[1.5] flex-col gap-5 rounded-[14px] border border-linha bg-white p-6">
             <div>
               <h2 className="text-base font-bold">Conectar o WhatsApp da loja</h2>
-              <p className="text-[13px] text-cinza">Escolha como a loja quer usar. Dá para trocar depois.</p>
+              <p className="text-[13px] text-cinza">Escolha como a loja quer usar. Dá para mudar depois, reconfigurando o número.</p>
             </div>
             <div role="radiogroup" aria-label="Como usar o WhatsApp" className="flex flex-wrap gap-4">
               {opcao("coexistencia", "Usar meu WhatsApp Business atual", "A loja continua usando o aplicativo no celular. Tudo que chega e sai aparece aqui no CRM.", ["Mensagens enviadas pelo celular são grátis", "Traz o histórico dos últimos meses", "Grupos e ligações ficam só no celular"], true)}
-              {opcao("api", "Número só para o CRM", "Para muito volume e campanhas. O número não pode estar em uso no aplicativo do WhatsApp.", ["Sem risco de queda por volume", "Vários vendedores no mesmo número", "Ideal para lojas com muitos anúncios"])}
+              {opcao("api", "Número só para o CRM", "Para muito volume e campanhas. O número não pode estar em uso no aplicativo do WhatsApp.", ["Mais capacidade de envio, para alto volume", "Vários vendedores no mesmo número", "Ideal para lojas com muitos anúncios"])}
             </div>
+            {modo === "coexistencia" && (
+              <p className="rounded-lg bg-fundo px-4 py-3 text-xs text-cinza">
+                Ao conectar, a Meta desliga no aplicativo do celular algumas funções: listas de transmissão (ficam só para leitura),
+                mensagens temporárias, de visualização única e localização em tempo real. Conversas, fotos, áudios, grupos e ligações continuam normais.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-4 border-t border-linha pt-5">
               <button
                 type="button"
