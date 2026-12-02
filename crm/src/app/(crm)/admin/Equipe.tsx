@@ -138,7 +138,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
                   <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-fundo px-3 py-2.5 text-[13px]">
                     <span className="flex-1 font-semibold">{c.email}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${vencido ? "bg-perdido-claro text-perdido" : "bg-[#fff7e0] text-[#92600a]"}`}>
-                      {vencido ? "Vencido" : `Convite enviado · vale até ${formatarData(new Date(c.expiraEm))}`}
+                      {vencido ? "Vencido" : `Convite criado · copie e envie o link · vale até ${formatarData(new Date(c.expiraEm))}`}
                     </span>
                     {!vencido && (
                       <button type="button" onClick={() => copiar(c)} className="rounded-md border border-linha bg-white px-2.5 py-1 text-xs font-semibold text-azul">
