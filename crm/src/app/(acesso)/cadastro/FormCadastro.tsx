@@ -40,7 +40,20 @@ export default function FormCadastro({ convite, emailConvite }: { convite: strin
     if (error) {
       setEnviando(false);
       setTentativa((t) => t + 1);
-      setErro(error.message.includes("already") ? "Este e-mail já tem cadastro. Tente entrar." : "Não foi possível cadastrar. Confira os dados.");
+      // Cada motivo com a sua mensagem (antes, quase tudo aparecia como "confira os dados").
+      setErro(
+        error.message.includes("already") || error.code === "user_already_exists"
+          ? "Este e-mail já tem cadastro. Tente entrar."
+          : error.code === "captcha_failed" || /captcha/i.test(error.message)
+            ? "A verificação de segurança falhou. Espere o “Sucesso!” da Cloudflare e clique em Cadastrar de novo."
+            : error.code === "weak_password"
+              ? "Senha fraca. Use pelo menos 8 caracteres, misturando letras e números."
+              : error.status === 429
+                ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
+                : /sending.*email|confirmation email/i.test(error.message)
+                  ? "Não conseguimos enviar o e-mail de confirmação agora. Tente de novo em instantes."
+                  : `Não foi possível cadastrar (${error.message}).`,
+      );
       return;
     }
     if (!data.session) {
