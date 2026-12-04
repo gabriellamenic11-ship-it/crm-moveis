@@ -110,9 +110,18 @@ function textoDaMensagem(m: Record<string, any>): string {
     case "audio": return "[Áudio]";
     case "document": return `[Arquivo] ${m.document?.filename ?? ""}`.trim();
     case "sticker": return "[Figurinha]";
-    case "location": return "[Localização]";
-    case "contacts": return "[Contato]";
-    default: return "[Mensagem que o CRM ainda não mostra]";
+    case "location": return m.location?.name ? `[Localização] ${m.location.name}` : "[Localização]";
+    case "contacts": return `[Contato] ${m.contacts?.[0]?.name?.formatted_name ?? ""}`.trim();
+    case "reaction": return m.reaction?.emoji ? `[Reagiu com ${m.reaction.emoji}]` : "[Tirou a reação]";
+    case "order": return "[Pedido pelo catálogo do WhatsApp]";
+    case "system": return `[Aviso do WhatsApp] ${m.system?.body ?? ""}`.trim();
+    case "request_welcome": return "[O cliente abriu a conversa]";
+    case "unsupported":
+      // Enquete, mensagem temporária, de visualização única, evento… o WhatsApp não entrega o conteúdo para sistemas.
+      return "[Mensagem que o WhatsApp não mostra em sistemas (ex.: enquete, temporária ou de visualização única). Veja no celular do cliente.]";
+    default:
+      console.log("Tipo de mensagem não tratado:", m.type);
+      return `[Mensagem do tipo "${String(m.type ?? "desconhecido").slice(0, 40)}" que o CRM ainda não mostra]`;
   }
 }
 
