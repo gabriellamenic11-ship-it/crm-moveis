@@ -89,6 +89,15 @@
   só no painel da Supabase), resolvendo o limite do e-mail padrão da Supabase (importante para o avaliador da Meta conseguir se
   cadastrar). Modelos em português com a marca (crm/supabase/emails): confirmar cadastro ("Olá, {nome}!"), redefinir senha e trocar
   e-mail. Nos e-mails a marca é feminina ("na Lumi CRM"); no CRM e no site fica como está. "Esqueci minha senha" feito (/esqueci-senha → e-mail → /nova-senha).
+- **2026-12-04** — O Zoho bloqueou o envio por SMTP ("554 5.7.8 Access Restricted"); o Zoho continua só como caixa de e-mail.
+  E-mails do sistema passam a sair pelo **Resend** (domínio lumidev.com.br verificado, região São Paulo; registros DKIM/SPF/DMARC
+  na Cloudflare; SMTP smtp.resend.com:465, usuário "resend", chave só nos segredos). Convite da equipe agora chega **por e-mail**
+  (função enviar-convite, segredo RESEND_API_KEY); "Copiar link" fica de reserva. Cadastro mostra o motivo real do erro.
+  Conta de teste para o analista da Meta (Gmail próprio, dona da loja Lumi móveis) colocada nas instruções de teste do app;
+  **remover da equipe depois da aprovação**.
+- **2026-12-02** — Cliente para fechar antes da aprovação da Meta: caminho combinado é o **app próprio da loja** (app criado na BM
+  da cliente, uso próprio, sem análise), número só para o CRM, e ligar o número à loja pelo SQL (como o número da Lumi). Se depois
+  migrar para coexistência, o histórico continua no CRM (o app do celular começa vazio).
 - **2026-11-16** — Prévia local: o antivírus do computador inspeciona HTTPS e o Node não confiava no certificado (login voltava
   para /entrar). Solução: `NODE_OPTIONS=--use-system-ca` no `.claude/launch.json`.
 - **2026-11-16** — Conversas abre só com a lista (a conversa abre ao clicar); bolinha verde com o número de mensagens não lidas,
