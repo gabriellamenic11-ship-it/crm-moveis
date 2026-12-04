@@ -1,8 +1,8 @@
 // Função da Supabase que envia por e-mail o convite para entrar na equipe de uma loja (Admin › Equipe).
 // Segurança:
 // - Exige login (Verify JWT ligado) e lê o convite COM o login da pessoa: o RLS só mostra convites a quem é DONO da loja.
-// - Envia pelo Zoho (contato@lumidev.com.br). Segredos (Edge Functions → Secrets): SMTP_USUARIO e SMTP_SENHA
-//   (a senha de aplicativo do Zoho). Eles nunca vão para o navegador.
+// - Envia pelo Resend (serviço de e-mails do sistema), como contato@lumidev.com.br. Segredo (Edge Functions → Secrets):
+//   RESEND_API_KEY (chave "re_…" com permissão só de envio). Ela nunca vai para o navegador.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -50,8 +50,8 @@ Deno.serve(async (req) => {
     return responder({ ok: false, erro: "Pedido inválido" }, 400);
   }
 
-  const usuario = Deno.env.get("SMTP_USUARIO"), senha = Deno.env.get("SMTP_SENHA");
-  if (!usuario || !senha) return responder({ ok: false, erro: "O envio de e-mail ainda não foi configurado. Copie o link e envie para a pessoa." });
+  const chave = Deno.env.get("RESEND_API_KEY");
+  if (!chave) return responder({ ok: false, erro: "O envio de e-mail ainda não foi configurado. Copie o link e envie para a pessoa." });
 
   // Com o login de quem pediu: o RLS só deixa o DONO da loja ver o convite.
   const comoUsuario = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -72,9 +72,9 @@ Deno.serve(async (req) => {
   const validade = new Date(convite.expira_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
   try {
-    const correio = nodemailer.createTransport({ host: "smtppro.zoho.com", port: 465, secure: true, auth: { user: usuario, pass: senha } });
+    const correio = nodemailer.createTransport({ host: "smtp.resend.com", port: 465, secure: true, auth: { user: "resend", pass: chave } });
     await correio.sendMail({
-      from: `"Lumi CRM" <${usuario}>`,
+      from: '"Lumi CRM" <contato@lumidev.com.br>',
       to: convite.email,
       subject: `Convite para a equipe da ${loja} na Lumi CRM`,
       html: emailConvite(loja, eu?.nome ?? "O dono da loja", convite.papel === "dono" ? "dono" : "vendedor", `${SITE}/convite/${convite.token}`, validade),
