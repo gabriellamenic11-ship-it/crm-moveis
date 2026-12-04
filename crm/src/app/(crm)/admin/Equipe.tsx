@@ -23,6 +23,7 @@ type Props = { pessoasIniciais: Pessoa[]; convitesIniciais: Convite[]; lojaId: s
 export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId, souDono }: Props) {
   const [pessoas, setPessoas] = useState(pessoasIniciais);
   const [convites, setConvites] = useState(convitesIniciais);
+  const [emailStatus, setEmailStatus] = useState<Record<string, "enviando" | "enviado" | "erro">>({});
   const [erro, setErro] = useState<string | null>(null);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -57,7 +58,20 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
       .single();
     setEnviando(false);
     if (error) return setErro("Não foi possível criar o convite. Confira o e-mail e tente de novo.");
-    setConvites((lista) => [{ id: data.id, email: data.email, papel: data.papel, token: data.token, expiraEm: data.expira_em }, ...lista]);
+    const novo = { id: data.id, email: data.email, papel: data.papel, token: data.token, expiraEm: data.expira_em };
+    setConvites((lista) => [novo, ...lista]);
+    enviarEmail(novo);
+  }
+
+  // Manda o convite por e-mail (Zoho). Se não der, o "Copiar link" continua funcionando.
+  async function enviarEmail(c: Convite) {
+    setEmailStatus((st) => ({ ...st, [c.id]: "enviando" }));
+    const { data, error } = await supabaseNavegador().functions.invoke("enviar-convite", { body: { conviteId: c.id } });
+    if (error || !data?.ok) {
+      setEmailStatus((st) => ({ ...st, [c.id]: "erro" }));
+      return setErro(data?.erro ?? "Não foi possível enviar o e-mail agora. Copie o link e envie para a pessoa.");
+    }
+    setEmailStatus((st) => ({ ...st, [c.id]: "enviado" }));
   }
 
   async function copiar(c: Convite) {
@@ -113,7 +127,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
         <div className="flex flex-col gap-3 border-t border-linha pt-4">
           <h3 className="text-sm font-bold">Convidar pessoa</h3>
           <p className="text-[13px] text-cinza">
-            Crie o convite e envie o <strong>link</strong> para a pessoa (WhatsApp, e-mail…). Ela cria a conta com <strong>o mesmo e-mail</strong> e entra na loja. O link vale 7 dias.
+            A pessoa recebe o convite <strong>por e-mail</strong>, cria a conta com <strong>o mesmo e-mail</strong> e entra na loja. Se o e-mail não chegar, use “Copiar link” e mande pelo WhatsApp. O convite vale 7 dias.
           </p>
           <form action={convidar} className="flex flex-wrap items-end gap-2.5">
             <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-[13px] font-semibold">
@@ -127,7 +141,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
                 <option value="dono">Dono</option>
               </select>
             </label>
-            <BotaoPrincipal disabled={enviando}>{enviando ? "Criando…" : "Criar convite"}</BotaoPrincipal>
+            <BotaoPrincipal disabled={enviando}>{enviando ? "Enviando…" : "Enviar convite"}</BotaoPrincipal>
           </form>
 
           {convites.length > 0 && (
@@ -138,8 +152,21 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
                   <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-fundo px-3 py-2.5 text-[13px]">
                     <span className="flex-1 font-semibold">{c.email}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${vencido ? "bg-perdido-claro text-perdido" : "bg-[#fff7e0] text-[#92600a]"}`}>
-                      {vencido ? "Vencido" : `Convite criado · copie e envie o link · vale até ${formatarData(new Date(c.expiraEm))}`}
+                      {vencido
+                        ? "Vencido"
+                        : emailStatus[c.id] === "enviando"
+                          ? "Enviando e-mail…"
+                          : emailStatus[c.id] === "enviado"
+                            ? `E-mail enviado · vale até ${formatarData(new Date(c.expiraEm))}`
+                            : emailStatus[c.id] === "erro"
+                              ? "E-mail não foi · copie o link"
+                              : `Convite pendente · vale até ${formatarData(new Date(c.expiraEm))}`}
                     </span>
+                    {!vencido && (
+                      <button type="button" disabled={emailStatus[c.id] === "enviando"} onClick={() => enviarEmail(c)} className="rounded-md border border-linha bg-white px-2.5 py-1 text-xs font-semibold text-azul disabled:opacity-50">
+                        {emailStatus[c.id] === "enviado" ? "Reenviar e-mail" : "Enviar e-mail"}
+                      </button>
+                    )}
                     {!vencido && (
                       <button type="button" onClick={() => copiar(c)} className="rounded-md border border-linha bg-white px-2.5 py-1 text-xs font-semibold text-azul">
                         {copiado === c.id ? "✓ Link copiado" : "Copiar link"}
