@@ -89,6 +89,9 @@
   só no painel da Supabase), resolvendo o limite do e-mail padrão da Supabase (importante para o avaliador da Meta conseguir se
   cadastrar). Modelos em português com a marca (crm/supabase/emails): confirmar cadastro ("Olá, {nome}!"), redefinir senha e trocar
   e-mail. Nos e-mails a marca é feminina ("na Lumi CRM"); no CRM e no site fica como está. "Esqueci minha senha" feito (/esqueci-senha → e-mail → /nova-senha).
+- **2026-12-05** — **Meta APROVOU a análise do app Lumi CRM** (whatsapp_business_messaging, whatsapp_business_management e
+  public_profile). O "Conectar com a Meta" (Embedded Signup, coexistência e número só do CRM) fica liberado para qualquer loja.
+  Aba "Assistente IA" de volta ao menu. Pendente: remover a conta de teste do analista da equipe da Lumi móveis.
 - **2026-12-04** — O Zoho bloqueou o envio por SMTP ("554 5.7.8 Access Restricted"); o Zoho continua só como caixa de e-mail.
   E-mails do sistema passam a sair pelo **Resend** (domínio lumidev.com.br verificado, região São Paulo; registros DKIM/SPF/DMARC
   na Cloudflare; SMTP smtp.resend.com:465, usuário "resend", chave só nos segredos). Convite da equipe agora chega **por e-mail**
