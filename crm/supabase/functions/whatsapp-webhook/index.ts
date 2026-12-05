@@ -99,6 +99,55 @@ async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
   await enviarAviso(supabase, msg.loja_id, msg.contato_id, `${nome} · WhatsApp`, String(msg.texto ?? ""), false);
 }
 
+// ===== Coexistência: histórico (até 6 meses, chega UMA vez) e contatos do celular da loja =====
+const soDigitos = (t: unknown) => String(t ?? "").replace(/\D/g, "");
+
+async function importarHistorico(supabase: SupabaseClient, numeroDaLoja: string, telefoneDaLoja: string, itens: Record<string, any>[]) {
+  for (const item of itens) {
+    if (item.errors) {
+      // A loja escolheu não compartilhar o histórico no celular (código 2593109): nada a importar.
+      console.log("Histórico não compartilhado:", JSON.stringify(item.errors).slice(0, 300));
+      continue;
+    }
+    const conversas = (item.threads ?? []).map((t: Record<string, any>) => ({
+      telefone: soDigitos(t.id ?? t.context?.wa_id),
+      mensagens: (t.messages ?? []).map((m: Record<string, any>) => ({
+        wamid: String(m.id ?? ""),
+        saida: soDigitos(m.from) === telefoneDaLoja,
+        texto: m.type === "media_placeholder" ? "[Mídia do histórico]" : textoDaMensagem(m),
+        quando: new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString(),
+      })),
+    })).filter((c: { telefone: string }) => c.telefone);
+    // Grava em lotes de até ~300 mensagens por chamada.
+    let lote: typeof conversas = [], tamanho = 0;
+    const gravar = async () => {
+      if (!lote.length) return;
+      const { data, error } = await supabase.rpc("importar_historico_whatsapp", { p_phone_number_id: numeroDaLoja, p_conversas: lote });
+      if (error) console.error("Erro ao importar histórico:", error.message);
+      else console.log("Histórico importado:", data, "mensagens");
+      lote = [];
+      tamanho = 0;
+    };
+    for (const c of conversas) {
+      lote.push(c);
+      tamanho += c.mensagens.length;
+      if (tamanho >= 300) await gravar();
+    }
+    await gravar();
+  }
+}
+
+async function sincronizarContatos(supabase: SupabaseClient, numeroDaLoja: string, itens: Record<string, any>[]) {
+  for (const s of itens) {
+    const telefone = soDigitos(s.contact?.phone_number);
+    if (s.type !== "contact" || s.action !== "add" || !telefone) continue; // remover no celular não apaga do CRM
+    const { error } = await supabase.rpc("sincronizar_contato_whatsapp", {
+      p_phone_number_id: numeroDaLoja, p_wa_id: telefone, p_nome: String(s.contact?.full_name ?? s.contact?.first_name ?? ""),
+    });
+    if (error) console.error("Erro ao gravar contato do celular:", error.message);
+  }
+}
+
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
 function textoDaMensagem(m: Record<string, any>): string {
   switch (m.type) {
@@ -220,6 +269,16 @@ Deno.serve(async (req) => {
           await supabase.from("whatsapp_tokens").delete().eq("loja_id", loja.loja_id);
           await supabase.from("whatsapp_numeros").delete().eq("loja_id", loja.loja_id);
         }
+        continue;
+      }
+
+      // Coexistência: histórico das conversas e contatos do celular (grava por trás; a Meta só precisa do "ok").
+      if (mudanca.field === "history" && numeroDaLoja) {
+        EdgeRuntime.waitUntil(importarHistorico(supabase, numeroDaLoja, soDigitos(valor.metadata?.display_phone_number), valor.history ?? []));
+        continue;
+      }
+      if (mudanca.field === "smb_app_state_sync" && numeroDaLoja) {
+        EdgeRuntime.waitUntil(sincronizarContatos(supabase, numeroDaLoja, valor.state_sync ?? []));
         continue;
       }
 

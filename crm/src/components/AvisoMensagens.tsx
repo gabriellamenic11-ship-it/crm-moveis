@@ -59,6 +59,8 @@ export default function AvisoMensagens() {
       canal = supabase
       .channel("mensagens-recebidas")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: "direcao=eq.entrada" }, ({ new: m }) => {
+        // Histórico importado na coexistência já chega lido: não toca som nem avisa (seriam centenas de uma vez).
+        if (m.lida_em) return;
         window.dispatchEvent(new CustomEvent(EVENTO_NOVA_MENSAGEM, { detail: m }));
         tocarAviso();
         if (document.visibilityState !== "visible") {
