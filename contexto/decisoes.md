@@ -92,6 +92,10 @@
 - **2026-12-05** — **Meta APROVOU a análise do app Lumi CRM** (whatsapp_business_messaging, whatsapp_business_management e
   public_profile). O "Conectar com a Meta" (Embedded Signup, coexistência e número só do CRM) fica liberado para qualquer loja.
   Aba "Assistente IA" de volta ao menu. Pendente: remover a conta de teste do analista da equipe da Lumi móveis.
+- **2026-12-05** — Coexistência completa: o webhook grava o **histórico** (até 6 meses, chega uma vez só, em lotes; entra como
+  lido e sem avisos) e os **contatos do celular** (nome só substitui contato salvo apenas com o número; remover no celular não apaga
+  do CRM). Contatos vindos do histórico não viram negócio no funil sozinhos. Testado com simulação no banco. Campos do webhook
+  assinados no app: messages, smb_message_echoes, history, smb_app_state_sync, account_update (antes só messages e account_update).
 - **2026-12-04** — O Zoho bloqueou o envio por SMTP ("554 5.7.8 Access Restricted"); o Zoho continua só como caixa de e-mail.
   E-mails do sistema passam a sair pelo **Resend** (domínio lumidev.com.br verificado, região São Paulo; registros DKIM/SPF/DMARC
   na Cloudflare; SMTP smtp.resend.com:465, usuário "resend", chave só nos segredos). Convite da equipe agora chega **por e-mail**
