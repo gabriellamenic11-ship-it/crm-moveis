@@ -5,6 +5,7 @@ import { minhaLoja } from "@/lib/loja";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
+import NomeLoja from "./NomeLoja";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
 import RelatorioEquipe, { type NegocioRelatorio } from "./RelatorioEquipe";
 
@@ -34,7 +35,7 @@ export default async function AdminPage() {
   return (
     <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
       <header className="flex flex-col gap-1.5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-cinza">{loja.lojaNome}{souDono ? "" : " · só o dono altera estas configurações"}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-cinza">{loja.lojaNome}{souDono ? "" : " · só o dono ou o gerente alteram estas configurações"}</p>
         <h1 className="text-[28px] font-bold tracking-tight">Admin</h1>
       </header>
       <div className="flex flex-wrap items-start gap-4">
@@ -69,6 +70,7 @@ export default async function AdminPage() {
           />
         </div>
         <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-4">
+        <NomeLoja nomeInicial={loja.lojaNome} lojaId={loja.lojaId} souDono={souDono} />
         <section className="flex flex-col gap-3 rounded-xl border border-linha bg-white p-6">
           <h2 className="text-base font-bold">WhatsApp</h2>
           {whatsapp.data ? (
