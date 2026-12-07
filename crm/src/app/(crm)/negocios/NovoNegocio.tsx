@@ -58,6 +58,7 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
 
     aoCriar({
       id: negocio.data.id,
+      contatoId: contato.data.id,
       cliente: contato.data.nome,
       telefone,
       origem: contato.data.origem,

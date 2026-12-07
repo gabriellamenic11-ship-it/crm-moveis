@@ -9,6 +9,7 @@ export type Fase = {
 
 export type Negocio = {
   id: string;
+  contatoId: string;
   cliente: string;
   telefone: string; // só dígitos
   origem: string | null;

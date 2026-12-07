@@ -44,14 +44,19 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
       vendedor_id: String(form.get("vendedor")) || null,
       nota: String(form.get("nota")).trim(),
     };
+    const origem = String(form.get("origem") ?? "") || null;
     setEnviando(true);
     setErro(null);
-    const { error } = await supabaseNavegador().from("negocios").update(mudancas).eq("id", n.id);
+    const supabase = supabaseNavegador();
+    const { error } = await supabase.from("negocios").update(mudancas).eq("id", n.id);
+    // A origem é do cliente (contato): vale para todos os negócios dele e aparece também em Conversas.
+    const erroOrigem = origem !== n.origem ? (await supabase.from("contatos").update({ origem }).eq("id", n.contatoId)).error : null;
     setEnviando(false);
-    if (error) return setErro("Não foi possível salvar. Tente de novo.");
+    if (error || erroOrigem) return setErro("Não foi possível salvar. Tente de novo.");
 
     aoSalvar({
       ...n,
+      origem,
       faseId: mudancas.fase_id,
       valor,
       tags: mudancas.tags,
@@ -130,6 +135,11 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
           ))}
         </Escolha>
         <CampoValor rotulo="Valor" name="valor" defaultValue={valorParaCampo(n.valor)} />
+        <Escolha rotulo="Origem" name="origem" defaultValue={n.origem ?? ""}>
+          <option value="">Não informada</option>
+          {tags.filter((t) => t.grupo === "origem").map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+          {n.origem && !tags.some((t) => t.grupo === "origem" && t.nome === n.origem) && <option value={n.origem}>{n.origem}</option>}
+        </Escolha>
         <div className="flex flex-col gap-1.5 text-[13px] font-semibold">
           Tags
           <EscolherTags
