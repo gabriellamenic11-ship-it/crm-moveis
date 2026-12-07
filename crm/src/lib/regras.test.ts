@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  lerValor,
+  valorParaCampo,
   calcularOrcamento,
   cnpjValido,
   descontoTotalItem,
@@ -114,4 +116,17 @@ test("janela de 24 h do WhatsApp conta da última mensagem do cliente", async ()
   assert.equal(janelaWhatsApp(new Date(2026, 10, 15, 11, 52), agora), "23 h 52 min");
   assert.equal(janelaWhatsApp(new Date(2026, 10, 14, 12, 1), agora), "0 h 01 min");
   assert.equal(janelaWhatsApp(new Date(2026, 10, 14, 12, 0), agora), null); // fechou
+});
+
+test("lerValor aceita vírgula, ponto de milhar e R$", () => {
+  assert.equal(lerValor(""), null);
+  assert.equal(lerValor("1500,90"), 1500.9);
+  assert.equal(lerValor("1.500,90"), 1500.9);
+  assert.equal(lerValor("R$ 2.000"), 2000);
+  assert.equal(lerValor("1500.90"), 1500.9);
+  assert.equal(lerValor("1.500"), 1500);
+  assert.equal(lerValor("12.345.678,5"), 12345678.5);
+  assert.ok(Number.isNaN(lerValor("abc") as number));
+  assert.ok(Number.isNaN(lerValor("1,2,3") as number));
+  assert.equal(lerValor(valorParaCampo(1500.9)), 1500.9);
 });

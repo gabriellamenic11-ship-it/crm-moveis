@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
+import Campo, { BotaoPrincipal, CampoValor, Erro } from "@/components/Campo";
 import Gaveta, { Escolha } from "@/components/Gaveta";
-import { soDigitos, telefoneValido } from "@/lib/regras";
+import { lerValor, soDigitos, telefoneValido } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import type { Fase, Membro, Negocio, Tag } from "@/lib/tipos";
 
@@ -28,7 +28,7 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
     const origem = String(form.get("origem")) || null;
     const agencia = String(form.get("agencia") ?? "") || null;
     const valorTexto = String(form.get("valor")).trim();
-    const valor = valorTexto ? Number(valorTexto) : null;
+    const valor = lerValor(valorTexto);
     const nota = String(form.get("nota")).trim();
 
     if (!telefoneValido(telefone)) return setErro("Telefone inválido: use o DDD, por exemplo (11) 98742-1180.");
@@ -91,7 +91,7 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
             ))}
           </Escolha>
         )}
-        <Campo rotulo="Valor (opcional)" name="valor" type="number" min={0} step="0.01" inputMode="decimal" />
+        <CampoValor rotulo="Valor (opcional)" name="valor" />
         <Campo rotulo="Observação (opcional)" name="nota" maxLength={500} placeholder="Ex.: quer cozinha e área gourmet" />
         <Erro texto={erro} />
         <div className="mt-auto">

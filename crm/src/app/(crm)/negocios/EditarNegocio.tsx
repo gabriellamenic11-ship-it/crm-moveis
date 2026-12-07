@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
+import Campo, { BotaoPrincipal, CampoValor, Erro } from "@/components/Campo";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import EscolherTags from "@/components/EscolherTags";
 import Gaveta, { Escolha } from "@/components/Gaveta";
-import { diasDesde, formatarTelefone, textoDias } from "@/lib/regras";
+import { diasDesde, formatarTelefone, lerValor, textoDias, valorParaCampo } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import type { Fase, Membro, Negocio, Tag } from "@/lib/tipos";
 
@@ -34,7 +34,7 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
 
   async function salvar(form: FormData) {
     const valorTexto = String(form.get("valor")).trim();
-    const valor = valorTexto ? Number(valorTexto) : null;
+    const valor = lerValor(valorTexto);
     if (valor != null && (Number.isNaN(valor) || valor < 0)) return setErro("Valor inválido.");
 
     const mudancas = {
@@ -129,7 +129,7 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
             <option key={f.id} value={f.id}>{f.nome}</option>
           ))}
         </Escolha>
-        <Campo rotulo="Valor" name="valor" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={n.valor ?? ""} />
+        <CampoValor rotulo="Valor" name="valor" defaultValue={valorParaCampo(n.valor)} />
         <div className="flex flex-col gap-1.5 text-[13px] font-semibold">
           Tags
           <EscolherTags

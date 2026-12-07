@@ -104,6 +104,20 @@ export function formatarReal(valor: number): string {
   return real.format(valor);
 }
 
+// Valor digitado do jeito brasileiro ("1.500,90", "1500,9", "R$ 2.000") ou com ponto ("1500.90") → número.
+// Vazio → null. Texto que não é valor → NaN.
+export function lerValor(texto: string): number | null {
+  let t = texto.replace(/R\$|\s/g, "");
+  if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (!/^\d+\.\d{1,2}$/.test(t)) t = t.replace(/\./g, ""); // "1.500" = mil e quinhentos
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+
+// Número → texto para editar no campo de valor ("1.500,90").
+export const valorParaCampo = (valor: number | null) =>
+  valor == null ? "" : valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function formatarData(data: Date): string {
   return data.toLocaleDateString("pt-BR");
 }

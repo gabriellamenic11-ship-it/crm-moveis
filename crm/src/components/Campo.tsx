@@ -12,6 +12,19 @@ export default function Campo({ rotulo, ...props }: { rotulo: string } & React.I
   );
 }
 
+// Campo de dinheiro: "R$" na frente e aceita vírgula nos centavos (ler com lerValor, de regras.ts).
+export function CampoValor({ rotulo, ...props }: { rotulo: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+      {rotulo}
+      <span className="flex h-10 items-center rounded-lg border border-linha focus-within:outline-2 focus-within:outline-azul">
+        <span className="pl-3 text-sm font-semibold text-cinza">R$</span>
+        <input {...props} type="text" inputMode="decimal" placeholder={props.placeholder ?? "0,00"} className="h-full min-w-0 flex-1 rounded-r-lg px-2 text-sm font-normal outline-none" />
+      </span>
+    </label>
+  );
+}
+
 export function BotaoPrincipal({ children, className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button {...props} className={`h-11 rounded-lg bg-azul px-4 text-sm font-semibold text-white disabled:opacity-60 ${className}`}>
