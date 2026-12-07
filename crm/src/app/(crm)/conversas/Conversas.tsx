@@ -536,9 +536,15 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                       )}
                     </span>
                     {(c.origem || !!c.negocio?.tags.length) && (
-                      <span className="flex gap-1 pt-0.5 text-[11px] font-semibold">
-                        {c.origem && <span className="rounded-full bg-white px-1.5 text-azul">{c.origem}</span>}
-                        {c.negocio?.tags.map((t) => <Etiqueta key={t} cor={corDaTag(tagsAndamento, t)} className="rounded-full px-1.5">{t}</Etiqueta>)}
+                      // Uma linha só: origem + até 2 tags; o resto vira "+N" (passe o mouse para ver todas).
+                      <span className="flex min-w-0 items-center gap-1 overflow-hidden pt-1 text-[11px] leading-4 font-semibold" title={c.negocio?.tags.join(", ") || undefined}>
+                        {c.origem && <span className="shrink-0 rounded-full bg-white px-2 py-px whitespace-nowrap text-azul">{c.origem}</span>}
+                        {c.negocio?.tags.slice(0, 2).map((t) => (
+                          <Etiqueta key={t} cor={corDaTag(tagsAndamento, t)} className="min-w-0 truncate rounded-full px-2 py-px whitespace-nowrap">{t}</Etiqueta>
+                        ))}
+                        {(c.negocio?.tags.length ?? 0) > 2 && (
+                          <span className="shrink-0 rounded-full bg-fundo px-1.5 py-px text-cinza">+{c.negocio!.tags.length - 2}</span>
+                        )}
                       </span>
                     )}
                   </span>
