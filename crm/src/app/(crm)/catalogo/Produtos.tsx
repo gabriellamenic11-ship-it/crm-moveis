@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import FotoProduto from "@/components/FotoProduto";
-import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
+import Campo, { BotaoPrincipal, CampoValor, Erro } from "@/components/Campo";
 import Gaveta from "@/components/Gaveta";
 import SeletorCategoria from "@/components/SeletorCategoria";
-import { formatarReal } from "@/lib/regras";
+import { formatarReal, lerValor, valorParaCampo } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { AMBIENTES, type Categoria, type TipoProduto } from "@/lib/tipos";
 
@@ -69,9 +69,9 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
   }
 
   async function salvar(form: FormData) {
-    const preco = Number(form.get("preco"));
+    const preco = lerValor(String(form.get("preco")));
     const estoque = Number(form.get("estoque") || 0);
-    if (Number.isNaN(preco) || preco < 0) return setErro("Preço inválido.");
+    if (preco == null || Number.isNaN(preco)) return setErro("Preço inválido: use números, por exemplo 1.500,90.");
     if (!Number.isInteger(estoque) || estoque < 0) return setErro("Estoque inválido: use um número inteiro.");
     const texto = (campo: string) => String(form.get(campo) ?? "").trim();
     const dados = {
@@ -195,7 +195,7 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
         />
         <div className="flex gap-3">
           <div className="flex-1"><Campo rotulo="Estoque" name="estoque" type="number" min={0} step={1} defaultValue={produto?.estoque ?? 0} /></div>
-          <div className="flex-1"><Campo rotulo="Preço (R$) *" name="preco" type="number" min={0} step="0.01" required defaultValue={produto?.preco} /></div>
+          <div className="flex-1"><CampoValor rotulo="Preço *" name="preco" required defaultValue={valorParaCampo(produto?.preco ?? null)} /></div>
         </div>
         <Erro texto={erro} />
         <div className="mt-auto flex flex-col gap-2">

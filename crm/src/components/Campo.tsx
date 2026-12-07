@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { lerValor, valorParaCampo } from "@/lib/regras";
 
 // Campo de formulário com rótulo, no padrão visual do CRM.
 export default function Campo({ rotulo, ...props }: { rotulo: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -22,6 +23,31 @@ export function CampoValor({ rotulo, ...props }: { rotulo: string } & React.Inpu
         <input {...props} type="text" inputMode="decimal" placeholder={props.placeholder ?? "0,00"} className="h-full min-w-0 flex-1 rounded-r-lg px-2 text-sm font-normal outline-none" />
       </span>
     </label>
+  );
+}
+
+// Dinheiro dentro de tabelas/resumos (orçamento): "R$" na frente, aceita vírgula; ao sair do campo, mostra formatado (1.500,90).
+export function EntradaDinheiro({ valor, aoMudar, className = "", ...props }: { valor: number; aoMudar: (n: number) => void; className?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const [texto, setTexto] = useState<string | null>(null); // null = não está editando: mostra o valor formatado
+  return (
+    <span className={`inline-flex h-8 items-center rounded-md border border-linha bg-white focus-within:outline-2 focus-within:outline-azul ${className}`}>
+      <span className="pl-2 text-xs font-semibold text-cinza">R$</span>
+      <input
+        {...props}
+        type="text"
+        inputMode="decimal"
+        value={texto ?? valorParaCampo(valor)}
+        onFocus={(e) => { setTexto(valorParaCampo(valor)); e.target.select(); }}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          const n = lerValor(e.target.value);
+          if (n == null) aoMudar(0);
+          else if (!Number.isNaN(n)) aoMudar(n);
+        }}
+        onBlur={() => setTexto(null)}
+        className="h-full w-full min-w-0 rounded-r-md px-1.5 text-right text-sm font-semibold outline-none"
+      />
+    </span>
   );
 }
 

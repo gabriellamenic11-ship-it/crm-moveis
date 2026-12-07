@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Erro } from "@/components/Campo";
+import { EntradaDinheiro, Erro } from "@/components/Campo";
 import FotoProduto from "@/components/FotoProduto";
 import { FORMAS_PAGAMENTO, detalhesDoItem, numeroOrcamento, textoPagamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
 import { useRouter } from "next/navigation";
@@ -345,7 +345,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
                     <input type="number" min={1} max={9999} step={1} value={i.quantidade} onChange={(e) => mudarItem(i.chave, { quantidade: Math.trunc(Number(e.target.value)) })} aria-label={`Quantidade de ${i.descricao}`} className={`${numeroCampo} w-16`} />
                   </td>
                   <td className="px-2 py-2.5 text-right">
-                    <input type="number" min={0} step="0.01" value={i.precoUnit} onChange={(e) => mudarItem(i.chave, { precoUnit: Number(e.target.value) })} aria-label={`Preço de ${i.descricao}`} className={`${numeroCampo} w-28 text-right`} />
+                    <EntradaDinheiro valor={i.precoUnit} aoMudar={(n) => mudarItem(i.chave, { precoUnit: n })} aria-label={`Preço de ${i.descricao}`} className="w-32" />
                   </td>
                   <td className="px-2 py-2.5 text-center">
                     <input type="number" min={0} max={100} step="0.5" value={i.descontoPct} onChange={(e) => mudarItem(i.chave, { descontoPct: Number(e.target.value) })} aria-label={`Desconto em % de ${i.descricao}`} className={`${numeroCampo} w-16`} />
@@ -372,8 +372,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
         </label>
         {conta.descontoGeral > 0 && <p className="-mt-2 text-right text-xs text-ganho">− {formatarReal(conta.descontoGeral)}</p>}
         <label className="flex items-center justify-between text-sm">
-          <span className="text-cinza">Frete e montagem (R$)</span>
-          <input type="number" min={0} step="0.01" value={o.frete} onChange={(e) => mudar({ frete: Number(e.target.value) })} className={`${numeroCampo} w-24`} />
+          <span className="text-cinza">Frete e montagem</span>
+          <EntradaDinheiro valor={o.frete} aoMudar={(n) => mudar({ frete: n })} className="w-32" />
         </label>
         <div className="flex flex-col gap-1 border-t border-linha pt-4">
           <span className="text-[13px] text-cinza">Total</span>
