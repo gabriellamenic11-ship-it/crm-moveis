@@ -41,6 +41,7 @@ type Props = {
   membros: Membro[];
   tagsAndamento: Tag[];
   agencias: Tag[];
+  origensLoja: Tag[]; // origens cadastradas na loja (Instagram, Indicação…), para escolher na ficha
   lojaId: string;
   usuarioId: string;
   podeCriarTag: boolean;
@@ -69,7 +70,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: 
 // Na lista: hoje mostra a hora (14:32), outros dias mostra a data (15/11), como no WhatsApp.
 const quando = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? hora(iso) : formatarData(new Date(iso)).slice(0, 5));
 
-export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome }: Props) {
+export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, origensLoja, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
   const [telaCelular, setTelaCelular] = useState<"lista" | "conversa" | "ficha">(abrirNoCelular ? "conversa" : "lista");
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
@@ -435,6 +436,14 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     const { error } = await supabaseNavegador().from("contatos").update({ ia_pausada: pausar }).eq("id", aberta.id);
     if (error) return setErro("Não foi possível mudar a assistente nesta conversa. Tente de novo.");
     setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, iaPausada: pausar } : c)));
+  }
+
+  // Origem do lead (ex.: contato que veio do celular sem origem): salva no contato e vale também no Negócios.
+  async function mudarOrigem(valor: string | null) {
+    if (!aberta) return;
+    const { error } = await supabaseNavegador().from("contatos").update({ origem: valor }).eq("id", aberta.id);
+    if (error) return setErro("Não foi possível salvar a origem. Tente de novo.");
+    setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, origem: valor } : c)));
   }
 
   // Agência que trouxe o lead: salva no contato.
@@ -904,7 +913,18 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
           )}
           <div className="flex flex-col gap-1 text-[13px]">
             <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Dados</p>
-            <p className="flex justify-between"><span className="text-cinza">Origem</span><span className="font-semibold">{aberta.origem ?? "—"}</span></p>
+            <label className="flex items-center justify-between gap-2">
+              <span className="text-cinza">Origem</span>
+              <select
+                value={aberta.origem ?? ""}
+                onChange={(e) => mudarOrigem(e.target.value || null)}
+                className="h-8 min-w-0 max-w-[150px] rounded-md border border-linha bg-white px-1.5 text-[13px] font-semibold"
+              >
+                <option value="">Não informada</option>
+                {origensLoja.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+                {aberta.origem && !origensLoja.some((t) => t.nome === aberta.origem) && <option value={aberta.origem}>{aberta.origem}</option>}
+              </select>
+            </label>
             {(agencias.length > 0 || aberta.agencia) && (
               <label className="flex items-center justify-between gap-2">
                 <span className="text-cinza">Agência</span>

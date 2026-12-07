@@ -22,7 +22,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       .limit(1, { referencedTable: "mensagens" }),
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
-    supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia"]).order("criada_em"),
+    supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia", "origem"]).order("criada_em"),
     supabase.from("whatsapp_numeros").select("loja_id").eq("loja_id", loja.lojaId).maybeSingle(),
     // Mensagens de clientes que ninguém da equipe abriu ainda (o RLS só conta as conversas que a pessoa pode ver).
     supabase.from("mensagens").select("contato_id").eq("loja_id", loja.lojaId).eq("direcao", "entrada").is("lida_em", null),
@@ -60,6 +60,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       membros={equipe.data.map((m): Membro => ({ id: m.usuario_id, nome: m.nome }))}
       tagsAndamento={(tags.data as Tag[]).filter((t) => t.grupo === "andamento")}
       agencias={(tags.data as Tag[]).filter((t) => t.grupo === "agencia")}
+      origensLoja={(tags.data as Tag[]).filter((t) => t.grupo === "origem")}
       lojaId={loja.lojaId}
       usuarioId={loja.usuarioId}
       podeCriarTag={loja.podeEditarFunil}
