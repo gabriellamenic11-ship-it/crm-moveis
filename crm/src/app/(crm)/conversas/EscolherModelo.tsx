@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { numeroOrcamento } from "@/lib/orcamento-tipos";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { CUSTO_MODELO, TIPO_MODELO, camposDoModelo, chamarModelos, preencherModelo, tituloModelo, type Modelo } from "@/lib/whatsapp";
@@ -55,7 +56,12 @@ export default function EscolherModelo({ lojaId, lojaNome, cliente, negocioId, a
       <ul className="flex-1 overflow-auto">
         {modelos === null && !erro && <li className="px-4 py-3 text-sm text-cinza">Carregando…</li>}
         {erro && <li className="px-4 py-3 text-sm text-perdido">{erro}</li>}
-        {modelos?.length === 0 && <li className="px-4 py-3 text-sm text-cinza">Nenhum modelo aprovado ainda. O dono da loja cria em Admin › Mensagens modelo.</li>}
+        {modelos?.length === 0 && (
+          <li className="flex flex-col items-start gap-3 px-4 py-3 text-sm text-cinza">
+            Nenhum modelo aprovado ainda. O dono da loja cria em Admin › Mensagens modelo.
+            <Link href="/admin/mensagens-modelo?novo=1" className="rounded-lg bg-azul px-3.5 py-2 text-[13px] font-semibold text-white">+ Criar mensagem modelo</Link>
+          </li>
+        )}
         {modelos?.map((m) => {
           const ativo = m.id === escolhido;
           return (

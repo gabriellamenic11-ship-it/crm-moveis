@@ -6,7 +6,7 @@ import MensagensModelo from "./MensagensModelo";
 
 export const metadata: Metadata = { title: "Mensagens modelo · Lumi CRM" };
 
-export default async function MensagensModeloPage() {
+export default async function MensagensModeloPage({ searchParams }: { searchParams: Promise<{ novo?: string }> }) {
   const loja = await minhaLoja();
   const { data: numero } = await (await supabaseServidor()).from("whatsapp_numeros").select("loja_id").eq("loja_id", loja.lojaId).maybeSingle();
 
@@ -19,5 +19,5 @@ export default async function MensagensModeloPage() {
       </div>
     );
   }
-  return <MensagensModelo lojaId={loja.lojaId} lojaNome={loja.lojaNome} souDono={loja.papel === "dono"} />;
+  return <MensagensModelo lojaId={loja.lojaId} lojaNome={loja.lojaNome} souDono={loja.papel === "dono"} abrirNovo={(await searchParams).novo === "1"} />;
 }

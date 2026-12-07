@@ -7,7 +7,7 @@ import {
   CAMPOS_MODELO, CUSTO_MODELO, SITUACAO_MODELO, TIPO_MODELO, camposDoModelo, chamarModelos, preencherModelo, tituloModelo, type Modelo,
 } from "@/lib/whatsapp";
 
-type Props = { lojaId: string; lojaNome: string; souDono: boolean };
+type Props = { lojaId: string; lojaNome: string; souDono: boolean; abrirNovo?: boolean };
 type Rascunho = { id?: string; titulo: string; categoria: "MARKETING" | "UTILITY"; texto: string; botoes: string[] };
 
 const NOVO: Rascunho = { titulo: "", categoria: "MARKETING", texto: "Olá, {{nome}}! Aqui é da {{loja}}. ", botoes: ["", "", ""] };
@@ -32,10 +32,11 @@ function Previa({ texto, botoes, lojaNome }: { texto: string; botoes: string[]; 
   );
 }
 
-export default function MensagensModelo({ lojaId, lojaNome, souDono }: Props) {
+export default function MensagensModelo({ lojaId, lojaNome, souDono, abrirNovo = false }: Props) {
   const [modelos, setModelos] = useState<Modelo[] | null>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null);
-  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+  // Veio do botão "Criar mensagem modelo" (Conversas): já abre o formulário de novo modelo.
+  const [rascunho, setRascunho] = useState<Rascunho | null>(souDono && abrirNovo ? { ...NOVO, botoes: ["", "", ""] } : null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
