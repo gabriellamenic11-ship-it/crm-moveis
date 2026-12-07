@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Admin · Lumi CRM" };
 export default async function AdminPage() {
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
-  const souDono = loja.papel === "dono";
+  const souDono = loja.admin;
 
   const [empresas, membros, convites, config, negocios, fases, whatsapp] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
@@ -45,6 +45,7 @@ export default async function AdminPage() {
             lojaId={loja.lojaId}
             euId={loja.usuarioId}
             souDono={souDono}
+            souDonoDaLoja={loja.papel === "dono"}
           />
           {souDono && negocios?.data && fases?.data && (
             <RelatorioEquipe

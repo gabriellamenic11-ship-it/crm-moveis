@@ -30,7 +30,7 @@ const PADRAO: Omit<ConfigIA, "ficha"> = {
 export default async function AssistentePage() {
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
-  const souDono = loja.papel === "dono";
+  const souDono = loja.admin;
   const umMesAtras = new Date();
   umMesAtras.setDate(umMesAtras.getDate() - 30);
   const umaSemanaAtras = new Date();

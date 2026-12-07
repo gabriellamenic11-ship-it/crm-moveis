@@ -1,14 +1,16 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import type { Papel } from "@/lib/tipos";
 
 export type MinhaLoja = {
   usuarioId: string;
   lojaId: string;
   lojaNome: string;
   meuNome: string;
-  papel: "dono" | "vendedor";
-  // Permissões já resolvidas para quem está logado (o dono pode tudo). O banco também confere cada uma.
+  papel: Papel;
+  admin: boolean; // dono ou gerente: administram a loja (mesmas permissões)
+  // Permissões já resolvidas para quem está logado (dono e gerente podem tudo). O banco também confere cada uma.
   podeEditarFunil: boolean;
   podeExportar: boolean;
   limiteDesconto: number | null; // null = sem limite
@@ -37,13 +39,14 @@ export const minhaLoja = cache(async (): Promise<MinhaLoja> => {
   const loja = membro.loja as unknown as {
     id: string; nome: string; vendedor_edita_funil: boolean; vendedor_exporta: boolean; desconto_max_vendedor: number | null;
   };
-  const dono = membro.papel === "dono";
+  const dono = membro.papel !== "vendedor"; // dono ou gerente
   return {
     usuarioId,
     lojaId: loja.id,
     lojaNome: loja.nome,
     meuNome: membro.nome,
     papel: membro.papel,
+    admin: dono,
     podeEditarFunil: dono || loja.vendedor_edita_funil,
     podeExportar: dono || loja.vendedor_exporta,
     limiteDesconto: dono || loja.desconto_max_vendedor == null ? null : Number(loja.desconto_max_vendedor),

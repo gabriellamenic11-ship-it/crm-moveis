@@ -1,5 +1,6 @@
 "use client";
 
+import { NOME_PAPEL, type Papel } from "@/lib/tipos";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
 }
 
-type Props = { lojaNome: string; meuNome: string; papel: "dono" | "vendedor" };
+type Props = { lojaNome: string; meuNome: string; papel: Papel };
 
 export default function Menu({ lojaNome, meuNome, papel }: Props) {
   const router = useRouter();
@@ -122,7 +123,7 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold text-white">{meuNome}</div>
-            <div className="text-xs text-menu-icone">{papel === "dono" ? "Dono da loja" : "Vendedor"}</div>
+            <div className="text-xs text-menu-icone">{papel === "dono" ? "Dono da loja" : NOME_PAPEL[papel]}</div>
           </div>
           <button type="button" onClick={sair} className="text-xs font-semibold text-menu-texto hover:text-white">
             Sair

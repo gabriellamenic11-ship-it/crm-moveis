@@ -83,3 +83,7 @@ export const ARQUIVOS_CATALOGO: Record<string, string> = {
 
 /** Extensão de um arquivo em minúsculas ("Catalogo.PDF" → "pdf"). */
 export const extensao = (nome: string) => nome.split(".").pop()?.toLowerCase() ?? "";
+
+// Papéis na equipe. Gerente tem as mesmas permissões do dono (só não mexe em donos).
+export type Papel = "dono" | "gerente" | "vendedor";
+export const NOME_PAPEL: Record<Papel, string> = { dono: "Dono", gerente: "Gerente", vendedor: "Vendedor" };

@@ -24,7 +24,7 @@ async function Convite({ params }: { params: Promise<{ token: string }> }) {
   }
 
   const emailLogado = (login?.claims.email as string | undefined)?.toLowerCase();
-  const papel = convite.papel === "dono" ? "dono" : "vendedor";
+  const papel = convite.papel === "dono" ? "dono" : convite.papel === "gerente" ? "gerente" : "vendedor";
 
   return (
     <div className="flex flex-col gap-4">

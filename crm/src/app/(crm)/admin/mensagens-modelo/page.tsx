@@ -19,5 +19,5 @@ export default async function MensagensModeloPage({ searchParams }: { searchPara
       </div>
     );
   }
-  return <MensagensModelo lojaId={loja.lojaId} lojaNome={loja.lojaNome} souDono={loja.papel === "dono"} abrirNovo={(await searchParams).novo === "1"} />;
+  return <MensagensModelo lojaId={loja.lojaId} lojaNome={loja.lojaNome} souDono={loja.admin} abrirNovo={(await searchParams).novo === "1"} />;
 }

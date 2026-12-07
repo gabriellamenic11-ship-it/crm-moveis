@@ -4,13 +4,15 @@ import { useState } from "react";
 import { BotaoPrincipal, Erro } from "@/components/Campo";
 import { formatarData } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { NOME_PAPEL, type Papel } from "@/lib/tipos";
 
-export type Pessoa = { id: string; nome: string; papel: "dono" | "vendedor"; email: string | null };
-export type Convite = { id: string; email: string; papel: "dono" | "vendedor"; token: string; expiraEm: string };
+export type Pessoa = { id: string; nome: string; papel: Papel; email: string | null };
+export type Convite = { id: string; email: string; papel: Papel; token: string; expiraEm: string };
 
 const ERROS: Record<string, string> = {
   ULTIMO_DONO: "A loja precisa ter pelo menos um dono. Promova outra pessoa a dono antes.",
-  SO_DONO: "Só o dono pode mudar a equipe.",
+  SO_DONO_MEXE_EM_DONO: "Só o dono da loja pode tornar alguém dono, mudar o papel de um dono ou removê-lo.",
+  SO_DONO: "Só o dono ou o gerente podem mudar a equipe.",
 };
 const mensagemErro = (texto: string) => ERROS[Object.keys(ERROS).find((k) => texto.includes(k)) ?? ""] ?? "Não foi possível salvar. Tente de novo.";
 
@@ -18,9 +20,10 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
 }
 
-type Props = { pessoasIniciais: Pessoa[]; convitesIniciais: Convite[]; lojaId: string; euId: string; souDono: boolean };
+// souDono = dono ou gerente (administram a equipe); souDonoDaLoja = só o dono (único que mexe em donos).
+type Props = { pessoasIniciais: Pessoa[]; convitesIniciais: Convite[]; lojaId: string; euId: string; souDono: boolean; souDonoDaLoja: boolean };
 
-export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId, souDono }: Props) {
+export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId, souDono, souDonoDaLoja }: Props) {
   const [pessoas, setPessoas] = useState(pessoasIniciais);
   const [convites, setConvites] = useState(convitesIniciais);
   const [emailStatus, setEmailStatus] = useState<Record<string, "enviando" | "enviado" | "erro">>({});
@@ -97,7 +100,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
       <ul className="flex flex-col divide-y divide-[#f1f3f6] rounded-lg border border-linha">
         {pessoas.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-            <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${p.papel === "dono" ? "bg-marinho text-white" : "bg-[#dce6f2] text-marinho"}`}>
+            <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${p.papel !== "vendedor" ? "bg-marinho text-white" : "bg-[#dce6f2] text-marinho"}`}>
               {iniciais(p.nome)}
             </span>
             <div className="min-w-0 flex-1 basis-40">
@@ -105,16 +108,17 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
               <p className="break-all text-xs text-cinza">{p.email ?? "—"}</p>
             </div>
             <div className="ml-12 flex items-center gap-3 sm:ml-0">
-            {souDono ? (
+            {souDono && (souDonoDaLoja || p.papel !== "dono") ? (
               <select value={p.papel} onChange={(e) => mudarPapel(p, e.target.value as Pessoa["papel"])} aria-label={`Papel de ${p.nome}`} className="h-8 rounded-md border border-linha bg-white px-2 text-[13px] font-semibold">
-                <option value="dono">Dono</option>
+                {souDonoDaLoja && <option value="dono">Dono</option>}
+                <option value="gerente">Gerente</option>
                 <option value="vendedor">Vendedor</option>
               </select>
             ) : (
-              <span className="text-[13px] font-semibold">{p.papel === "dono" ? "Dono" : "Vendedor"}</span>
+              <span className="text-[13px] font-semibold">{NOME_PAPEL[p.papel]}</span>
             )}
             <span className="w-16 shrink-0 text-right">
-              {souDono && p.id !== euId && (
+              {souDono && p.id !== euId && (souDonoDaLoja || p.papel !== "dono") && (
                 <button type="button" onClick={() => remover(p)} className="text-xs font-semibold text-perdido hover:underline">Remover</button>
               )}
             </span>
@@ -138,7 +142,8 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
               Papel
               <select name="papel" defaultValue="vendedor" className="h-10 rounded-lg border border-linha bg-white px-3 text-sm font-normal">
                 <option value="vendedor">Vendedor</option>
-                <option value="dono">Dono</option>
+                <option value="gerente">Gerente</option>
+                {souDonoDaLoja && <option value="dono">Dono</option>}
               </select>
             </label>
             <BotaoPrincipal disabled={enviando}>{enviando ? "Enviando…" : "Enviar convite"}</BotaoPrincipal>

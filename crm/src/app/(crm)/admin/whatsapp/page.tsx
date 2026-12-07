@@ -17,7 +17,7 @@ export default async function WhatsAppPage() {
     <ConectarWhatsApp
       lojaId={loja.lojaId}
       lojaNome={loja.lojaNome}
-      souDono={loja.papel === "dono"}
+      souDono={loja.admin}
       conexao={data ? { telefone: data.telefone, modo: data.modo, conectadoEm: data.conectado_em } : null}
       // App e configuração do "Login do Facebook para Empresas" (Meta for Developers). Sem eles, o botão fica desligado.
       appId={process.env.NEXT_PUBLIC_META_APP_ID || null}

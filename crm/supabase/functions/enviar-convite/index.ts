@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
       from: '"Lumi CRM" <contato@lumidev.com.br>',
       to: convite.email,
       subject: `Convite para a equipe da ${loja} na Lumi CRM`,
-      html: emailConvite(loja, eu?.nome ?? "O dono da loja", convite.papel === "dono" ? "dono" : "vendedor", `${SITE}/convite/${convite.token}`, validade),
+      html: emailConvite(loja, eu?.nome ?? "O dono da loja", convite.papel === "dono" || convite.papel === "gerente" ? convite.papel : "vendedor", `${SITE}/convite/${convite.token}`, validade),
     });
   } catch (e) {
     console.error("Erro ao enviar convite:", String(e));

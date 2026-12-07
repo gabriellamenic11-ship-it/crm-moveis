@@ -73,7 +73,7 @@ async function enviarAviso(supabase: SupabaseClient, lojaId: string, contatoId: 
   ]);
   const responsavel = negocio?.vendedor_id ?? null;
   const podeVer = (m: { usuario_id: string; papel: string }) =>
-    m.papel === "dono" || (!soDonos && (!loja?.vendedor_ve_so_proprios || !responsavel || m.usuario_id === responsavel));
+    m.papel !== "vendedor" || (!soDonos && (!loja?.vendedor_ve_so_proprios || !responsavel || m.usuario_id === responsavel));
   const avisados = new Set((equipe ?? []).filter(podeVer).map((m) => m.usuario_id));
 
   const aviso = JSON.stringify({ titulo, corpo: corpo.slice(0, 140), url: `/conversas?contato=${contatoId}`, tag: contatoId });
