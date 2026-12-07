@@ -52,6 +52,9 @@ type Props = {
 
 const SEGUNDOS_PARA_DESFAZER = 5;
 
+const LARGURA_PADRAO = 340;
+const limitarLargura = (px: number) => Math.min(560, Math.max(280, Math.round(px)));
+
 function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
 }
@@ -94,6 +97,10 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [verArquivadas, setVerArquivadas] = useState(false);
   const [menuDe, setMenuDe] = useState<string | null>(null); // conversa com o menu ⋮ aberto
+  // Computador: a lista da esquerda pode ser esticada (arrastando a borda) ou ocultada. Fica guardado neste navegador.
+  const [largura, setLargura] = useState(LARGURA_PADRAO);
+  const [listaOculta, setListaOculta] = useState(false);
+  const arrasto = useRef<{ x: number; largura: number } | null>(null);
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
@@ -145,6 +152,17 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     window.addEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
     return () => window.removeEventListener(EVENTO_NOVA_MENSAGEM, aoChegar);
   }, []);
+
+  useEffect(() => {
+    const salva = Number(localStorage.getItem("lumi-lista-largura"));
+    if (salva) setLargura(limitarLargura(salva));
+    setListaOculta(localStorage.getItem("lumi-lista-oculta") === "1");
+  }, []);
+
+  function ocultarLista(ocultar: boolean) {
+    setListaOculta(ocultar);
+    localStorage.setItem("lumi-lista-oculta", ocultar ? "1" : "0");
+  }
 
   useEffect(() => {
     const t = setInterval(() => setAgora(new Date()), 60000);
@@ -465,13 +483,43 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const janelaFechada = whatsappLigado && !janela;
   const diasSemResposta = aberta?.negocio ? diasDesde(new Date(aberta.negocio.ultimaResposta)) : 0;
   const filtro = "h-[34px] min-w-0 flex-1 rounded-lg border border-linha bg-white px-2 text-xs font-semibold";
+  const todasTags = largura >= 440; // esticou a lista: cabe mostrar todas as tags
 
   return (
     <div className="flex h-full min-h-0 flex-1 bg-white">
       {/* ===== Lista de conversas ===== */}
-      <aside className={`${telaCelular === "lista" ? "flex" : "hidden"} w-full shrink-0 flex-col border-r border-linha md:flex md:w-[340px]`}>
+      <aside
+        style={{ "--lista": `${largura}px` } as React.CSSProperties}
+        className={`${telaCelular === "lista" ? "flex" : "hidden"} relative w-full shrink-0 flex-col border-r border-linha ${listaOculta ? "md:hidden" : "md:flex"} md:w-(--lista)`}
+      >
+        {/* Borda arrastável: estica ou encolhe a lista (dois cliques volta ao tamanho normal). */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Arraste para mudar a largura da lista de conversas"
+          title="Arraste para esticar a lista · dois cliques volta ao normal"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            arrasto.current = { x: e.clientX, largura };
+          }}
+          onPointerMove={(e) => {
+            if (arrasto.current) setLargura(limitarLargura(arrasto.current.largura + e.clientX - arrasto.current.x));
+          }}
+          onPointerUp={() => {
+            arrasto.current = null;
+            localStorage.setItem("lumi-lista-largura", String(largura));
+          }}
+          onDoubleClick={() => {
+            setLargura(LARGURA_PADRAO);
+            localStorage.removeItem("lumi-lista-largura");
+          }}
+          className="absolute top-0 -right-1 z-10 hidden h-full w-2 cursor-col-resize touch-none hover:bg-azul/20 active:bg-azul/30 md:block"
+        />
         <div className="flex flex-col gap-3 px-5 pt-6 pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
+            <button type="button" onClick={() => ocultarLista(true)} title="Ocultar a lista de conversas" aria-label="Ocultar a lista de conversas" className="hidden size-8 items-center justify-center rounded-md text-lg text-cinza hover:bg-fundo md:flex">«</button>
+          </div>
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
           <div className="grid grid-cols-2 gap-2">
             <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={`${filtro} ${origem ? "border-azul bg-azul-claro text-azul" : ""}`}>
@@ -536,13 +584,13 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                       )}
                     </span>
                     {(c.origem || !!c.negocio?.tags.length) && (
-                      // Uma linha só: origem + até 2 tags; o resto vira "+N" (passe o mouse para ver todas).
-                      <span className="flex min-w-0 items-center gap-1 overflow-hidden pt-1 text-[11px] leading-4 font-semibold" title={c.negocio?.tags.join(", ") || undefined}>
+                      // Lista estreita: uma linha (até 2 tags + "+N"). Lista esticada: todas as tags, em linhas arrumadas.
+                      <span className={`flex min-w-0 items-center gap-1 pt-1 text-[11px] leading-4 font-semibold ${todasTags ? "flex-wrap" : "overflow-hidden"}`} title={c.negocio?.tags.join(", ") || undefined}>
                         {c.origem && <span className="shrink-0 rounded-full bg-white px-2 py-px whitespace-nowrap text-azul">{c.origem}</span>}
-                        {c.negocio?.tags.slice(0, 2).map((t) => (
+                        {c.negocio?.tags.slice(0, todasTags ? undefined : 2).map((t) => (
                           <Etiqueta key={t} cor={corDaTag(tagsAndamento, t)} className="min-w-0 truncate rounded-full px-2 py-px whitespace-nowrap">{t}</Etiqueta>
                         ))}
-                        {(c.negocio?.tags.length ?? 0) > 2 && (
+                        {!todasTags && (c.negocio?.tags.length ?? 0) > 2 && (
                           <span className="shrink-0 rounded-full bg-fundo px-1.5 py-px text-cinza">+{c.negocio!.tags.length - 2}</span>
                         )}
                       </span>
@@ -585,11 +633,15 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       {/* ===== Conversa ===== */}
       <section className={`${telaCelular === "conversa" ? "flex" : "hidden"} min-w-0 flex-1 flex-col bg-fundo md:flex`}>
         {!aberta ? (
-          <p className="m-auto text-sm text-cinza">Escolha uma conversa na lista.</p>
+          <>
+            {listaOculta && <div className="p-3"><button type="button" onClick={() => ocultarLista(false)} title="Mostrar a lista de conversas" aria-label="Mostrar a lista de conversas" className="hidden size-8 shrink-0 items-center justify-center rounded-md text-lg text-cinza hover:bg-fundo md:flex">»</button></div>}
+            <p className="m-auto text-sm text-cinza">Escolha uma conversa na lista.</p>
+          </>
         ) : (
           <>
             <header className="flex items-center gap-3 border-b border-linha bg-white px-4 py-3 md:px-6 md:py-4">
               <button type="button" onClick={() => setTelaCelular("lista")} aria-label="Voltar para a lista" className="-ml-1 p-1 text-xl text-cinza md:hidden">←</button>
+              {listaOculta && <button type="button" onClick={() => ocultarLista(false)} title="Mostrar a lista de conversas" aria-label="Mostrar a lista de conversas" className="hidden size-8 shrink-0 items-center justify-center rounded-md text-lg text-cinza hover:bg-fundo md:flex">»</button>}
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-azul text-sm font-bold text-white">{iniciais(aberta.nome)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold">{aberta.nome}</p>
