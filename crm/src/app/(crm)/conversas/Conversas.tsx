@@ -97,9 +97,8 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [verArquivadas, setVerArquivadas] = useState(false);
   const [menuDe, setMenuDe] = useState<string | null>(null); // conversa com o menu ⋮ aberto
-  // Computador: a lista da esquerda pode ser esticada (arrastando a borda) ou ocultada. Fica guardado neste navegador.
+  // Computador: a lista da esquerda pode ser esticada arrastando a borda. Fica guardado neste navegador.
   const [largura, setLargura] = useState(LARGURA_PADRAO);
-  const [listaOculta, setListaOculta] = useState(false);
   const arrasto = useRef<{ x: number; largura: number } | null>(null);
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
@@ -156,13 +155,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   useEffect(() => {
     const salva = Number(localStorage.getItem("lumi-lista-largura"));
     if (salva) setLargura(limitarLargura(salva));
-    setListaOculta(localStorage.getItem("lumi-lista-oculta") === "1");
   }, []);
-
-  function ocultarLista(ocultar: boolean) {
-    setListaOculta(ocultar);
-    localStorage.setItem("lumi-lista-oculta", ocultar ? "1" : "0");
-  }
 
   useEffect(() => {
     const t = setInterval(() => setAgora(new Date()), 60000);
@@ -490,7 +483,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       {/* ===== Lista de conversas ===== */}
       <aside
         style={{ "--lista": `${largura}px` } as React.CSSProperties}
-        className={`${telaCelular === "lista" ? "flex" : "hidden"} relative w-full shrink-0 flex-col border-r border-linha ${listaOculta ? "md:hidden" : "md:flex"} md:w-(--lista)`}
+        className={`${telaCelular === "lista" ? "flex" : "hidden"} relative w-full shrink-0 flex-col border-r border-linha md:flex md:w-(--lista)`}
       >
         {/* Borda arrastável: estica ou encolhe a lista (dois cliques volta ao tamanho normal). */}
         <div
@@ -516,10 +509,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
           className="absolute top-0 -right-1 z-10 hidden h-full w-2 cursor-col-resize touch-none hover:bg-azul/20 active:bg-azul/30 md:block"
         />
         <div className="flex flex-col gap-3 px-5 pt-6 pb-4">
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
-            <button type="button" onClick={() => ocultarLista(true)} title="Ocultar a lista de conversas" aria-label="Ocultar a lista de conversas" className="hidden size-8 items-center justify-center rounded-md text-lg text-cinza hover:bg-fundo md:flex">«</button>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
           <div className="grid grid-cols-2 gap-2">
             <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={`${filtro} ${origem ? "border-azul bg-azul-claro text-azul" : ""}`}>
@@ -633,15 +623,11 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       {/* ===== Conversa ===== */}
       <section className={`${telaCelular === "conversa" ? "flex" : "hidden"} min-w-0 flex-1 flex-col bg-fundo md:flex`}>
         {!aberta ? (
-          <>
-            {listaOculta && <div className="p-3"><button type="button" onClick={() => ocultarLista(false)} title="Mostrar a lista de conversas" aria-label="Mostrar a lista de conversas" className="hidden size-8 shrink-0 items-center justify-center rounded-md text-lg text-cinza hover:bg-fundo md:flex">»</button></div>}
-            <p className="m-auto text-sm text-cinza">Escolha uma conversa na lista.</p>
-          </>
+          <p className="m-auto text-sm text-cinza">Escolha uma conversa na lista.</p>
         ) : (
           <>
             <header className="flex items-center gap-3 border-b border-linha bg-white px-4 py-3 md:px-6 md:py-4">
               <button type="button" onClick={() => setTelaCelular("lista")} aria-label="Voltar para a lista" className="-ml-1 p-1 text-xl text-cinza md:hidden">←</button>
-              {listaOculta && <button type="button" onClick={() => ocultarLista(false)} title="Mostrar a lista de conversas" aria-label="Mostrar a lista de conversas" className="hidden size-8 shrink-0 items-center justify-center rounded-md text-lg text-cinza hover:bg-fundo md:flex">»</button>}
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-azul text-sm font-bold text-white">{iniciais(aberta.nome)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold">{aberta.nome}</p>
