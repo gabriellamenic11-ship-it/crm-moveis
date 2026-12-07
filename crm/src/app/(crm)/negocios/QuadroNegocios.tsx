@@ -70,7 +70,7 @@ function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar
       className={`flex cursor-grab flex-col gap-2 rounded-xl border p-3 hover:shadow-md active:cursor-grabbing ${estilo}`}
     >
       <h3 className="text-sm font-semibold">{n.cliente}</h3>
-      {n.valor != null && <p className="text-[15px] font-bold">{formatarReal(n.valor)}</p>}
+      {n.valor != null && <p className={`text-[15px] font-bold ${fase.tipo === "vendido" ? "text-ganho" : ""}`}>{formatarReal(n.valor)}</p>}
       {parado ? (
         <p className="text-xs font-bold text-alerta">Parado há {textoDias(diasDesde(new Date(n.ultimaResposta)))}</p>
       ) : (

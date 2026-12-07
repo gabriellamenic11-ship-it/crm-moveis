@@ -103,7 +103,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <section className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         <div className="flex flex-col gap-2 rounded-xl border border-linha bg-white p-5">
           <p className="text-[13px] text-cinza">Vendas no mês</p>
-          <p className="text-[30px] font-bold tracking-tight">{formatarReal(r.vendasMes)}</p>
+          <p className="text-[30px] font-bold tracking-tight text-ganho">{formatarReal(r.vendasMes)}</p>
           <p className={`text-xs font-semibold ${r.variacao == null ? "text-cinza" : r.variacao >= 0 ? "text-ganho" : "text-perdido"}`}>
             {r.variacao == null ? `${r.vendasQuantidade} venda(s)` : `${r.variacao >= 0 ? "+" : ""}${r.variacao}% vs. mês anterior`}
           </p>
