@@ -121,9 +121,44 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
   const [origem, setOrigem] = useState("");
   const [agencia, setAgencia] = useState("");
   const [criando, setCriando] = useState(false);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExcluir, setErroExcluir] = useState<string | null>(null);
   const visiveis = contatos.filter(
     (c) => combinaBusca(c, busca) && (!origem || c.origem === origem) && (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)),
   );
+  // Só conta os marcados que aparecem na lista (um filtro novo não deixa marcados escondidos para excluir).
+  const selecionados = visiveis.filter((c) => marcados.has(c.id));
+  const todosMarcados = visiveis.length > 0 && selecionados.length === visiveis.length;
+
+  function marcar(id: string) {
+    setMarcados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  }
+
+  async function excluir(lista: Contato[]) {
+    const quem = lista.length === 1 ? `o contato ${lista[0].nome}` : `${lista.length} contatos`;
+    if (!confirm(`Excluir ${quem}? As conversas e os negócios ${lista.length === 1 ? "dele" : "deles"} também são apagados. Os orçamentos continuam salvos. Isso não pode ser desfeito.`)) return;
+    setExcluindo(true);
+    setErroExcluir(null);
+    const apagados: string[] = [];
+    // Em partes de 100: o pedido fica curto, mesmo excluindo centenas de uma vez.
+    for (let i = 0; i < lista.length; i += 100) {
+      const { data, error } = await supabaseNavegador().from("contatos").delete().in("id", lista.slice(i, i + 100).map((c) => c.id)).select("id");
+      if (error) {
+        setErroExcluir("Não foi possível excluir todos os contatos. Tente de novo.");
+        break;
+      }
+      apagados.push(...(data ?? []).map((c) => c.id));
+    }
+    setContatos((atual) => atual.filter((c) => !apagados.includes(c.id)));
+    setMarcados(new Set());
+    setExcluindo(false);
+  }
   const filtro = (ativo: boolean) => `h-[38px] rounded-lg border px-2.5 text-[13px] font-semibold ${ativo ? "border-azul bg-azul-claro text-azul" : "border-linha bg-white"}`;
 
   return (
@@ -170,6 +205,22 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
         </div>
       </header>
 
+      {selecionados.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-azul bg-azul-claro px-4 py-2.5 text-sm">
+          <span className="font-semibold text-azul">{selecionados.length} {selecionados.length === 1 ? "contato selecionado" : "contatos selecionados"}</span>
+          <button type="button" onClick={() => setMarcados(new Set())} className="font-semibold text-cinza">Limpar seleção</button>
+          <button
+            type="button"
+            onClick={() => excluir(selecionados)}
+            disabled={excluindo}
+            className="ml-auto h-[34px] rounded-lg bg-perdido px-3.5 text-[13px] font-semibold text-white disabled:opacity-50"
+          >
+            {excluindo ? "Excluindo…" : "Excluir selecionados"}
+          </button>
+        </div>
+      )}
+      <Erro texto={erroExcluir} />
+
       {contatos.length === 0 ? (
         <p className="text-sm text-cinza">Nenhum contato ainda. Clique em “+ Novo contato” ou crie um negócio em Negócios.</p>
       ) : (
@@ -177,16 +228,29 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
           <table className="w-full text-left text-sm">
             <thead className="bg-fundo text-[11px] font-bold uppercase tracking-wider text-cinza">
               <tr>
+                <th className="w-10 pl-5 pr-0 py-3">
+                  <input
+                    type="checkbox"
+                    checked={todosMarcados}
+                    onChange={() => setMarcados(todosMarcados ? new Set() : new Set(visiveis.map((c) => c.id)))}
+                    aria-label="Selecionar todos os contatos da lista"
+                    className="size-4 accent-azul"
+                  />
+                </th>
                 {["Nome", "WhatsApp", "Origem", ...(agencias.length ? ["Agência"] : []), "Etapa", "Responsável", "Último contato"].map((t) => (
                   <th key={t} className="px-5 py-3 whitespace-nowrap">{t}</th>
                 ))}
+                <th className="w-12"><span className="sr-only">Excluir</span></th>
               </tr>
             </thead>
             <tbody>
               {visiveis.map((c) => {
                 const dias = diasDesde(new Date(c.ultimoContato));
                 return (
-                  <tr key={c.id} className="border-t border-[#f1f3f6]" title={c.observacao || undefined}>
+                  <tr key={c.id} className={`border-t border-[#f1f3f6] ${marcados.has(c.id) ? "bg-azul-claro" : ""}`} title={c.observacao || undefined}>
+                    <td className="pl-5 pr-0 py-3">
+                      <input type="checkbox" checked={marcados.has(c.id)} onChange={() => marcar(c.id)} aria-label={`Selecionar ${c.nome}`} className="size-4 accent-azul" />
+                    </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-2.5">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dce6f2] text-xs font-bold text-marinho">
@@ -201,6 +265,20 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
                     <td className="px-5 py-3 whitespace-nowrap"><CorEtapa c={c} /></td>
                     <td className="px-5 py-3">{c.responsavel ?? <span className="text-cinza">Sem responsável</span>}</td>
                     <td className="px-5 py-3 whitespace-nowrap text-cinza">{dias === 0 ? "Hoje" : `há ${textoDias(dias)}`}</td>
+                    <td className="pr-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => excluir([c])}
+                        disabled={excluindo}
+                        title="Excluir contato"
+                        aria-label={`Excluir ${c.nome}`}
+                        className="rounded-md p-1.5 text-perdido hover:bg-perdido-claro disabled:opacity-50"
+                      >
+                        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                 );
               })}

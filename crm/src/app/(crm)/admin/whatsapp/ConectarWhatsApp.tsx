@@ -27,6 +27,7 @@ const QUALIDADE: Record<string, { texto: string; cor: string }> = {
   GREEN: { texto: "Alta", cor: "text-ganho" },
   YELLOW: { texto: "Média", cor: "text-alerta" },
   RED: { texto: "Baixa", cor: "text-perdido" },
+  UNKNOWN: { texto: "Ainda sem avaliação", cor: "text-cinza" }, // número novo: a Meta avalia depois das primeiras conversas
 };
 
 const telefoneBonito = (t: string) => (t.startsWith("55") && t.length >= 12 ? formatarTelefone(t.slice(2)) : `+${t}`);
