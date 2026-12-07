@@ -26,6 +26,7 @@ export type ContatoConversa = {
   agencia: string | null;
   observacao: string;
   iaPausada: boolean; // alguém da equipe assumiu: a Assistente IA não responde este cliente
+  arquivadaEm: string | null; // arquivada: some da lista até chegar mensagem mais nova que isso
   criadoEm: string;
   ultima: { texto: string; direcao: string; criadaEm: string } | null;
   naoLidas: number; // mensagens do cliente que ninguém da equipe abriu ainda (bolinha na lista)
@@ -91,13 +92,19 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const abertaIdRef = useRef(abertaInicial); // conversa aberta quando a mensagem termina de esperar
   const [agora, setAgora] = useState(() => new Date()); // atualiza o tempo da janela de 24 h a cada minuto
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
+  const [verArquivadas, setVerArquivadas] = useState(false);
+  const [menuDe, setMenuDe] = useState<string | null>(null); // conversa com o menu ⋮ aberto
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
   const origens = [...new Set(contatos.map((c) => c.origem).filter((o): o is string => !!o))].sort();
   const meses = [...new Set(contatos.map((c) => mesDe(atividade(c))))].sort().reverse();
+  // Arquivada até chegar mensagem mais nova que o arquivamento (cliente que volta a falar reaparece sozinho).
+  const estaArquivada = (c: ContatoConversa) => !!c.arquivadaEm && atividade(c) <= c.arquivadaEm;
+  const arquivadas = contatos.filter(estaArquivada).length;
   const visiveis = contatos.filter(
     (c) =>
+      estaArquivada(c) === verArquivadas &&
       combinaBusca(c, busca) &&
       (!origem || c.origem === origem) &&
       (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes),
@@ -166,6 +173,8 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
         .channel("mensagens-lidas")
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: "direcao=eq.entrada" }, ({ new: m }) => {
           if (m.lida_em) setContatos((lista) => lista.map((c) => (c.id === m.contato_id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
+          // Alguém marcou como não lida em outro computador: a bolinha volta aqui também.
+          else if (m.contato_id !== abertaIdRef.current) setContatos((lista) => lista.map((c) => (c.id === m.contato_id && !c.naoLidas ? { ...c, naoLidas: 1 } : c)));
         })
         .subscribe();
     });
@@ -246,6 +255,30 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   function marcarLida(id: string) {
     setContatos((lista) => lista.map((c) => (c.id === id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
     supabaseNavegador().rpc("marcar_conversa_lida", { p_contato: id }).then();
+  }
+
+  // Menu ⋮: volta a bolinha de "nova mensagem" (para quem abriu sem querer e quer ler depois).
+  async function marcarNaoLida(id: string) {
+    setMenuDe(null);
+    const { data, error } = await supabaseNavegador().rpc("marcar_conversa_nao_lida", { p_contato: id });
+    if (error) return setErro("Não foi possível marcar como não lida. Tente de novo.");
+    if (!data) return setErro("Essa conversa ainda não tem mensagem do cliente para marcar como não lida.");
+    // Fecha a conversa, senão ela conta como lida de novo na hora.
+    if (abertaIdRef.current === id) {
+      setAbertaId(null);
+      abertaIdRef.current = null;
+      setTelaCelular("lista");
+    }
+    setContatos((lista) => lista.map((c) => (c.id === id ? { ...c, naoLidas: Math.max(c.naoLidas, 1) } : c)));
+  }
+
+  // Menu ⋮: arquivar tira a conversa da lista (lead perdido, conversa encerrada); desarquivar devolve.
+  async function arquivar(id: string, arquivar: boolean) {
+    setMenuDe(null);
+    const arquivadaEm = arquivar ? new Date().toISOString() : null;
+    const { error } = await supabaseNavegador().from("contatos").update({ arquivada_em: arquivadaEm }).eq("id", id);
+    if (error) return setErro(`Não foi possível ${arquivar ? "arquivar" : "desarquivar"} a conversa. Tente de novo.`);
+    setContatos((lista) => lista.map((c) => (c.id === id ? { ...c, arquivadaEm } : c)));
   }
 
   async function abrir(id: string) {
@@ -468,18 +501,23 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
             </p>
           )}
         </div>
+        {(arquivadas > 0 || verArquivadas) && (
+          <button type="button" onClick={() => setVerArquivadas((v) => !v)} className="flex items-center gap-2 border-y border-linha bg-fundo px-5 py-2.5 text-left text-[13px] font-semibold text-cinza">
+            {verArquivadas ? "← Voltar para as conversas" : `Arquivadas (${arquivadas})`}
+          </button>
+        )}
         <ul className="flex-1 overflow-auto">
           {visiveis.map((c) => {
             const ativa = c.id === abertaId;
             return (
-              <li key={c.id}>
+              <li key={c.id} className="relative">
                 <button
                   type="button"
                   onClick={() => {
                     abrir(c.id);
                     setTelaCelular("conversa");
                   }}
-                  className={`flex w-full gap-3 border-b border-[#f1f3f6] px-5 py-3.5 text-left ${ativa ? "border-l-[3px] border-l-azul bg-azul-claro" : "hover:bg-fundo"}`}
+                  className={`flex w-full gap-3 border-b border-[#f1f3f6] py-3.5 pr-10 pl-5 text-left ${ativa ? "border-l-[3px] border-l-azul bg-azul-claro" : "hover:bg-fundo"}`}
                 >
                   <span className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${ativa ? "bg-azul text-white" : "bg-[#dce6f2] text-marinho"}`}>{iniciais(c.nome)}</span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -505,10 +543,36 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                     )}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setMenuDe(menuDe === c.id ? null : c.id)}
+                  aria-label={`Opções da conversa com ${c.nome}`}
+                  aria-expanded={menuDe === c.id}
+                  className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-lg leading-none text-cinza hover:bg-white"
+                >
+                  ⋮
+                </button>
+                {menuDe === c.id && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setMenuDe(null)} aria-hidden="true" />
+                    <div role="menu" className="absolute top-[calc(50%+16px)] right-2 z-20 flex w-52 flex-col overflow-hidden rounded-lg border border-linha bg-white py-1 text-[13px] shadow-xl">
+                      {!c.naoLidas && (
+                        <button type="button" role="menuitem" onClick={() => marcarNaoLida(c.id)} className="px-3.5 py-2 text-left hover:bg-fundo">Marcar como não lida</button>
+                      )}
+                      <button type="button" role="menuitem" onClick={() => arquivar(c.id, !estaArquivada(c))} className="px-3.5 py-2 text-left hover:bg-fundo">
+                        {estaArquivada(c) ? "Desarquivar conversa" : "Arquivar conversa"}
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             );
           })}
-          {visiveis.length === 0 && <li className="px-5 py-4 text-sm text-cinza">{contatos.length === 0 ? "Nenhum contato ainda. Crie um negócio ou contato primeiro." : "Nenhuma conversa com esses filtros."}</li>}
+          {visiveis.length === 0 && (
+            <li className="px-5 py-4 text-sm text-cinza">
+              {verArquivadas ? "Nenhuma conversa arquivada." : contatos.length === 0 ? "Nenhum contato ainda. Crie um negócio ou contato primeiro." : "Nenhuma conversa com esses filtros."}
+            </li>
+          )}
         </ul>
       </aside>
 
