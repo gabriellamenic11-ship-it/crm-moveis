@@ -49,6 +49,39 @@ async function guardarMidia(supabase: SupabaseClient, mensagemId: string, m: Rec
   if (error) console.error("Erro ao ligar a mídia à mensagem:", error.message);
 }
 
+// Lead que clicou num anúncio "clique para o WhatsApp": guarda título, texto, link e a foto (ou capa do vídeo) do anúncio.
+// A foto é copiada para a pasta privada "anexos", porque o link da Meta expira. Os dados vêm no aviso assinado pela Meta.
+async function guardarAnuncio(supabase: SupabaseClient, mensagemId: string, r: Record<string, any>) {
+  const texto = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const link = texto(r.source_url, 1000);
+  const anuncio: Record<string, string | null> = {
+    titulo: texto(r.headline, 200),
+    texto: texto(r.body, 1500),
+    link: link?.startsWith("https://") ? link : null,
+    tipo: texto(r.source_type, 20), // "ad" (anúncio) ou "post" (publicação impulsionada)
+    midia: texto(r.media_type, 20), // "image" ou "video"
+    imagem: null,
+  };
+  const foto = texto(r.image_url, 2000) ?? texto(r.thumbnail_url, 2000);
+  if (foto?.startsWith("https://")) {
+    try {
+      const { data: msg } = await supabase.from("mensagens").select("loja_id, contato_id").eq("id", mensagemId).single();
+      const resposta = await fetch(foto);
+      const tipo = (resposta.headers.get("content-type") ?? "").split(";")[0].trim();
+      const bytes = resposta.ok && tipo.startsWith("image/") ? new Uint8Array(await resposta.arrayBuffer()) : null;
+      if (msg && bytes && bytes.length <= 5 * 1024 * 1024) {
+        const caminho = `${msg.loja_id}/${msg.contato_id}/anuncio-${crypto.randomUUID()}.${EXTENSOES[tipo] ?? "jpg"}`;
+        const envio = await supabase.storage.from("anexos").upload(caminho, bytes, { contentType: tipo });
+        if (!envio.error) anuncio.imagem = caminho;
+      }
+    } catch (e) {
+      console.error("Não foi possível guardar a foto do anúncio:", String(e)); // o cartão aparece sem foto
+    }
+  }
+  const { error } = await supabase.from("mensagens").update({ anuncio }).eq("id", mensagemId);
+  if (error) console.error("Erro ao guardar o anúncio:", error.message);
+}
+
 // Avisa a equipe (notificação no celular/computador, mesmo com o CRM fechado).
 // Respeita "Ver só os próprios leads": o vendedor só é avisado dos clientes dele ou dos que ainda não têm responsável.
 // soDonos: avisos que só os donos recebem (ex.: visita agendada pela IA).
@@ -313,6 +346,7 @@ Deno.serve(async (req) => {
         if (error) console.error("Erro ao gravar mensagem:", error.message);
         else if (mensagemId) {
           if (NOMES[m.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(mensagemId), m));
+          if (m.referral) EdgeRuntime.waitUntil(guardarAnuncio(supabase, String(mensagemId), m.referral));
           EdgeRuntime.waitUntil(avisarEquipe(supabase, String(mensagemId)));
           // Assistente de IA (se a loja ligou): responde depois de alguns segundos.
           EdgeRuntime.waitUntil(responderComIA(supabase, String(mensagemId), (...a) => enviarAviso(supabase, ...a)));

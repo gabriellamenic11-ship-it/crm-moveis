@@ -12,6 +12,7 @@ import { corDaTag, extensao, type Fase, type Membro, type Tag } from "@/lib/tipo
 import EscolherTags from "@/components/EscolherTags";
 import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
 import Anexo from "./Anexo";
+import CartaoAnuncio from "./CartaoAnuncio";
 import Emojis from "./Emojis";
 import EscolherModelo from "./EscolherModelo";
 import GravarAudio from "./GravarAudio";
@@ -207,7 +208,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       canal = supabase
         .channel(`status-${abertaId}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
-          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null } : x)));
+          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio } : x)));
         })
         // Resposta da Assistente IA ou mensagem mandada pelo celular (coexistência): aparece na hora.
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
@@ -678,6 +679,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                   <div key={m.id} className="flex flex-col gap-3">
                     {novoDia && <span className="self-center rounded-full bg-linha px-2.5 py-0.5 text-[11px] font-semibold text-cinza">{formatarData(new Date(m.criadaEm))}</span>}
                     <div className={`flex max-w-[460px] flex-col gap-1 ${minha ? "self-end items-end" : "self-start"}`}>
+                      {m.anuncio && <CartaoAnuncio anuncio={m.anuncio} />}
                       <div
                         className={`rounded-xl px-3.5 py-2.5 text-sm leading-5 whitespace-pre-wrap ${
                           m.tipo !== "texto" && m.tipo !== "arquivo" ? "border-l-4 border-l-white/60" : ""

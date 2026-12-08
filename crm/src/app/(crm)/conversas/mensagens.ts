@@ -14,14 +14,16 @@ export type Mensagem = {
   // Arquivo enviado na conversa (imagem, vídeo, PDF…), guardado na pasta privada "anexos".
   anexo: { caminho: string; nome: string; tipo: string } | null;
   pelaIa: boolean; // escrita pela Assistente IA (selo "IA")
+  // Lead que veio de anúncio do Facebook/Instagram: dados do anúncio (o servidor preenche).
+  anuncio: { titulo: string | null; texto: string | null; link: string | null; tipo: string | null; midia: string | null; imagem: string | null } | null;
 };
 
-export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, anuncio, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
 
 export function paraMensagem(m: {
   id: string; direcao: string; tipo: string; texto: string; status: string; erro?: string | null; criada_em: string; orcamento_id: string | null;
   anexo?: string | null; anexo_nome?: string | null; anexo_tipo?: string | null;
-  catalogo?: unknown; pela_ia?: boolean | null;
+  catalogo?: unknown; pela_ia?: boolean | null; anuncio?: unknown;
 }): Mensagem {
   return {
     id: m.id,
@@ -36,5 +38,6 @@ export function paraMensagem(m: {
     catalogo: (m.catalogo as Mensagem["catalogo"]) ?? null,
     anexo: m.anexo ? { caminho: m.anexo, nome: m.anexo_nome ?? "arquivo", tipo: m.anexo_tipo ?? "" } : null,
     pelaIa: !!m.pela_ia,
+    anuncio: (m.anuncio as Mensagem["anuncio"]) ?? null,
   };
 }
