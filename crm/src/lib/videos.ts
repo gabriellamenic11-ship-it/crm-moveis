@@ -7,20 +7,27 @@ const ALVO_BYTES = 14.5 * 1024 * 1024; // folga para o cabeçalho do arquivo
 const AUDIO_BPS = 96_000;
 const MAIOR_LADO = 1280; // 720p
 
-/** O vídeo precisa ser preparado? (grande demais ou fora do formato MP4) */
+/** Todo vídeo passa por prepararVideo (ele devolve o próprio arquivo quando já está no formato do WhatsApp). */
 export function precisaPrepararVideo(arquivo: File) {
-  return arquivo.type.startsWith("video/") && (arquivo.size > LIMITE || arquivo.type !== "video/mp4");
+  return arquivo.type.startsWith("video/");
 }
 
-/** Converte para MP4 menor. `aoProgredir` recebe de 0 a 1. Lança erro com mensagem pronta para mostrar. */
+/**
+ * Deixa o vídeo no formato que o WhatsApp aceita: MP4 com vídeo H.264 e som AAC, até 16 MB.
+ * Celulares novos gravam em H.265 (HEVC), que o WhatsApp recusa (erro 131053), então esses são convertidos.
+ * `aoProgredir` recebe de 0 a 1. Lança erro com mensagem pronta para mostrar.
+ */
 export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number) => void): Promise<File> {
   const mb = await import("mediabunny");
-  if (!(await mb.canEncodeVideo("avc")) || !(await mb.canEncodeAudio("aac"))) {
-    throw new Error("Este navegador não consegue converter vídeos. Use o Chrome ou o Edge atualizados.");
-  }
-
   const input = new mb.Input({ source: new mb.BlobSource(arquivo), formats: mb.ALL_FORMATS });
   try {
+    const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
+    const formatoCerto = arquivo.type === "video/mp4" && video?.codec === "avc" && (!audio || audio.codec === "aac");
+    if (formatoCerto && arquivo.size <= LIMITE) return arquivo; // já serve: envia como está
+
+    if (!(await mb.canEncodeVideo("avc")) || !(await mb.canEncodeAudio("aac"))) {
+      throw new Error("Este navegador não consegue converter vídeos. Use o Chrome ou o Edge atualizados.");
+    }
     const duracao = await input.computeDuration();
     if (!duracao) throw new Error("Não foi possível ler este vídeo.");
     // Divide o tamanho que cabe pela duração: vídeo curto fica com boa qualidade; longo demais não cabe.
