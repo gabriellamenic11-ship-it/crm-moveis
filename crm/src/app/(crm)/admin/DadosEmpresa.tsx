@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
 import { cnpjValido, formatarCnpj, soDigitos } from "@/lib/regras";
+import { reduzirFoto } from "@/lib/fotos";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { urlFoto } from "@/lib/tipos";
 
@@ -47,8 +48,9 @@ export default function DadosEmpresa({ empresasIniciais, logoInicial, lojaId, so
   }
 
   // Logo da loja (aparece no orçamento em PDF). Envia o arquivo novo, salva na loja e só então apaga o antigo.
-  async function trocarLogo(arquivo: File | null) {
-    if (arquivo && !["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) return setErro("A logo precisa ser JPG, PNG ou WEBP.");
+  async function trocarLogo(escolhida: File | null) {
+    if (escolhida && !["image/jpeg", "image/png", "image/webp"].includes(escolhida.type)) return setErro("A logo precisa ser JPG, PNG ou WEBP.");
+    const arquivo = escolhida && (await reduzirFoto(escolhida, 1.8 * 1024 * 1024, 1200)); // logo grande é diminuída sozinha
     if (arquivo && arquivo.size > MAX_LOGO) return setErro("A logo pode ter no máximo 2 MB.");
     setEnviandoLogo(true);
     setErro(null);
@@ -115,7 +117,7 @@ export default function DadosEmpresa({ empresasIniciais, logoInicial, lojaId, so
         )}
         <div className="flex flex-1 flex-col gap-1">
           <p className="text-sm font-semibold">Logo da loja</p>
-          <p className="text-xs text-cinza">Aparece no orçamento em PDF, antes do nome da loja. JPG, PNG ou WEBP, até 2 MB.</p>
+          <p className="text-xs text-cinza">Aparece no orçamento em PDF, antes do nome da loja. JPG, PNG ou WEBP. Imagens grandes são diminuídas sozinhas.</p>
           {souDono && (
             <div className="flex items-center gap-3">
               <label className={`cursor-pointer text-xs font-semibold text-azul hover:underline ${enviandoLogo ? "pointer-events-none opacity-50" : ""}`}>

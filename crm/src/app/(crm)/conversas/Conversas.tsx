@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias, iniciais } from "@/lib/regras";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
+import { reduzirFoto } from "@/lib/fotos";
 import { prepararTempoReal, supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
 import { corDaTag, extensao, type Fase, type Membro, type Tag } from "@/lib/tipos";
@@ -1137,22 +1138,4 @@ function Miniatura({ arquivo }: { arquivo: File }) {
   }, [arquivo]);
   // eslint-disable-next-line @next/next/no-img-element -- prévia local do arquivo (blob:), antes de enviar
   return url ? <img src={url} alt="" className="size-full object-cover" /> : null;
-}
-
-// Foto acima de 4,5 MB (ou muito grande) é diminuída para JPEG antes de enviar: o WhatsApp recusa foto acima de 5 MB.
-async function reduzirFoto(arquivo: File): Promise<File> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type) || arquivo.size <= 4.5 * 1024 * 1024) return arquivo;
-  try {
-    const imagem = await createImageBitmap(arquivo);
-    const escala = Math.min(1, 2560 / Math.max(imagem.width, imagem.height));
-    const tela = document.createElement("canvas");
-    tela.width = Math.round(imagem.width * escala);
-    tela.height = Math.round(imagem.height * escala);
-    tela.getContext("2d")?.drawImage(imagem, 0, 0, tela.width, tela.height);
-    const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, "image/jpeg", 0.85));
-    if (!blob) return arquivo;
-    return new File([blob], arquivo.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
-  } catch {
-    return arquivo; // se o navegador não conseguir, envia como está
-  }
 }

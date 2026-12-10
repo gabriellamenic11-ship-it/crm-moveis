@@ -6,6 +6,7 @@ import Campo, { BotaoPrincipal, CampoValor, Erro } from "@/components/Campo";
 import Gaveta from "@/components/Gaveta";
 import SeletorCategoria from "@/components/SeletorCategoria";
 import { formatarReal, lerValor, valorParaCampo } from "@/lib/regras";
+import { reduzirFoto } from "@/lib/fotos";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { AMBIENTES, type Categoria, type TipoProduto } from "@/lib/tipos";
 
@@ -60,11 +61,12 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
   const previa = useMemo(() => (novaFoto ? URL.createObjectURL(novaFoto) : null), [novaFoto]);
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
 
-  function escolherFoto(f: File | undefined) {
+  async function escolherFoto(escolhida: File | undefined) {
     setErro(null);
-    if (!f) return;
-    if (!TIPOS_FOTO.includes(f.type)) return setErro("A foto precisa ser JPG, PNG ou WEBP.");
-    if (f.size > MAX_FOTO) return setErro("A foto passa de 5 MB. Use uma foto menor.");
+    if (!escolhida) return;
+    if (!TIPOS_FOTO.includes(escolhida.type)) return setErro("A foto precisa ser JPG, PNG ou WEBP.");
+    const f = await reduzirFoto(escolhida); // foto grande é diminuída aqui mesmo, com boa qualidade
+    if (f.size > MAX_FOTO) return setErro("Não foi possível diminuir essa foto para 5 MB. Tente outra.");
     setNovaFoto(f);
   }
 
@@ -158,7 +160,7 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
                 Remover foto
               </button>
             )}
-            <span className="text-xs text-cinza">JPG, PNG ou WEBP, até 5 MB</span>
+            <span className="text-xs text-cinza">JPG, PNG ou WEBP. Fotos grandes são diminuídas sozinhas</span>
           </div>
         </div>
         <Campo rotulo="Nome *" name="nome" required maxLength={150} defaultValue={produto?.nome} autoFocus={!produto} />
