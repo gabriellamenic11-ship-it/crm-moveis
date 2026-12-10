@@ -22,6 +22,7 @@ import { CAMPOS_CONTATO, paraContato } from "./contatos";
 export type ContatoConversa = {
   id: string;
   nome: string;
+  nomeWhatsapp: string | null; // nome que o cliente colocou no perfil do WhatsApp
   telefone: string;
   origem: string | null;
   agencia: string | null;
@@ -437,6 +438,14 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
     const { error } = await supabaseNavegador().from("contatos").update({ ia_pausada: pausar }).eq("id", aberta.id);
     if (error) return setErro("Não foi possível mudar a assistente nesta conversa. Tente de novo.");
     setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, iaPausada: pausar } : c)));
+  }
+
+  // Nome do contato no CRM (a loja pode trocar o nome do perfil do WhatsApp por um mais claro).
+  async function renomear(nome: string) {
+    if (!aberta || !nome || nome === aberta.nome) return;
+    const { error } = await supabaseNavegador().from("contatos").update({ nome }).eq("id", aberta.id);
+    if (error) return setErro("Não foi possível salvar o nome. Tente de novo.");
+    setContatos((lista) => lista.map((c) => (c.id === aberta.id ? { ...c, nome } : c)));
   }
 
   // Origem do lead (ex.: contato que veio do celular sem origem): salva no contato e vale também no Negócios.
@@ -915,6 +924,24 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
           )}
           <div className="flex flex-col gap-1 text-[13px]">
             <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Dados</p>
+            <label className="flex flex-col gap-1">
+              <span className="text-cinza">Nome</span>
+              <input
+                key={`${aberta.id}-${aberta.nome}`}
+                defaultValue={aberta.nome}
+                onBlur={(e) => {
+                  const nome = e.target.value.trim();
+                  if (!nome) e.target.value = aberta.nome; // nome vazio não salva
+                  else renomear(nome);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                maxLength={120}
+                className="h-8 rounded-md border border-linha bg-white px-2 text-[13px] font-semibold"
+              />
+              <span className="text-xs text-cinza">
+                No WhatsApp: {aberta.nomeWhatsapp ? <span className="font-semibold text-texto">{aberta.nomeWhatsapp}</span> : "aparece na próxima mensagem do cliente"}
+              </span>
+            </label>
             <label className="flex items-center justify-between gap-2">
               <span className="text-cinza">Origem</span>
               <select

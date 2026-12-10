@@ -3,13 +3,13 @@ import type { ContatoConversa } from "./Conversas";
 // Como ler um contato da conversa no banco (com o negócio e a última mensagem), usado na carga da página
 // e quando chega mensagem de um cliente novo (a lista se atualiza sozinha, sem F5).
 export const CAMPOS_CONTATO =
-  "id, nome, telefone, origem, agencia, observacao, ia_pausada, arquivada_em, criado_em, " +
+  "id, nome, nome_whatsapp, telefone, origem, agencia, observacao, ia_pausada, arquivada_em, criado_em, " +
   "negocios(id, fase_id, valor, vendedor_id, tags, ultima_resposta, criado_em), " +
   "mensagens(texto, direcao, criada_em)";
 
 // shortcut: o tipo dos dados embutidos não é inferido pelo cliente sem os tipos gerados do banco.
 type Linha = {
-  id: string; nome: string; telefone: string; origem: string | null; agencia: string | null; observacao: string; ia_pausada: boolean; arquivada_em: string | null; criado_em: string;
+  id: string; nome: string; nome_whatsapp: string | null; telefone: string; origem: string | null; agencia: string | null; observacao: string; ia_pausada: boolean; arquivada_em: string | null; criado_em: string;
   negocios: { id: string; fase_id: string; valor: number | null; vendedor_id: string | null; tags: string[]; ultima_resposta: string; criado_em: string }[];
   mensagens: { texto: string; direcao: string; criada_em: string }[];
 };
@@ -22,6 +22,7 @@ export function paraContato(linha: unknown): ContatoConversa {
   return {
     id: c.id,
     nome: c.nome,
+    nomeWhatsapp: c.nome_whatsapp,
     telefone: c.telefone,
     origem: c.origem,
     agencia: c.agencia,
