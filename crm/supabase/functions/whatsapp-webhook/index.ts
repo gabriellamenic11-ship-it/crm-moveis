@@ -181,6 +181,35 @@ async function sincronizarContatos(supabase: SupabaseClient, numeroDaLoja: strin
   }
 }
 
+// Mensagem editada ou apagada pelo cliente. Devolve true se achou e atualizou a original.
+function textoEditado(m: Record<string, any>): string {
+  const nova = m.edit?.message ?? m.edit ?? {};
+  const texto = nova.type ? textoDaMensagem(nova) : String(nova.text?.body ?? nova.body ?? "");
+  return texto.trim();
+}
+
+async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: string, m: Record<string, any>): Promise<boolean> {
+  const original = String(m[m.type]?.original_message_id ?? m.context?.id ?? "");
+  if (!original) {
+    console.log("Edição/remoção sem mensagem original:", JSON.stringify(m).slice(0, 500));
+    return false;
+  }
+  const { data: numero } = await supabase.from("whatsapp_numeros").select("loja_id").eq("phone_number_id", numeroDaLoja).maybeSingle();
+  if (!numero) return false;
+  const texto = m.type === "revoke" ? "[O cliente apagou esta mensagem]" : textoEditado(m);
+  if (!texto) {
+    console.log("Edição sem texto reconhecido:", JSON.stringify(m).slice(0, 500));
+    return false;
+  }
+  const { data } = await supabase
+    .from("mensagens")
+    .update({ texto: m.type === "edit" ? `${texto} (editada)`.slice(0, 4000) : texto })
+    .eq("loja_id", numero.loja_id)
+    .eq("wamid", original)
+    .select("id");
+  return (data?.length ?? 0) > 0;
+}
+
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
 function textoDaMensagem(m: Record<string, any>): string {
   switch (m.type) {
@@ -198,6 +227,11 @@ function textoDaMensagem(m: Record<string, any>): string {
     case "order": return "[Pedido pelo catálogo do WhatsApp]";
     case "system": return `[Aviso do WhatsApp] ${m.system?.body ?? ""}`.trim();
     case "request_welcome": return "[O cliente abriu a conversa]";
+    case "edit": {
+      const texto = textoEditado(m);
+      return texto ? `[Mensagem editada] ${texto}` : "[O cliente editou uma mensagem. Veja no celular.]";
+    }
+    case "revoke": return "[O cliente apagou uma mensagem]";
     case "errors":
       // Mensagem que a Meta não conseguiu trazer (comum no histórico: apagada, muito antiga ou de tipo não suportado).
       return "[Mensagem que o WhatsApp não conseguiu trazer para o CRM. Veja no celular.]";
@@ -336,6 +370,8 @@ Deno.serve(async (req) => {
       if (mudanca.field !== "messages" || !numeroDaLoja) continue;
 
       for (const m of valor.messages ?? []) {
+        // Cliente editou ou apagou uma mensagem: atualiza a mensagem original na conversa (se ela estiver no CRM).
+        if ((m.type === "edit" || m.type === "revoke") && (await corrigirMensagemOriginal(supabase, numeroDaLoja, m))) continue;
         const contato = (valor.contacts ?? []).find((c: Record<string, any>) => c.wa_id === m.from);
         const { data: mensagemId, error } = await supabase.rpc("receber_mensagem_whatsapp", {
           p_phone_number_id: numeroDaLoja,

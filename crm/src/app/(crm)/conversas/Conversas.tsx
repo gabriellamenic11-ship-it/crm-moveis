@@ -208,7 +208,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
       canal = supabase
         .channel(`status-${abertaId}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
-          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio } : x)));
+          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, texto: m.texto ?? x.texto, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio } : x)));
         })
         // Resposta da Assistente IA ou mensagem mandada pelo celular (coexistência): aparece na hora.
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
