@@ -34,6 +34,7 @@ export const ESTOQUE_BAIXO = 2; // até 2 unidades aparece em laranja
 
 type Comum = {
   lojaId: string;
+  admin: boolean; // vendedor só vê; dono e gerente cadastram
   categorias: Categoria[];
   tipos: TipoProduto[];
   nomeCategoria: (categoriaId: string, tipoId: string) => string;
@@ -256,9 +257,11 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
           <input type="checkbox" checked={soBaixo} onChange={(e) => setSoBaixo(e.target.checked)} />
           Estoque baixo
         </label>
-        <button type="button" onClick={() => setAberto("novo")} className="ml-auto h-[38px] rounded-lg bg-azul px-4 text-sm font-semibold text-white">
-          + Novo produto
-        </button>
+        {comum.admin && (
+          <button type="button" onClick={() => setAberto("novo")} className="ml-auto h-[38px] rounded-lg bg-azul px-4 text-sm font-semibold text-white">
+            + Novo produto
+          </button>
+        )}
       </div>
 
       {filtrando && (
@@ -271,7 +274,7 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
       )}
 
       {produtos.length === 0 ? (
-        <p className="text-sm text-cinza">Nenhum produto cadastrado ainda. Clique em “+ Novo produto”.</p>
+        <p className="text-sm text-cinza">Nenhum produto cadastrado ainda.{comum.admin ? " Clique em “+ Novo produto”." : " O dono ou o gerente cadastram os produtos."}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-linha bg-white">
           <table className="w-full text-left text-sm">
@@ -284,7 +287,7 @@ export default function Produtos({ produtosIniciais, ...comum }: Comum & { produ
             </thead>
             <tbody>
               {visiveis.map((p) => (
-                <tr key={p.id} onClick={() => setAberto(p)} className="cursor-pointer border-t border-[#f1f3f6] hover:bg-fundo">
+                <tr key={p.id} onClick={() => comum.admin && setAberto(p)} className={`${comum.admin ? "cursor-pointer" : ""} border-t border-[#f1f3f6] hover:bg-fundo`}>
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <FotoProduto caminho={p.foto || null} nome={p.nome} />

@@ -224,6 +224,28 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FALHOU: o vendedor C mudou a cor das tags sem permissão'; end if;
 
+  -- Catálogo: o vendedor vê os produtos e os catálogos, mas não cadastra, altera nem apaga.
+  select count(*) into n from public.produtos where id = produto_a;
+  if n <> 1 then raise exception 'FALHOU: o vendedor C não vê o catálogo da loja'; end if;
+  select count(*) into n from public.catalogos_fornecedor where loja_id = loja_a;
+  if n <> 1 then raise exception 'FALHOU: o vendedor C não vê os catálogos de fornecedor'; end if;
+  begin
+    insert into public.produtos (loja_id, nome, sku, preco) values (loja_a, 'Produto do C', 'C-1', 1);
+    raise exception 'FALHOU: o vendedor C cadastrou produto no catálogo';
+  exception when insufficient_privilege then null;
+  end;
+  update public.produtos set preco = 1 where id = produto_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C mudou o preço de um produto'; end if;
+  delete from public.catalogos_fornecedor where loja_id = loja_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: o vendedor C apagou um catálogo de fornecedor'; end if;
+  begin
+    insert into public.categorias (loja_id, nome) values (loja_a, 'Categoria do C');
+    raise exception 'FALHOU: o vendedor C criou categoria no catálogo';
+  exception when insufficient_privilege then null;
+  end;
+
   -- "Ver só os próprios leads": lead sem responsável ou sem negócio só aparece depois que o dono distribui.
   select count(*) into n from public.contatos where telefone in ('11900000012', '11900000013');
   if n <> 0 then raise exception 'FALHOU: o vendedor C viu % lead(s) que ninguém distribuiu para ele', n; end if;

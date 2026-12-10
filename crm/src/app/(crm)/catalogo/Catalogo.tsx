@@ -7,6 +7,7 @@ import Produtos, { type Produto } from "./Produtos";
 
 type Props = {
   lojaId: string;
+  admin: boolean; // dono ou gerente: só eles cadastram, alteram e apagam
   usuarioId: string;
   lojaNome: string;
   categoriasIniciais: Categoria[];
@@ -30,6 +31,7 @@ export default function Catalogo(props: Props) {
 
   const comum = {
     lojaId: props.lojaId,
+    admin: props.admin,
     categorias,
     tipos,
     nomeCategoria,

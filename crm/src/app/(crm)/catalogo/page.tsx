@@ -36,6 +36,7 @@ export default async function CatalogoPage() {
   return (
     <Catalogo
       lojaId={loja.lojaId}
+      admin={loja.admin}
       usuarioId={loja.usuarioId}
       lojaNome={loja.lojaNome}
       categoriasIniciais={categorias.data as Categoria[]}

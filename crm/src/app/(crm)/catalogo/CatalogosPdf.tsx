@@ -30,6 +30,7 @@ const tamanho = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 10
 
 type Comum = {
   lojaId: string;
+  admin: boolean; // vendedor só vê; dono e gerente cadastram
   categorias: Categoria[];
   tipos: TipoProduto[];
   nomeCategoria: (categoriaId: string, tipoId: string) => string;
@@ -240,15 +241,17 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
           <option value="">Todas as categorias</option>
           {comum.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </select>
-        <button type="button" onClick={() => setSubindo(true)} className="ml-auto h-[38px] rounded-lg bg-azul px-4 text-sm font-semibold text-white">
-          + Subir catálogo
-        </button>
+        {comum.admin && (
+          <button type="button" onClick={() => setSubindo(true)} className="ml-auto h-[38px] rounded-lg bg-azul px-4 text-sm font-semibold text-white">
+            + Subir catálogo
+          </button>
+        )}
       </div>
 
       <Erro texto={erro} />
 
       {pdfs.length === 0 ? (
-        <p className="text-sm text-cinza">Nenhum catálogo ainda. Suba os catálogos dos fornecedores (PDF, imagem, Word, Excel ou PowerPoint) para encontrar tudo num lugar só.</p>
+        <p className="text-sm text-cinza">Nenhum catálogo ainda.{" "}{comum.admin ? "Suba os catálogos dos fornecedores (PDF, imagem, Word, Excel ou PowerPoint) para encontrar tudo num lugar só." : "O dono ou o gerente sobem os catálogos dos fornecedores."}</p>
       ) : (
         <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
           {visiveis.map((p) => (
@@ -268,7 +271,7 @@ export default function CatalogosPdf({ pdfsIniciais, contatos, usuarioId, lojaNo
               <div className="mt-auto flex gap-2">
                 <button type="button" onClick={() => abrir(p)} className="h-9 flex-1 rounded-lg border border-linha text-[13px] font-semibold">Abrir</button>
                 <button type="button" onClick={() => setEnviando(p)} className="h-9 flex-[1.4] rounded-lg bg-azul text-[13px] font-semibold text-white">Enviar ao cliente</button>
-                <button type="button" onClick={() => apagar(p)} aria-label={`Apagar ${p.titulo}`} className="h-9 rounded-lg px-2 text-[13px] font-semibold text-perdido">Apagar</button>
+                {comum.admin && <button type="button" onClick={() => apagar(p)} aria-label={`Apagar ${p.titulo}`} className="h-9 rounded-lg px-2 text-[13px] font-semibold text-perdido">Apagar</button>}
               </div>
             </li>
           ))}
