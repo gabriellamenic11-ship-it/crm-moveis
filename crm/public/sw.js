@@ -11,6 +11,8 @@ self.addEventListener("push", (evento) => {
     self.registration.showNotification(aviso.titulo || "Nova mensagem de lead", {
       body: aviso.corpo || "",
       tag: aviso.tag || "lumi-crm", // o mesmo cliente não empilha vários avisos
+      renotify: true, // mas toca e vibra de novo a cada mensagem nova dele
+      vibrate: [200, 100, 200],
       icon: "/icon.svg",
       badge: "/icon.svg",
       data: { url: aviso.url || "/conversas" },

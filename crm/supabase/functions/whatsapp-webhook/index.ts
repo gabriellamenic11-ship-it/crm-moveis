@@ -113,7 +113,7 @@ async function enviarAviso(supabase: SupabaseClient, lojaId: string, contatoId: 
   await Promise.all(
     (aparelhos ?? []).filter((a) => avisados.has(a.usuario_id)).map(async (a) => {
       try {
-        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, aviso, { TTL: 3600 });
+        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, aviso, { TTL: 3600, urgency: "high" }); // "high": o Android entrega na hora, mesmo com a tela apagada
       } catch (e) {
         const codigo = (e as { statusCode?: number }).statusCode;
         // Aparelho que desinstalou ou bloqueou: tira da lista.
