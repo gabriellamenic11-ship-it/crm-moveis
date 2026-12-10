@@ -95,6 +95,8 @@ function FormContato({ lojaId, origens, agencias, contato, aoSalvar, aoFechar }:
   );
 }
 
+const POR_PAGINA = 500; // mostrar milhares de linhas de uma vez deixa a tela lenta
+
 type Props = { contatosIniciais: Contato[]; origens: Tag[]; agencias: Tag[]; lojaId: string; lojaNome: string; podeExportar: boolean };
 
 // Célula da planilha: entre aspas, e sem deixar começar com = + - @ (o Excel trataria como fórmula).
@@ -131,15 +133,19 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
   const [agencia, setAgencia] = useState("");
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<Contato | null>(null);
+  const [pagina, setPagina] = useState(0);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState(false);
   const [erroExcluir, setErroExcluir] = useState<string | null>(null);
   const visiveis = contatos.filter(
     (c) => combinaBusca(c, busca) && (!origem || c.origem === origem) && (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)),
   );
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas - 1);
+  const mostrados = visiveis.slice(paginaAtual * POR_PAGINA, (paginaAtual + 1) * POR_PAGINA);
   // Só conta os marcados que aparecem na lista (um filtro novo não deixa marcados escondidos para excluir).
   const selecionados = visiveis.filter((c) => marcados.has(c.id));
-  const todosMarcados = visiveis.length > 0 && selecionados.length === visiveis.length;
+  const todosMarcados = mostrados.length > 0 && mostrados.every((c) => marcados.has(c.id));
 
   function marcar(id: string) {
     setMarcados((atual) => {
@@ -182,17 +188,17 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
           <input
             type="search"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => { setBusca(e.target.value); setPagina(0); }}
             placeholder="Buscar por nome ou telefone…"
             aria-label="Buscar contato por nome ou telefone"
             className="h-[38px] w-full rounded-lg sm:w-72 border border-linha bg-white px-3 text-sm outline-azul"
           />
-          <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={filtro(!!origem)}>
+          <select value={origem} onChange={(e) => { setOrigem(e.target.value); setPagina(0); }} aria-label="Filtrar por origem" className={filtro(!!origem)}>
             <option value="">Origem: todas</option>
             {origens.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
           </select>
           {agencias.length > 0 && (
-            <select value={agencia} onChange={(e) => setAgencia(e.target.value)} aria-label="Filtrar por agência" className={filtro(!!agencia)}>
+            <select value={agencia} onChange={(e) => { setAgencia(e.target.value); setPagina(0); }} aria-label="Filtrar por agência" className={filtro(!!agencia)}>
               <option value="">Agência: todas</option>
               {agencias.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
               <option value="-">Sem agência</option>
@@ -242,8 +248,8 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
                   <input
                     type="checkbox"
                     checked={todosMarcados}
-                    onChange={() => setMarcados(todosMarcados ? new Set() : new Set(visiveis.map((c) => c.id)))}
-                    aria-label="Selecionar todos os contatos da lista"
+                    onChange={() => setMarcados(todosMarcados ? new Set() : new Set(mostrados.map((c) => c.id)))}
+                    aria-label="Selecionar todos os contatos desta página"
                     className="size-4 accent-azul"
                   />
                 </th>
@@ -254,7 +260,7 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
               </tr>
             </thead>
             <tbody>
-              {visiveis.map((c) => {
+              {mostrados.map((c) => {
                 const dias = diasDesde(new Date(c.ultimoContato));
                 return (
                   <tr key={c.id} className={`border-t border-[#f1f3f6] ${marcados.has(c.id) ? "bg-azul-claro" : ""}`} title={c.observacao || undefined}>
@@ -308,6 +314,22 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
             </tbody>
           </table>
           {visiveis.length === 0 && <p className="px-5 py-4 text-sm text-cinza">Nenhum contato encontrado com esses filtros.</p>}
+          {totalPaginas > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linha px-5 py-3 text-sm">
+              <span className="text-cinza">
+                Mostrando {paginaAtual * POR_PAGINA + 1}–{paginaAtual * POR_PAGINA + mostrados.length} de {visiveis.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setPagina(paginaAtual - 1)} disabled={paginaAtual === 0} className="h-[34px] rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">
+                  ‹ Anterior
+                </button>
+                <span className="text-[13px] text-cinza">Página {paginaAtual + 1} de {totalPaginas}</span>
+                <button type="button" onClick={() => setPagina(paginaAtual + 1)} disabled={paginaAtual >= totalPaginas - 1} className="h-[34px] rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">
+                  Próxima ›
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
