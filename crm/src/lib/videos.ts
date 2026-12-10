@@ -1,0 +1,60 @@
+// Prepara vídeos para o WhatsApp no próprio navegador: converte para MP4 (o único que toca na conversa)
+// e diminui para caber em 16 MB, com qualidade parecida com a do próprio WhatsApp (até 720p).
+// Usa o Mediabunny (https://mediabunny.dev, MPL-2.0); só é carregado quando há vídeo para preparar.
+
+const LIMITE = 16 * 1024 * 1024;
+const ALVO_BYTES = 14.5 * 1024 * 1024; // folga para o cabeçalho do arquivo
+const AUDIO_BPS = 96_000;
+const MAIOR_LADO = 1280; // 720p
+
+/** O vídeo precisa ser preparado? (grande demais ou fora do formato MP4) */
+export function precisaPrepararVideo(arquivo: File) {
+  return arquivo.type.startsWith("video/") && (arquivo.size > LIMITE || arquivo.type !== "video/mp4");
+}
+
+/** Converte para MP4 menor. `aoProgredir` recebe de 0 a 1. Lança erro com mensagem pronta para mostrar. */
+export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number) => void): Promise<File> {
+  const mb = await import("mediabunny");
+  if (!(await mb.canEncodeVideo("avc")) || !(await mb.canEncodeAudio("aac"))) {
+    throw new Error("Este navegador não consegue converter vídeos. Use o Chrome ou o Edge atualizados.");
+  }
+
+  const input = new mb.Input({ source: new mb.BlobSource(arquivo), formats: mb.ALL_FORMATS });
+  try {
+    const duracao = await input.computeDuration();
+    if (!duracao) throw new Error("Não foi possível ler este vídeo.");
+    // Divide o tamanho que cabe pela duração: vídeo curto fica com boa qualidade; longo demais não cabe.
+    const videoBps = Math.min(2_500_000, Math.floor((ALVO_BYTES * 8) / duracao - AUDIO_BPS));
+    if (videoBps < 350_000) {
+      throw new Error(`O vídeo é longo demais para o WhatsApp (${Math.round(duracao)} s). Envie um trecho de até uns 3 minutos.`);
+    }
+
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+    const conversao = await mb.Conversion.init({
+      input,
+      output,
+      tracks: "primary",
+      video: (faixa) => {
+        const escala = Math.min(1, MAIOR_LADO / Math.max(faixa.displayWidth, faixa.displayHeight));
+        // Lados em número par: exigência do formato de vídeo do WhatsApp (H.264).
+        const par = (n: number) => Math.max(2, Math.round((n * escala) / 2) * 2);
+        return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: new mb.Quality(videoBps), forceTranscode: true };
+      },
+      audio: { codec: "aac", quality: new mb.Quality(AUDIO_BPS), forceTranscode: true },
+      showWarnings: false,
+    });
+    if (!conversao.isValid) throw new Error("Não foi possível converter este vídeo.");
+    conversao.onProgress = (p) => aoProgredir(p);
+    await conversao.execute();
+
+    const dados = output.target.buffer;
+    if (!dados) throw new Error("Não foi possível converter este vídeo.");
+    if (dados.byteLength > LIMITE) throw new Error("Mesmo diminuído, o vídeo passou de 16 MB. Envie um trecho menor.");
+    return new File([dados], arquivo.name.replace(/\.\w+$/, "") + ".mp4", { type: "video/mp4" });
+  } catch (e) {
+    if (e instanceof Error && /^(O vídeo|Mesmo|Não foi|Este navegador)/.test(e.message)) throw e;
+    throw new Error("Não foi possível converter este vídeo. Tente outro arquivo ou envie pelo celular.");
+  } finally {
+    input.dispose();
+  }
+}

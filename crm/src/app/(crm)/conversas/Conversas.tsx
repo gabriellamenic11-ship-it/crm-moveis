@@ -7,6 +7,7 @@ import { criarOrcamento } from "@/lib/criar-orcamento";
 import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias, iniciais } from "@/lib/regras";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
 import { reduzirFoto } from "@/lib/fotos";
+import { precisaPrepararVideo, prepararVideo } from "@/lib/videos";
 import { prepararTempoReal, supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
 import { corDaTag, extensao, type Fase, type Membro, type Tag } from "@/lib/tipos";
@@ -381,10 +382,26 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const anexosDaConversa = anexos && anexos.contatoId === abertaId ? anexos.arquivos : [];
 
   // Coloca arquivos na caixa de mensagem para conferir antes de enviar.
-  function anexar(arquivos: File[]) {
-    if (!aberta || arquivos.length === 0) return;
+  // Vídeo grande ou fora do MP4 é convertido aqui (com a porcentagem na tela) antes de ir para a caixa.
+  async function anexar(escolhidos: File[]) {
+    if (!aberta || escolhidos.length === 0) return;
+    const contatoId = aberta.id;
     setErro(null);
-    setAnexos((atual) => ({ contatoId: aberta.id, arquivos: [...(atual?.contatoId === aberta.id ? atual.arquivos : []), ...arquivos] }));
+    const arquivos: File[] = [];
+    for (const arquivo of escolhidos) {
+      if (!precisaPrepararVideo(arquivo)) {
+        arquivos.push(arquivo);
+        continue;
+      }
+      try {
+        setEnviandoArquivo("Preparando vídeo… 0%");
+        arquivos.push(await prepararVideo(arquivo, (f) => setEnviandoArquivo(`Preparando vídeo… ${Math.round(f * 100)}%`)));
+      } catch (e) {
+        setErro(`"${arquivo.name}": ${e instanceof Error ? e.message : "não foi possível converter."}`);
+      }
+    }
+    setEnviandoArquivo(null);
+    if (arquivos.length) setAnexos((atual) => ({ contatoId, arquivos: [...(atual?.contatoId === contatoId ? atual.arquivos : []), ...arquivos] }));
   }
 
   // Botão Enviar / Enter: com arquivos na caixa, envia os arquivos (o texto vai de legenda); sem, envia o texto.
