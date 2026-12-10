@@ -27,6 +27,47 @@ export function periodoDoMes(ano: number, mes: number): Periodo {
   return { inicio: new Date(ano, mes - 1, 1), fim: new Date(ano, mes, 1) };
 }
 
+const FUSO_BR = 3 * 3600_000; // Brasília é UTC-3 (sem horário de verão desde 2019)
+const dataBR = (ano: number, mes0: number, dia: number) => new Date(Date.UTC(ano, mes0, dia) + FUSO_BR); // meia-noite em Brasília
+
+export type PeriodoDashboard = { periodo: Periodo; anterior: Periodo; no: string; comparado: string };
+
+/**
+ * Período escolhido no Dashboard, sempre no horário de Brasília (o servidor roda em outro fuso).
+ * `escolha`: "hoje", "ontem", "semana" (segunda a domingo) ou um mês "AAAA-MM"; qualquer outra coisa = mês atual.
+ */
+export function periodoDashboard(escolha: string, agora = new Date()): PeriodoDashboard {
+  const br = new Date(agora.getTime() - FUSO_BR);
+  const [a, m, d] = [br.getUTCFullYear(), br.getUTCMonth(), br.getUTCDate()];
+  const dia = (n: number): Periodo => ({ inicio: dataBR(a, m, d + n), fim: dataBR(a, m, d + n + 1) });
+  if (escolha === "hoje") return { periodo: dia(0), anterior: dia(-1), no: "hoje", comparado: "ontem" };
+  if (escolha === "ontem") return { periodo: dia(-1), anterior: dia(-2), no: "ontem", comparado: "anteontem" };
+  if (escolha === "semana") {
+    const seg = d - ((br.getUTCDay() + 6) % 7);
+    return {
+      periodo: { inicio: dataBR(a, m, seg), fim: dataBR(a, m, seg + 7) },
+      anterior: { inicio: dataBR(a, m, seg - 7), fim: dataBR(a, m, seg) },
+      no: "nesta semana",
+      comparado: "semana anterior",
+    };
+  }
+  const r = /^(\d{4})-(\d{2})$/.exec(escolha);
+  const [ano, mes0] = r ? [Number(r[1]), Number(r[2]) - 1] : [a, m];
+  return {
+    periodo: { inicio: dataBR(ano, mes0, 1), fim: dataBR(ano, mes0 + 1, 1) },
+    anterior: { inicio: dataBR(ano, mes0 - 1, 1), fim: dataBR(ano, mes0, 1) },
+    no: "no mês",
+    comparado: "mês anterior",
+  };
+}
+
+/** Mês atual em Brasília, como "AAAA-MM". */
+export function mesAtualBR(agora = new Date(), voltar = 0) {
+  const br = new Date(agora.getTime() - FUSO_BR);
+  const d = new Date(Date.UTC(br.getUTCFullYear(), br.getUTCMonth() - voltar, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 export const ORIGENS_DE_ANUNCIO = ["Meta", "Google"];
 
 export function resumoDashboard(negocios: NegocioDash[], fases: FaseDash[], orcamentosEnviados: number, periodo: Periodo, anterior: Periodo, hoje = new Date()) {

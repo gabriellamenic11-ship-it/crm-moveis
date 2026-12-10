@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "@/lib/dashboard";
+import { mesAtualBR, periodoDashboard, resumoDashboard, type FaseDash, type NegocioDash } from "@/lib/dashboard";
 import { minhaLoja } from "@/lib/loja";
 import { formatarReal, textoDias } from "@/lib/regras";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -22,10 +22,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const supabase = await supabaseServidor();
 
   const agora = new Date();
-  const mesParam = typeof params.mes === "string" && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : null;
-  const [ano, mes] = mesParam ? mesParam.split("-").map(Number) : [agora.getFullYear(), agora.getMonth() + 1];
-  const periodo = periodoDoMes(ano, mes);
-  const anterior = periodoDoMes(mes === 1 ? ano - 1 : ano, mes === 1 ? 12 : mes - 1);
+  // Período: hoje, ontem, esta semana ou um mês (?periodo=…; ?mes= é o endereço antigo). Sempre no horário de Brasília.
+  const escolha = typeof params.periodo === "string" ? params.periodo : typeof params.mes === "string" ? params.mes : mesAtualBR(agora);
+  const { periodo, anterior, no, comparado } = periodoDashboard(escolha, agora);
   // Vendedor vê só os próprios números; dono e gerente escolhem entre a equipe toda ou um vendedor.
   const vendedor = !loja.admin ? loja.usuarioId : typeof params.vendedor === "string" ? params.vendedor : "";
 
@@ -75,13 +74,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const nomeVendedor = new Map(equipe.data.map((m) => [m.usuario_id, m.nome]));
   const maiorFase = Math.max(1, ...r.funil.map((f) => f.quantidade));
 
-  const meses = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(agora.getFullYear(), agora.getMonth() - i, 1);
-    return {
-      valor: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-      rotulo: i === 0 ? "Este mês" : d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }),
-    };
-  });
+  const opcoes = [
+    { valor: "hoje", rotulo: "Hoje" },
+    { valor: "ontem", rotulo: "Ontem" },
+    { valor: "semana", rotulo: "Esta semana" },
+    ...Array.from({ length: 6 }, (_, i) => {
+      const valor = mesAtualBR(agora, i);
+      const [a, m] = valor.split("-").map(Number);
+      return { valor, rotulo: i === 0 ? "Este mês" : new Date(a, m - 1, 15).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) };
+    }),
+  ];
 
   let posicaoAberta = 0;
   return (
@@ -94,7 +96,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <h1 className="text-[28px] font-bold tracking-tight">Dashboard</h1>
         </div>
         <div className="flex items-center gap-2">
-          <FiltrosDashboard meses={meses} mes={`${ano}-${String(mes).padStart(2, "0")}`} equipe={loja.admin ? equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome })) : []} vendedor={vendedor} />
+          <FiltrosDashboard opcoes={opcoes} periodo={escolha} padrao={mesAtualBR(agora)} equipe={loja.admin ? equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome })) : []} vendedor={vendedor} />
           <BotaoTema />
         </div>
       </header>
@@ -103,21 +105,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       <section className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         <div className="flex flex-col gap-2 rounded-xl border border-linha bg-white p-5">
-          <p className="text-[13px] text-cinza">Vendas no mês</p>
+          <p className="text-[13px] text-cinza">Vendas {no}</p>
           <p className="text-[30px] font-bold tracking-tight text-ganho">{formatarReal(r.vendasMes)}</p>
           <p className={`text-xs font-semibold ${r.variacao == null ? "text-cinza" : r.variacao >= 0 ? "text-ganho" : "text-perdido"}`}>
-            {r.variacao == null ? `${r.vendasQuantidade} venda(s)` : `${r.variacao >= 0 ? "+" : ""}${r.variacao}% vs. mês anterior`}
+            {r.variacao == null ? `${r.vendasQuantidade} venda(s)` : `${r.variacao >= 0 ? "+" : ""}${r.variacao}% vs. ${comparado}`}
           </p>
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-linha bg-white p-5">
-          <p className="text-[13px] text-cinza">Leads novos</p>
+          <p className="text-[13px] text-cinza">Leads novos {no}</p>
           <p className="text-[30px] font-bold tracking-tight">{r.leadsNovos}</p>
-          <p className="text-xs text-cinza">{r.pctAnuncio == null ? "nenhum lead no mês" : `${r.pctAnuncio}% vindos de anúncios`}</p>
+          <p className="text-xs text-cinza">{r.pctAnuncio == null ? `nenhum lead ${no}` : `${r.pctAnuncio}% vindos de anúncios`}</p>
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-linha bg-white p-5">
           <p className="text-[13px] text-cinza">Taxa de fechamento</p>
           <p className="text-[30px] font-bold tracking-tight">{r.taxaFechamento == null ? "—" : `${r.taxaFechamento}%`}</p>
-          <p className="text-xs text-cinza">vendas ÷ orçamentos enviados no mês</p>
+          <p className="text-xs text-cinza">vendas ÷ orçamentos enviados {no}</p>
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-[#fad9c4] bg-alerta-claro p-5">
           <p className="text-[13px] font-semibold text-[#7c2d12]">Negócios parados</p>
@@ -149,11 +151,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           {((agencias.count ?? 0) > 0 || r.agencias.some((a) => a.agencia)) && (
             <div className="flex flex-col gap-2.5 border-t border-linha pt-4">
               <div className="flex items-baseline justify-between">
-                <h2 className="text-base font-bold">Agências no mês</h2>
+                <h2 className="text-base font-bold">Agências {no}</h2>
                 <p className="text-xs text-cinza">leads que chegaram · vendas fechadas</p>
               </div>
               {r.agencias.length === 0 ? (
-                <p className="text-[13px] text-cinza">Nenhum lead nem venda neste mês ainda.</p>
+                <p className="text-[13px] text-cinza">Nenhum lead nem venda {no} ainda.</p>
               ) : (
                 r.agencias.map((a) => (
                   <p key={a.agencia ?? "sem"} className="flex justify-between text-[13px]">
@@ -168,9 +170,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           )}
           {loja.admin && (
           <div className="flex flex-col gap-2.5 border-t border-linha pt-4">
-            <h2 className="text-base font-bold">Equipe no mês</h2>
+            <h2 className="text-base font-bold">Equipe {no}</h2>
             {r.equipe.length === 0 ? (
-              <p className="text-[13px] text-cinza">Nenhuma venda neste mês ainda.</p>
+              <p className="text-[13px] text-cinza">Nenhuma venda {no} ainda.</p>
             ) : (
               r.equipe.map((e) => (
                 <p key={e.vendedorId ?? "sem"} className="flex justify-between text-[13px]">

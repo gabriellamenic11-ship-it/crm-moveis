@@ -1,7 +1,7 @@
 // Rodar com: npm.cmd --prefix crm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "./dashboard.ts";
+import { mesAtualBR, periodoDashboard, periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "./dashboard.ts";
 
 const fases: FaseDash[] = [
   { id: "f1", nome: "Primeiro contato", tipo: "aberta", alertaDias: 1 },
@@ -111,4 +111,20 @@ test("relatório da equipe: leads, vendas e conversão por vendedor no período"
     { vendedorId: "ana", leads: 2, vendas: 1, valor: 1000, conversao: 50 },
     { vendedorId: "bia", leads: 0, vendas: 1, valor: 500, conversao: null },
   ]);
+});
+
+test("periodoDashboard usa o horário de Brasília", () => {
+  // 10/12/2026 às 01:30 UTC = 09/12 às 22:30 em Brasília: "hoje" ainda é dia 9.
+  const agora = new Date("2026-12-10T01:30:00Z");
+  const hoje = periodoDashboard("hoje", agora);
+  assert.equal(hoje.periodo.inicio.toISOString(), "2026-12-09T03:00:00.000Z");
+  assert.equal(hoje.periodo.fim.toISOString(), "2026-12-10T03:00:00.000Z");
+  assert.equal(periodoDashboard("ontem", agora).periodo.inicio.toISOString(), "2026-12-08T03:00:00.000Z");
+  // 09/12/2026 é quarta: a semana começa na segunda, 07/12.
+  assert.equal(periodoDashboard("semana", agora).periodo.inicio.toISOString(), "2026-12-07T03:00:00.000Z");
+  const mes = periodoDashboard("2026-11", agora);
+  assert.equal(mes.periodo.inicio.toISOString(), "2026-11-01T03:00:00.000Z");
+  assert.equal(mes.anterior.inicio.toISOString(), "2026-10-01T03:00:00.000Z");
+  assert.equal(periodoDashboard("", agora).periodo.inicio.toISOString(), "2026-12-01T03:00:00.000Z");
+  assert.equal(mesAtualBR(new Date("2027-01-01T02:00:00Z")), "2026-12"); // 23h do dia 31 em Brasília
 });
