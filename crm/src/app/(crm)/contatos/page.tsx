@@ -15,14 +15,14 @@ export default async function ContatosPage() {
     todasAsPaginas((de, ate) =>
       supabase
         .from("contatos")
-        .select("id, nome, telefone, origem, agencia, observacao, criado_em, negocios(fase_id, vendedor_id, ultima_resposta)")
+        .select("id, nome, telefone, origem, agencia, observacao, criado_em, negocios(id, fase_id, vendedor_id, ultima_resposta)")
         .eq("loja_id", loja.lojaId)
         .order("criado_em", { ascending: false })
         .order("id")
         .range(de, ate),
     ),
-    supabase.from("fases").select("id, nome, tipo").eq("loja_id", loja.lojaId),
-    supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId),
+    supabase.from("fases").select("id, nome, tipo").eq("loja_id", loja.lojaId).order("ordem"),
+    supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["origem", "agencia"]).order("criada_em"),
   ]);
 
@@ -36,7 +36,7 @@ export default async function ContatosPage() {
 
   // Para cada contato, mostra a situação do negócio mais recente (pela última resposta).
   const lista: Contato[] = contatos.data.map((c) => {
-    const negocios = (c.negocios ?? []) as { fase_id: string; vendedor_id: string | null; ultima_resposta: string }[];
+    const negocios = (c.negocios ?? []) as { id: string; fase_id: string; vendedor_id: string | null; ultima_resposta: string }[];
     const recente = [...negocios].sort((a, b) => b.ultima_resposta.localeCompare(a.ultima_resposta))[0];
     const fase = recente ? fasePorId.get(recente.fase_id) : undefined;
     return {
@@ -46,6 +46,9 @@ export default async function ContatosPage() {
       origem: c.origem,
       agencia: c.agencia,
       observacao: c.observacao,
+      negocioId: recente?.id ?? null,
+      faseId: recente?.fase_id ?? null,
+      vendedorId: recente?.vendedor_id ?? null,
       etapa: fase?.nome ?? null,
       etapaTipo: fase?.tipo ?? null,
       responsavel: recente?.vendedor_id ? (nomeVendedor.get(recente.vendedor_id) ?? null) : null,
@@ -54,5 +57,6 @@ export default async function ContatosPage() {
   });
 
   return <ListaContatos contatosIniciais={lista} origens={(tags.data as Tag[]).filter((t) => t.grupo === "origem")}
-      agencias={(tags.data as Tag[]).filter((t) => t.grupo === "agencia")} lojaId={loja.lojaId} lojaNome={loja.lojaNome} podeExportar={loja.podeExportar} />;
+      agencias={(tags.data as Tag[]).filter((t) => t.grupo === "agencia")} lojaId={loja.lojaId} lojaNome={loja.lojaNome} podeExportar={loja.podeExportar}
+      fases={fases.data} equipe={equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome }))} />;
 }

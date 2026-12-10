@@ -14,6 +14,9 @@ export type Contato = {
   origem: string | null;
   agencia: string | null;
   observacao: string;
+  negocioId: string | null; // negócio mais recente (etapa e responsável vêm dele)
+  faseId: string | null;
+  vendedorId: string | null;
   etapa: string | null; // fase do negócio mais recente
   etapaTipo: string | null;
   responsavel: string | null;
@@ -31,11 +34,15 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
 }
 
-type PropsForm = { lojaId: string; origens: Tag[]; agencias: Tag[]; contato?: Contato; aoSalvar: (c: Contato) => void; aoFechar: () => void };
+type FaseLista = { id: string; nome: string; tipo: string };
+type Pessoa = { id: string; nome: string };
+
+type PropsForm = { lojaId: string; origens: Tag[]; agencias: Tag[]; fases: FaseLista[]; equipe: Pessoa[]; contato?: Contato; aoSalvar: (c: Contato, fechar?: boolean) => void; aoFechar: () => void };
 
 // Novo contato ou edição (quando recebe `contato`).
-function FormContato({ lojaId, origens, agencias, contato, aoSalvar, aoFechar }: PropsForm) {
+function FormContato({ lojaId, origens, agencias, fases, equipe, contato, aoSalvar, aoFechar }: PropsForm) {
   const [erro, setErro] = useState<string | null>(null);
+  const [faseId, setFaseId] = useState(contato?.faseId ?? "");
   const [enviando, setEnviando] = useState(false);
 
   async function salvar(form: FormData) {
@@ -57,7 +64,33 @@ function FormContato({ lojaId, origens, agencias, contato, aoSalvar, aoFechar }:
     setEnviando(false);
     if (error?.code === "23505") return setErro("Já existe um contato com esse telefone. Use a busca para encontrá-lo.");
     if (error) return setErro("Não foi possível salvar o contato. Tente de novo.");
-    aoSalvar(contato ? { ...contato, ...dados } : { ...dados, id: data.id, etapa: null, etapaTipo: null, responsavel: null, ultimoContato: data.criado_em });
+    const salvo: Contato = contato
+      ? { ...contato, ...dados }
+      : { ...dados, id: data.id, negocioId: null, faseId: null, vendedorId: null, etapa: null, etapaTipo: null, responsavel: null, ultimoContato: data.criado_em };
+
+    // Etapa e responsável ficam no negócio do contato: muda o que já existe ou coloca no funil.
+    const vendedorId = String(form.get("vendedor") ?? "") || null;
+    if (faseId && (faseId !== salvo.faseId || vendedorId !== salvo.vendedorId)) {
+      setEnviando(true);
+      const r = salvo.negocioId
+        ? await supabase.from("negocios").update({ fase_id: faseId, vendedor_id: vendedorId }).eq("id", salvo.negocioId).select("id").single()
+        : await supabase.from("negocios").insert({ loja_id: lojaId, contato_id: salvo.id, fase_id: faseId, vendedor_id: vendedorId }).select("id").single();
+      setEnviando(false);
+      if (r.error || !r.data) {
+        aoSalvar(salvo, false);
+        return setErro("O contato foi salvo, mas não foi possível mudar a etapa ou o responsável. Tente de novo.");
+      }
+      const fase = fases.find((f) => f.id === faseId);
+      Object.assign(salvo, {
+        negocioId: r.data.id,
+        faseId,
+        vendedorId,
+        etapa: fase?.nome ?? null,
+        etapaTipo: fase?.tipo ?? null,
+        responsavel: equipe.find((p) => p.id === vendedorId)?.nome ?? null,
+      });
+    }
+    aoSalvar(salvo);
   }
 
   // Origem/agência que não está mais na lista da loja continua aparecendo como opção (não some ao salvar).
@@ -85,6 +118,18 @@ function FormContato({ lojaId, origens, agencias, contato, aoSalvar, aoFechar }:
             ))}
           </Escolha>
         )}
+        <Escolha rotulo="Etapa" name="fase" value={faseId} onChange={(e) => setFaseId(e.target.value)}>
+          {!contato?.negocioId && <option value="">Sem negócio (fora do funil)</option>}
+          {fases.map((f) => (
+            <option key={f.id} value={f.id}>{f.nome}</option>
+          ))}
+        </Escolha>
+        <Escolha rotulo="Responsável" name="vendedor" defaultValue={contato?.vendedorId ?? ""} disabled={!faseId}>
+          <option value="">Sem responsável</option>
+          {equipe.map((p) => (
+            <option key={p.id} value={p.id}>{p.nome}</option>
+          ))}
+        </Escolha>
         <Campo rotulo="Observação" name="observacao" maxLength={500} placeholder="Ex.: procura mesa de jantar para 6 lugares" defaultValue={contato?.observacao} />
         <Erro texto={erro} />
         <div className="mt-auto">
@@ -97,7 +142,7 @@ function FormContato({ lojaId, origens, agencias, contato, aoSalvar, aoFechar }:
 
 const POR_PAGINA = 500; // mostrar milhares de linhas de uma vez deixa a tela lenta
 
-type Props = { contatosIniciais: Contato[]; origens: Tag[]; agencias: Tag[]; lojaId: string; lojaNome: string; podeExportar: boolean };
+type Props = { contatosIniciais: Contato[]; origens: Tag[]; agencias: Tag[]; lojaId: string; lojaNome: string; podeExportar: boolean; fases: FaseLista[]; equipe: Pessoa[] };
 
 // Célula da planilha: entre aspas, e sem deixar começar com = + - @ (o Excel trataria como fórmula).
 const celula = (valor: string) => {
@@ -126,7 +171,7 @@ function baixarPlanilha(contatos: Contato[], lojaNome: string) {
   URL.revokeObjectURL(link.href);
 }
 
-export default function ListaContatos({ contatosIniciais, origens, agencias, lojaId, lojaNome, podeExportar }: Props) {
+export default function ListaContatos({ contatosIniciais, origens, agencias, lojaId, lojaNome, podeExportar, fases, equipe }: Props) {
   const [contatos, setContatos] = useState(contatosIniciais);
   const [busca, setBusca] = useState("");
   const [origem, setOrigem] = useState("");
@@ -338,10 +383,12 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
           lojaId={lojaId}
           origens={origens}
           agencias={agencias}
+          fases={fases}
+          equipe={equipe}
           aoFechar={() => setCriando(false)}
-          aoSalvar={(c) => {
-            setContatos((lista) => [c, ...lista]);
-            setCriando(false);
+          aoSalvar={(c, fechar = true) => {
+            setContatos((lista) => [c, ...lista.filter((x) => x.id !== c.id)]);
+            if (fechar) setCriando(false);
           }}
         />
       )}
@@ -351,11 +398,13 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
           lojaId={lojaId}
           origens={origens}
           agencias={agencias}
+          fases={fases}
+          equipe={equipe}
           contato={editando}
           aoFechar={() => setEditando(null)}
-          aoSalvar={(c) => {
+          aoSalvar={(c, fechar = true) => {
             setContatos((lista) => lista.map((x) => (x.id === c.id ? c : x)));
-            setEditando(null);
+            if (fechar) setEditando(null);
           }}
         />
       )}
