@@ -395,7 +395,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       }
       try {
         setEnviandoArquivo("Preparando vídeo… 0%");
-        arquivos.push(await prepararVideo(arquivo, (f) => setEnviandoArquivo(`Preparando vídeo… ${Math.round(f * 100)}%`)));
+        arquivos.push(await prepararVideo(arquivo, (f) => setEnviandoArquivo(`Preparando vídeo… ${Math.round(f * 100)}% (no celular pode levar alguns segundos)`)));
       } catch (e) {
         // Navegador sem conversão (ex.: iPhone antigo): se couber em 16 MB, tenta como está, mas avisa o motivo.
         const motivo = e instanceof Error ? e.message : "não foi possível converter.";

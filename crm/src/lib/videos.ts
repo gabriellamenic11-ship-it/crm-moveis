@@ -56,7 +56,11 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
     // Tenta em 720p; se o aparelho não codificar nesse tamanho, tenta menor. Nunca envia vídeo sem imagem.
     let saida: { output: Output<Mp4OutputFormat, BufferTarget>; conversao: Conversion } | null = null;
     let motivo = "";
-    for (const maiorLado of [MAIOR_LADO, 960, 640]) {
+    // Vídeo em 60 quadros por segundo vira 30 (metade do trabalho, e o WhatsApp não precisa de mais).
+    const quadrosPorSegundo = video ? (await video.computePacketStats(120)).averagePacketRate : 30;
+    // No celular converte em 540p (como o próprio WhatsApp costuma mandar): bem mais rápido que 720p.
+    const celular = typeof navigator !== "undefined" && /Android|iPhone|iPad/i.test(navigator.userAgent);
+    for (const maiorLado of celular ? [960, 640] : [MAIOR_LADO, 960, 640]) {
       const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
       const conversao = await mb.Conversion.init({
         input,
@@ -66,9 +70,10 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
           const escala = Math.min(1, maiorLado / Math.max(faixa.displayWidth, faixa.displayHeight));
           // Lados em número par: exigência do formato de vídeo do WhatsApp (H.264).
           const par = (n: number) => Math.max(2, Math.round((n * escala) / 2) * 2);
-          return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: taxa, forceTranscode: true };
+          return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: taxa, ...(quadrosPorSegundo > 32 ? { frameRate: 30 } : {}), forceTranscode: true };
         },
-        audio: { codec: "aac", quality: new mb.Quality(AUDIO_BPS), forceTranscode: true },
+        // Som que já está em AAC é só copiado (mais rápido); outros são convertidos.
+      audio: { codec: "aac", quality: new mb.Quality(AUDIO_BPS) },
         showWarnings: false,
       });
       const imagemFora = conversao.discardedTracks.find((d) => d.track.isVideoTrack());
