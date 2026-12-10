@@ -34,7 +34,10 @@ function cabecalhos(req: Request) {
 }
 
 // Telefone do CRM ("11987654321") no formato do WhatsApp ("5511987654321").
-const paraWhatsApp = (telefone: string) => (telefone.length <= 11 ? `55${telefone}` : telefone);
+// Número brasileiro guardado sem o 55 (DDD + 8 dígitos, ou DDD + 9 + 8 dígitos) ganha o 55.
+// Número de fora (ex.: Espanha 34 641 40 7845) já vem do WhatsApp com o código do país e vai como está.
+const ehBrasileiro = (t: string) => t.length === 10 || (t.length === 11 && t[2] === "9");
+const paraWhatsApp = (telefone: string) => (ehBrasileiro(telefone) ? `55${telefone}` : telefone);
 
 // Arquivo → tipo de mensagem do WhatsApp. O que não for foto, vídeo ou áudio aceito vai como documento.
 function tipoDoArquivo(mime: string): "image" | "video" | "audio" | "document" {

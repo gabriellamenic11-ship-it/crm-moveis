@@ -137,3 +137,9 @@ test("iniciais: nome comum e nome com emoji", () => {
   assert.equal(iniciais("Tiago 😎"), "T😎");
   assert.equal(iniciais("π~*🦋"), "Π");
 });
+
+test("formatarTelefone: brasileiro e de fora do Brasil", () => {
+  assert.equal(formatarTelefone("11987421180"), "(11) 98742-1180");
+  assert.equal(formatarTelefone("1132451180"), "(11) 3245-1180");
+  assert.equal(formatarTelefone("34641407845"), "+34641407845");
+});

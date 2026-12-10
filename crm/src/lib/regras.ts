@@ -41,6 +41,9 @@ export function telefoneValido(telefone: string): boolean {
 
 /** "11987421180" → "(11) 98742-1180". Formatos desconhecidos voltam como vieram. */
 export function formatarTelefone(digitos: string): string {
+  // Celular brasileiro tem 9 depois do DDD; 11 dígitos sem esse 9 é número de fora (ex.: Espanha +34 641…).
+  if (digitos.length === 11 && digitos[2] !== "9") return `+${digitos}`;
+  if (digitos.length >= 12 && !digitos.startsWith("55")) return `+${digitos}`;
   const m = digitos.match(/^(\d{2})(\d{4,5})(\d{4})$/);
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : digitos;
 }

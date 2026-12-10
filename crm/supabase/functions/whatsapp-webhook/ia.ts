@@ -253,7 +253,7 @@ async function enviarTexto(supabase: SupabaseClient, lojaId: string, contatoId: 
   const resposta = await fetch(`${GRAPH}/${numero.phone_number_id}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${segredo.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: telefone.length <= 11 ? `55${telefone}` : telefone, type: "text", text: { body: texto.slice(0, 4000), preview_url: false } }),
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: telefone.length === 10 || (telefone.length === 11 && telefone[2] === "9") ? `55${telefone}` : telefone, type: "text", text: { body: texto.slice(0, 4000), preview_url: false } }),
   });
   const corpo = await resposta.json().catch(() => ({}));
   await supabase.from("mensagens").update(
