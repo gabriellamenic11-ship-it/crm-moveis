@@ -90,7 +90,7 @@ export default function Permissoes({ inicial, lojaId, souDono }: { inicial: Conf
         <h2 className="text-base font-bold">O que vendedores podem fazer</h2>
         {salvo && <span className="text-xs font-semibold text-ganho">✓ Salvo</span>}
       </div>
-      {chave("Ver só os próprios leads", "Não veem os negócios de outros vendedores (os sem responsável continuam visíveis)", config.veSoProprios, (v) =>
+      {chave("Ver só os próprios leads", "Veem só os clientes em que são o responsável. Os leads novos aparecem para eles depois que o dono ou o gerente distribui", config.veSoProprios, (v) =>
         salvar({ ...config, veSoProprios: v }),
       )}
       {chave("Editar etapas e tags do funil", "Mudanças valem para toda a loja", config.editaFunil, (v) => salvar({ ...config, editaFunil: v }))}

@@ -92,6 +92,8 @@ export default async function AdminPage() {
             </>
           )}
         </section>
+        {/* As regras dos vendedores são decididas pelo dono ou gerente: o vendedor não vê esta parte. */}
+        {souDono && (
         <Permissoes
           inicial={{
             veSoProprios: config.data.vendedor_ve_so_proprios,
@@ -103,6 +105,7 @@ export default async function AdminPage() {
           lojaId={loja.lojaId}
           souDono={souDono}
         />
+        )}
         </div>
       </div>
     </div>
