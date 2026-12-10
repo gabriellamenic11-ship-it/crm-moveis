@@ -8,7 +8,7 @@ export default function Campo({ rotulo, ...props }: { rotulo: string } & React.I
   return (
     <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
       {rotulo}
-      <input {...props} className="h-10 rounded-lg border border-linha px-3 text-sm font-normal outline-azul" />
+      <input {...props} className="h-10 w-full min-w-0 rounded-lg border border-linha px-3 text-sm font-normal outline-azul" />
     </label>
   );
 }

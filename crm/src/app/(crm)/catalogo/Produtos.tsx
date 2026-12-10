@@ -165,8 +165,8 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
         </div>
         <Campo rotulo="Nome *" name="nome" required maxLength={150} defaultValue={produto?.nome} autoFocus={!produto} />
         <div className="flex gap-3">
-          <div className="flex-1"><Campo rotulo="SKU (opcional)" name="sku" maxLength={40} defaultValue={produto?.sku} /></div>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1"><Campo rotulo="SKU (opcional)" name="sku" maxLength={40} defaultValue={produto?.sku} /></div>
+          <div className="min-w-0 flex-1">
             {/* Escolhe um ambiente da lista ou digita um novo (ex.: Varanda gourmet). */}
             <Campo rotulo="Ambiente" name="ambiente" list="lista-ambientes" maxLength={40} defaultValue={produto?.ambiente} placeholder="Escolha ou crie" />
             <datalist id="lista-ambientes">
@@ -176,8 +176,8 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
         </div>
         <Campo rotulo="Descrição" name="descricao" maxLength={300} defaultValue={produto?.descricao} placeholder="Ex.: sofá 3 lugares · 2,30 m" />
         <div className="flex gap-3">
-          <div className="flex-1"><Campo rotulo="Acabamento (opcional)" name="acabamento" maxLength={80} defaultValue={produto?.acabamento} placeholder="Ex.: laca fosca" /></div>
-          <div className="flex-1"><Campo rotulo="Cor (opcional)" name="cor" maxLength={60} defaultValue={produto?.cor} placeholder="Ex.: cinza" /></div>
+          <div className="min-w-0 flex-1"><Campo rotulo="Acabamento (opcional)" name="acabamento" maxLength={80} defaultValue={produto?.acabamento} placeholder="Ex.: laca fosca" /></div>
+          <div className="min-w-0 flex-1"><Campo rotulo="Cor (opcional)" name="cor" maxLength={60} defaultValue={produto?.cor} placeholder="Ex.: cinza" /></div>
         </div>
         <div className="flex flex-col gap-1">
           <Campo rotulo="Fornecedor (opcional)" name="fornecedor" list="lista-fornecedores-produto" maxLength={80} defaultValue={produto?.fornecedor} />
@@ -196,8 +196,8 @@ function FormProduto({ produto, ambientes, fornecedores, aoSalvar, aoApagar, aoF
           }}
         />
         <div className="flex gap-3">
-          <div className="flex-1"><Campo rotulo="Estoque" name="estoque" type="number" min={0} step={1} defaultValue={produto?.estoque ?? 0} /></div>
-          <div className="flex-1"><CampoValor rotulo="Preço *" name="preco" required defaultValue={valorParaCampo(produto?.preco ?? null)} /></div>
+          <div className="min-w-0 flex-1"><Campo rotulo="Estoque" name="estoque" type="number" min={0} step={1} defaultValue={produto?.estoque ?? 0} /></div>
+          <div className="min-w-0 flex-1"><CampoValor rotulo="Preço *" name="preco" required defaultValue={valorParaCampo(produto?.preco ?? null)} /></div>
         </div>
         <Erro texto={erro} />
         <div className="mt-auto flex flex-col gap-2">
