@@ -11,7 +11,7 @@ export type Convite = { id: string; email: string; papel: Papel; token: string; 
 
 const ERROS: Record<string, string> = {
   ULTIMO_DONO: "A loja precisa ter pelo menos um dono. Promova outra pessoa a dono antes.",
-  SO_DONO_MEXE_EM_DONO: "Só o dono da loja pode tornar alguém dono, mudar o papel de um dono ou removê-lo.",
+  SO_DONO_MEXE_EM_DONO: "Só o dono da loja pode tornar alguém dono, mudar a função de um dono ou removê-lo.",
   SO_DONO: "Só o dono ou o gerente podem mudar a equipe.",
 };
 const mensagemErro = (texto: string) => ERROS[Object.keys(ERROS).find((k) => texto.includes(k)) ?? ""] ?? "Não foi possível salvar. Tente de novo.";
@@ -106,7 +106,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
             </div>
             <div className="ml-12 flex items-center gap-3 sm:ml-0">
             {souDono && (souDonoDaLoja || p.papel !== "dono") ? (
-              <select value={p.papel} onChange={(e) => mudarPapel(p, e.target.value as Pessoa["papel"])} aria-label={`Papel de ${p.nome}`} className="h-8 rounded-md border border-linha bg-white px-2 text-[13px] font-semibold">
+              <select value={p.papel} onChange={(e) => mudarPapel(p, e.target.value as Pessoa["papel"])} aria-label={`Função de ${p.nome}`} className="h-8 rounded-md border border-linha bg-white px-2 text-[13px] font-semibold">
                 {souDonoDaLoja && <option value="dono">Dono</option>}
                 <option value="gerente">Gerente</option>
                 <option value="vendedor">Vendedor</option>
@@ -136,7 +136,7 @@ export default function Equipe({ pessoasIniciais, convitesIniciais, lojaId, euId
               <input name="email" type="email" required className="h-10 rounded-lg border border-linha px-3 text-sm font-normal" placeholder="vendedor@email.com" />
             </label>
             <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
-              Papel
+              Função
               <select name="papel" defaultValue="vendedor" className="h-10 rounded-lg border border-linha bg-white px-3 text-sm font-normal">
                 <option value="vendedor">Vendedor</option>
                 <option value="gerente">Gerente</option>

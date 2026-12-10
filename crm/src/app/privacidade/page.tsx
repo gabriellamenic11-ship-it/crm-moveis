@@ -27,7 +27,7 @@ export default function Privacidade() {
 
       <h2>2. Quais dados tratamos</h2>
       <ul>
-        <li>Conta: nome, e-mail, senha (guardada de forma criptografada, sem que ninguém a veja) e papel na loja (dono ou vendedor).</li>
+        <li>Conta: nome, e-mail, senha (guardada de forma criptografada, sem que ninguém a veja) e função na loja (dono, gerente ou vendedor).</li>
         <li>Loja: nome, razão social, CNPJ, logo, catálogo de produtos e configurações.</li>
         <li>Clientes da loja: nome, telefone (WhatsApp), origem do contato, agência, observações, negócios, orçamentos e mensagens.</li>
         <li>Mensagens e arquivos trocados pelo WhatsApp, quando a loja conecta o WhatsApp pela API oficial da Meta.</li>
