@@ -67,7 +67,17 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
         throw new Error("Este celular não consegue ler o formato deste vídeo (provavelmente HEVC). Na câmera, desligue “Vídeos de alta eficiência” (HEVC) e grave de novo, ou envie pelo computador.");
       }
     }
-    if (!saida) throw new Error(`Este celular não consegue converter a imagem do vídeo (${motivo}). Tente pelo computador.`);
+    if (!saida) {
+      // Diagnóstico: quais tamanhos o aparelho aceita (D = deitado, E = em pé; s = sim, n = não).
+      const testes = await Promise.all(
+        [[1280, 720], [720, 1280], [640, 360], [360, 640]].map(async ([w, h]) => {
+          const ok = await mb.canEncodeVideo("avc", { width: w, height: h }).catch(() => false);
+          const okTaxa = await mb.canEncodeVideo("avc", { width: w, height: h, quality: new mb.Quality(videoBps) }).catch(() => false);
+          return `${w > h ? "D" : "E"}${Math.max(w, h)}:${ok ? "s" : "n"}${okTaxa ? "s" : "n"}`;
+        }),
+      );
+      throw new Error(`Este celular não consegue converter a imagem do vídeo (${motivo}; ${testes.join(" ")}; ${Math.round(videoBps / 1000)}k). Tente pelo computador.`);
+    }
     const { output, conversao } = saida;
     conversao.onProgress = (p) => aoProgredir(p);
     await conversao.execute();
