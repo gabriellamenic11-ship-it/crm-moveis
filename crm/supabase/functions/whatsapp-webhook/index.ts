@@ -198,6 +198,9 @@ function textoDaMensagem(m: Record<string, any>): string {
     case "order": return "[Pedido pelo catálogo do WhatsApp]";
     case "system": return `[Aviso do WhatsApp] ${m.system?.body ?? ""}`.trim();
     case "request_welcome": return "[O cliente abriu a conversa]";
+    case "errors":
+      // Mensagem que a Meta não conseguiu trazer (comum no histórico: apagada, muito antiga ou de tipo não suportado).
+      return "[Mensagem que o WhatsApp não conseguiu trazer para o CRM. Veja no celular.]";
     case "unsupported":
       // Enquete, mensagem temporária, de visualização única, evento… o WhatsApp não entrega o conteúdo para sistemas.
       return "[Mensagem que o WhatsApp não mostra em sistemas (ex.: enquete, temporária ou de visualização única). Veja no celular do cliente.]";
