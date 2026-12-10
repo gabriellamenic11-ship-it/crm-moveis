@@ -292,7 +292,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Adicionar do catálogo: nome ou SKU…"
+            placeholder="Buscar produto do catálogo: digite o nome ou o SKU…"
             aria-label="Buscar produto no catálogo"
             className="h-[42px] flex-1 rounded-lg border-[1.5px] border-azul bg-white px-3.5 text-sm outline-none"
           />
@@ -365,7 +365,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
               ))}
             </tbody>
           </table>
-          {o.itens.length === 0 && <p className="px-4 py-5 text-sm text-cinza">Busque um produto acima ou adicione um item avulso. Lojas de planejados podem usar item avulso por ambiente (ex.: “Cozinha planejada em MDF”).</p>}
+          {o.itens.length === 0 && <p className="px-4 py-5 text-sm font-bold text-texto">Digite o nome do produto no campo acima para buscar no catálogo, ou clique em “+ Item avulso”.</p>}
         </section>
       </div>
 
