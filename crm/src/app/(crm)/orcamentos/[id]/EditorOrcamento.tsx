@@ -188,6 +188,50 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     ].join("\n");
   }
 
+  // O mesmo PDF que vai para o cliente (para conferir antes ou enviar).
+  function montarPdf() {
+    return gerarPdfOrcamento({
+      lojaNome,
+      logoUrl: logo ? urlFoto(logo) : null,
+      empresa: empresa ? { razaoSocial: empresa.razaoSocial, cnpj: formatarCnpj(empresa.cnpj) } : null,
+      numero: numeroOrcamento(o.numero),
+      emitidoEm: formatarData(new Date(o.criadoEm)),
+      cliente: o.clienteNome,
+      telefone: o.clienteTelefone ? formatarTelefone(o.clienteTelefone) : null,
+      arquiteto: o.arquiteto.trim(),
+      itens: o.itens.map((i) => ({
+        descricao: i.descricao, detalhes: detalhesDoItem(i), fotoUrl: i.foto ? urlFoto(i.foto) : null,
+        quantidade: i.quantidade, precoUnit: i.precoUnit, descontoPct: i.descontoPct,
+      })),
+      ...conta,
+      frete: o.frete,
+      prazoEntrega: o.prazoEntrega.trim(),
+      brinde: o.brinde.trim(),
+      apresentacao: apresentacao.trim(),
+      parcelas,
+      valorParcela: conta.parcela,
+      pagamento: textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela)),
+      validade: formatarData(new Date(`${o.validade}T12:00:00`)),
+    });
+  }
+
+  // Abre o PDF numa aba nova só para conferir; nada é enviado.
+  async function verPdf() {
+    const aba = window.open("", "_blank"); // abre antes de esperar, senão o navegador bloqueia
+    setGerandoPdf(true);
+    try {
+      const arquivo = await montarPdf();
+      const url = URL.createObjectURL(arquivo);
+      if (aba) aba.location.href = url;
+      else window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      aba?.close();
+      setErro("Não foi possível montar o PDF do orçamento. Tente de novo.");
+    }
+    setGerandoPdf(false);
+  }
+
   async function enviar(formato: "texto" | "pdf", mensagem: string) {
     if (!o.contatoId) return;
     setRevisando(null);
@@ -198,29 +242,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     if (formato === "pdf") {
       setGerandoPdf(true);
       try {
-        const arquivo = await gerarPdfOrcamento({
-          lojaNome,
-          logoUrl: logo ? urlFoto(logo) : null,
-          empresa: empresa ? { razaoSocial: empresa.razaoSocial, cnpj: formatarCnpj(empresa.cnpj) } : null,
-          numero: numeroOrcamento(o.numero),
-          emitidoEm: formatarData(new Date(o.criadoEm)),
-          cliente: o.clienteNome,
-          telefone: o.clienteTelefone ? formatarTelefone(o.clienteTelefone) : null,
-          arquiteto: o.arquiteto.trim(),
-          itens: o.itens.map((i) => ({
-            descricao: i.descricao, detalhes: detalhesDoItem(i), fotoUrl: i.foto ? urlFoto(i.foto) : null,
-            quantidade: i.quantidade, precoUnit: i.precoUnit, descontoPct: i.descontoPct,
-          })),
-          ...conta,
-          frete: o.frete,
-          prazoEntrega: o.prazoEntrega.trim(),
-          brinde: o.brinde.trim(),
-          apresentacao: apresentacao.trim(),
-          parcelas,
-          valorParcela: conta.parcela,
-          pagamento: textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela)),
-          validade: formatarData(new Date(`${o.validade}T12:00:00`)),
-        });
+        const arquivo = await montarPdf();
         const caminho = `${lojaId}/${o.contatoId}/orcamento-${o.numero}-${crypto.randomUUID()}.pdf`;
         const envio = await supabase.storage.from("anexos").upload(caminho, arquivo, { contentType: "application/pdf" });
         if (envio.error) throw envio.error;
@@ -494,6 +516,11 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
           />
           <div className="flex gap-2">
             <button type="button" onClick={() => setRevisando(null)} className="h-11 flex-1 rounded-lg border border-linha text-sm font-semibold">Voltar</button>
+            {revisando.formato === "pdf" && (
+              <button type="button" onClick={verPdf} disabled={gerandoPdf} className="h-11 flex-1 rounded-lg border-2 border-azul text-sm font-semibold text-azul disabled:opacity-60">
+                {gerandoPdf ? "Montando…" : "Ver PDF"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => enviar(revisando.formato, revisando.texto.trim())}
