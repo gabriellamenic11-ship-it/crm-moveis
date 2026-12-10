@@ -56,6 +56,11 @@ begin
   -- Dono A: vendedores só veem os próprios leads e não editam o funil; o negócio A é da Ana; convida o vendedor C.
   update public.lojas set vendedor_ve_so_proprios = true, vendedor_edita_funil = false where id = loja_a;
   update public.negocios set vendedor_id = usuario_a where id = negocio_a;
+  -- Leads que ninguém distribuiu: um sem negócio (veio do WhatsApp) e um no funil sem responsável.
+  insert into public.contatos (loja_id, nome, telefone, criado_por) values (loja_a, 'Lead sem negócio', '11900000012', null);
+  insert into public.contatos (loja_id, nome, telefone) values (loja_a, 'Lead sem responsável', '11900000013');
+  insert into public.negocios (loja_id, contato_id, fase_id)
+    select loja_a, id, fase_a from public.contatos where loja_id = loja_a and telefone = '11900000013';
   insert into public.convites (loja_id, email, papel) values (loja_a, 'teste-c@exemplo.invalid', 'vendedor') returning token into token_convite;
 
   -- ===== Logado como B: tenta ver e mexer na loja A =====
@@ -219,6 +224,14 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FALHOU: o vendedor C mudou a cor das tags sem permissão'; end if;
 
+  -- "Ver só os próprios leads": lead sem responsável ou sem negócio só aparece depois que o dono distribui.
+  select count(*) into n from public.contatos where telefone in ('11900000012', '11900000013');
+  if n <> 0 then raise exception 'FALHOU: o vendedor C viu % lead(s) que ninguém distribuiu para ele', n; end if;
+  -- Mas o contato que o próprio vendedor cadastra continua visível para ele.
+  insert into public.contatos (loja_id, nome, telefone) values (loja_a, 'Cliente do C', '11900000014');
+  select count(*) into n from public.contatos where telefone = '11900000014';
+  if n <> 1 then raise exception 'FALHOU: o vendedor C não viu o contato que ele mesmo cadastrou'; end if;
+
   -- "Ver só os próprios leads" também esconde o cliente, a conversa e o orçamento do negócio da Ana.
   select count(*) into n from public.contatos where id = contato_a;
   if n <> 0 then raise exception 'FALHOU: o vendedor C viu o cliente de um negócio da Ana'; end if;
@@ -291,7 +304,7 @@ begin
     if sqlerrm not like 'ULTIMO_DONO%' then raise; end if;
   end;
   select count(*) into n from public.negocios;
-  if n <> 1 then raise exception 'FALHOU: o dono deveria ver o negócio da loja (viu %)', n; end if;
+  if n <> 2 then raise exception 'FALHOU: o dono deveria ver os 2 negócios da loja (viu %)', n; end if;
 
   -- Nem o dono reescreve o histórico da conversa nem forja a data em que o negócio mudou de fase.
   begin

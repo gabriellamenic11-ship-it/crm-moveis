@@ -133,3 +133,8 @@ export function janelaWhatsApp(ultimaDoCliente: Date | null, agora = new Date())
   const minutos = Math.floor(restante / 60000);
   return `${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, "0")} min`;
 }
+
+/** Iniciais do nome para o avatar ("Ana Souza" → "AS"). Conta emoji como uma letra só (não quebra em "�"). */
+export function iniciais(nome: string): string {
+  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => Array.from(p)[0].toUpperCase()).join("");
+}

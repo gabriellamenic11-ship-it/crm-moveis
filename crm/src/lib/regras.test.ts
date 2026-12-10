@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  iniciais,
   lerValor,
   valorParaCampo,
   calcularOrcamento,
@@ -129,4 +130,10 @@ test("lerValor aceita vírgula, ponto de milhar e R$", () => {
   assert.ok(Number.isNaN(lerValor("abc") as number));
   assert.ok(Number.isNaN(lerValor("1,2,3") as number));
   assert.equal(lerValor(valorParaCampo(1500.9)), 1500.9);
+});
+
+test("iniciais: nome comum e nome com emoji", () => {
+  assert.equal(iniciais("Ana Souza"), "AS");
+  assert.equal(iniciais("Tiago 😎"), "T😎");
+  assert.equal(iniciais("π~*🦋"), "Π");
 });

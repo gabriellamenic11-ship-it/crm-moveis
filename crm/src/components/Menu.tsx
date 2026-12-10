@@ -1,5 +1,6 @@
 "use client";
 
+import { iniciais } from "@/lib/regras";
 import { NOME_PAPEL, type Papel } from "@/lib/tipos";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -59,9 +60,6 @@ function ItemMenu({ rota, nome, aoClicar, recolhido }: { rota: string; nome: str
   );
 }
 
-function iniciais(nome: string) {
-  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
-}
 
 type Props = { lojaNome: string; meuNome: string; papel: Papel };
 

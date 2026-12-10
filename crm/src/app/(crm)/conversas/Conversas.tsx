@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
-import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias } from "@/lib/regras";
+import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias, iniciais } from "@/lib/regras";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
 import { prepararTempoReal, supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
@@ -58,9 +58,6 @@ const SEGUNDOS_PARA_DESFAZER = 5;
 const LARGURA_PADRAO = 340;
 const limitarLargura = (px: number) => Math.min(560, Math.max(280, Math.round(px)));
 
-function iniciais(nome: string) {
-  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
-}
 
 const mesDe = (iso: string) => iso.slice(0, 7); // "2026-11"
 const nomeMes = (mes: string) => {

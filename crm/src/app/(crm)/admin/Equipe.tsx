@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BotaoPrincipal, Erro } from "@/components/Campo";
-import { formatarData } from "@/lib/regras";
+import { formatarData, iniciais } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { NOME_PAPEL, type Papel } from "@/lib/tipos";
 
@@ -16,9 +16,6 @@ const ERROS: Record<string, string> = {
 };
 const mensagemErro = (texto: string) => ERROS[Object.keys(ERROS).find((k) => texto.includes(k)) ?? ""] ?? "Não foi possível salvar. Tente de novo.";
 
-function iniciais(nome: string) {
-  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
-}
 
 // souDono = dono ou gerente (administram a equipe); souDonoDaLoja = só o dono (único que mexe em donos).
 type Props = { pessoasIniciais: Pessoa[]; convitesIniciais: Convite[]; lojaId: string; euId: string; souDono: boolean; souDonoDaLoja: boolean };

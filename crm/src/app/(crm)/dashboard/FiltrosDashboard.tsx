@@ -20,10 +20,13 @@ export default function FiltrosDashboard({ meses, mes, equipe, vendedor }: Props
       <select value={mes} onChange={(e) => ir(e.target.value, vendedor)} aria-label="Mês" className={`${estilo} capitalize`}>
         {meses.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
       </select>
-      <select value={vendedor} onChange={(e) => ir(mes, e.target.value)} aria-label="Vendedor" className={estilo}>
-        <option value="">Toda a equipe</option>
-        {equipe.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-      </select>
+      {/* Vendedor não escolhe: o Dashboard dele mostra só os próprios números (equipe vem vazia). */}
+      {equipe.length > 0 && (
+        <select value={vendedor} onChange={(e) => ir(mes, e.target.value)} aria-label="Vendedor" className={estilo}>
+          <option value="">Toda a equipe</option>
+          {equipe.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+        </select>
+      )}
     </div>
   );
 }

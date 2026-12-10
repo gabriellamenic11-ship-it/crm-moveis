@@ -26,7 +26,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const [ano, mes] = mesParam ? mesParam.split("-").map(Number) : [agora.getFullYear(), agora.getMonth() + 1];
   const periodo = periodoDoMes(ano, mes);
   const anterior = periodoDoMes(mes === 1 ? ano - 1 : ano, mes === 1 ? 12 : mes - 1);
-  const vendedor = typeof params.vendedor === "string" ? params.vendedor : "";
+  // Vendedor vê só os próprios números; dono e gerente escolhem entre a equipe toda ou um vendedor.
+  const vendedor = !loja.admin ? loja.usuarioId : typeof params.vendedor === "string" ? params.vendedor : "";
 
   const [negocios, fases, equipe, orcamentos, agencias] = await Promise.all([
     supabase
@@ -93,7 +94,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <h1 className="text-[28px] font-bold tracking-tight">Dashboard</h1>
         </div>
         <div className="flex items-center gap-2">
-          <FiltrosDashboard meses={meses} mes={`${ano}-${String(mes).padStart(2, "0")}`} equipe={equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome }))} vendedor={vendedor} />
+          <FiltrosDashboard meses={meses} mes={`${ano}-${String(mes).padStart(2, "0")}`} equipe={loja.admin ? equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome })) : []} vendedor={vendedor} />
           <BotaoTema />
         </div>
       </header>
@@ -165,6 +166,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               )}
             </div>
           )}
+          {loja.admin && (
           <div className="flex flex-col gap-2.5 border-t border-linha pt-4">
             <h2 className="text-base font-bold">Equipe no mês</h2>
             {r.equipe.length === 0 ? (
@@ -178,6 +180,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               ))
             )}
           </div>
+          )}
         </section>
 
         <section className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-1 rounded-xl border border-linha bg-white p-6">

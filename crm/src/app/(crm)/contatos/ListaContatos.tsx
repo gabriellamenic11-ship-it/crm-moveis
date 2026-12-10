@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Campo, { BotaoPrincipal, Erro } from "@/components/Campo";
 import Gaveta, { Escolha } from "@/components/Gaveta";
-import { diasDesde, formatarTelefone, soDigitos, telefoneValido, textoDias } from "@/lib/regras";
+import { diasDesde, formatarTelefone, soDigitos, telefoneValido, textoDias, iniciais } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { todasAsPaginas } from "@/lib/paginas";
 import type { Tag } from "@/lib/tipos";
@@ -32,9 +32,6 @@ function CorEtapa({ c }: { c: Contato }) {
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${cor}`}>{c.etapa}</span>;
 }
 
-function iniciais(nome: string) {
-  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
-}
 
 type PropsForm = { lojaId: string; origens: Tag[]; agencias: Tag[]; fases: FaseLista[]; equipe: Pessoa[]; contato?: Contato; aoSalvar: (c: Contato, fechar?: boolean) => void; aoFechar: () => void };
 
