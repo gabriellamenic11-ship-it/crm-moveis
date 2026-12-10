@@ -102,6 +102,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [agora, setAgora] = useState(() => new Date()); // atualiza o tempo da janela de 24 h a cada minuto
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [verArquivadas, setVerArquivadas] = useState(false);
+  const [arrastando, setArrastando] = useState(false); // arquivo sendo arrastado por cima da conversa
   const [menuDe, setMenuDe] = useState<string | null>(null); // conversa com o menu ⋮ aberto
   // Computador: a lista da esquerda pode ser esticada arrastando a borda. Fica guardado neste navegador.
   const [largura, setLargura] = useState(LARGURA_PADRAO);
@@ -153,6 +154,14 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       (!origem || c.origem === origem) &&
       (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes),
   );
+
+  // O campo da mensagem cresce com o texto (até metade da tela), para revisar tudo antes de enviar.
+  useEffect(() => {
+    const campo = campoTexto.current;
+    if (!campo) return;
+    campo.style.height = "auto";
+    campo.style.height = `${campo.scrollHeight + 2}px`;
+  }, [texto, abertaId]);
 
   // Sempre mostra a mensagem mais nova no fim da conversa.
   useEffect(() => {
@@ -688,7 +697,30 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       </aside>
 
       {/* ===== Conversa ===== */}
-      <section className={`${telaCelular === "conversa" ? "flex" : "hidden"} min-w-0 flex-1 flex-col bg-fundo md:flex`}>
+      <section
+        className={`${telaCelular === "conversa" ? "flex" : "hidden"} relative min-w-0 flex-1 flex-col bg-fundo md:flex`}
+        // Arrastar fotos, vídeos ou arquivos do computador para cima da conversa envia para o cliente.
+        onDragOver={(e) => {
+          if (!aberta || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setArrastando(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastando(false);
+        }}
+        onDrop={(e) => {
+          if (!aberta || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setArrastando(false);
+          if (enviandoArquivo || pendente || janelaFechada) return setErro("Não dá para enviar arquivo agora (janela de 24 h fechada ou outro envio em andamento).");
+          enviarArquivos([...e.dataTransfer.files]);
+        }}
+      >
+        {arrastando && (
+          <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-azul bg-azul-claro/90 text-sm font-semibold text-azul">
+            Solte aqui para enviar ao cliente
+          </div>
+        )}
         {!aberta ? (
           <p className="m-auto text-sm text-cinza">Escolha uma conversa na lista.</p>
         ) : (
@@ -856,6 +888,13 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                 ref={campoTexto}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
+                // Colar (Ctrl+V) uma imagem copiada também envia o arquivo.
+                onPaste={(e) => {
+                  const arquivos = [...e.clipboardData.files];
+                  if (!arquivos.length || enviandoArquivo || pendente || janelaFechada) return;
+                  e.preventDefault();
+                  enviarArquivos(arquivos);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault(); // Enter envia; Shift+Enter pula linha
@@ -867,7 +906,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                 disabled={janelaFechada}
                 placeholder={janelaFechada ? "Texto livre volta quando o cliente responder" : "Escreva uma mensagem…"}
                 aria-label="Mensagem"
-                className="order-first max-h-36 min-h-[42px] min-w-0 flex-1 basis-full resize-y rounded-lg border border-linha px-3.5 py-2.5 text-sm outline-azul disabled:bg-fundo md:order-none md:basis-auto"
+                className="order-first max-h-[50vh] min-h-[42px] min-w-0 flex-1 basis-full resize-none overflow-y-auto rounded-lg border border-linha px-3.5 py-2.5 text-sm outline-azul disabled:bg-fundo md:order-none md:basis-auto"
               />
               {aberta.negocio && (
                 <button
