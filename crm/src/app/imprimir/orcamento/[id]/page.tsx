@@ -17,7 +17,7 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
   const loja = await minhaLoja();
   const [{ orcamento: o, empresas }, { data: dadosLoja }] = await Promise.all([
     carregarOrcamento(id, loja.lojaId),
-    (await supabaseServidor()).from("lojas").select("logo").eq("id", loja.lojaId).single(),
+    (await supabaseServidor()).from("lojas").select("logo, apresentacao_orcamento").eq("id", loja.lojaId).single(),
   ]);
   const empresa = empresas.find((e) => e.id === o.empresaId);
   const parcelas = o.formasPagamento.includes("cartao") ? o.parcelas : 1;
@@ -92,9 +92,7 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
       <section className="ml-auto flex w-72 flex-col gap-1.5">
         <div className="flex justify-between"><span className="text-cinza">Subtotal</span><span>{formatarReal(conta.subtotal)}</span></div>
         {conta.descontoItens > 0 && <div className="flex justify-between"><span className="text-cinza">Descontos nos itens</span><span>− {formatarReal(conta.descontoItens)}</span></div>}
-        {conta.descontoGeral > 0 && (
-          <div className="flex justify-between"><span className="text-cinza">Desconto geral ({o.descontoGeralPct}%)</span><span>− {formatarReal(conta.descontoGeral)}</span></div>
-        )}
+        {/* O desconto geral não aparece para o cliente: ele só vê o total. */}
         {o.frete > 0 && <div className="flex justify-between"><span className="text-cinza">Frete e montagem</span><span>{formatarReal(o.frete)}</span></div>}
         <div className="mt-1 flex justify-between border-t border-texto pt-2 text-lg font-bold"><span>Total</span><span>{formatarReal(conta.total)}</span></div>
         {parcelas > 1 && <p className="text-right text-cinza">ou em até {parcelas}x de {formatarReal(conta.parcela)} no cartão</p>}
@@ -103,6 +101,9 @@ async function Documento({ params }: { params: Promise<{ id: string }> }) {
       <footer className="flex flex-col gap-1 border-t border-linha pt-4 text-cinza">
         <p><strong className="text-texto">Formas de pagamento:</strong> {textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela))}</p>
         <p><strong className="text-texto">Validade:</strong> até {formatarData(new Date(`${o.validade}T12:00:00`))}</p>
+        {o.prazoEntrega && <p><strong className="text-texto">Entrega:</strong> {o.prazoEntrega}</p>}
+        {o.brinde && <p><strong className="text-texto">Brinde:</strong> {o.brinde}</p>}
+        {dadosLoja?.apresentacao_orcamento && <p className="mt-4 whitespace-pre-line italic text-marinho">{dadosLoja.apresentacao_orcamento}</p>}
       </footer>
     </article>
   );

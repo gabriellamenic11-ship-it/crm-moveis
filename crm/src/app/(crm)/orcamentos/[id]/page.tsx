@@ -14,7 +14,7 @@ export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[
     (await supabaseServidor()).from("produtos").select("id, nome, sku, preco, estoque, foto, descricao, acabamento, cor, fornecedor").eq("loja_id", loja.lojaId).order("nome"),
     // Ao enviar, o negócio vai para a fase "Proposta enviada" (se a loja tiver uma com esse nome).
     (await supabaseServidor()).from("fases").select("id").eq("loja_id", loja.lojaId).ilike("nome", "proposta enviada").limit(1).maybeSingle(),
-    (await supabaseServidor()).from("lojas").select("logo").eq("id", loja.lojaId).single(),
+    (await supabaseServidor()).from("lojas").select("logo, apresentacao_orcamento").eq("id", loja.lojaId).single(),
   ]);
   if (produtos.error) throw new Error(`Não foi possível carregar o catálogo: ${produtos.error.message}`);
 
@@ -35,6 +35,7 @@ export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[
       limiteParcelado={loja.limiteParcelado}
       fasePropostaId={faseProposta.data?.id ?? null}
       logo={dadosLoja.data?.logo ?? null}
+      apresentacao={dadosLoja.data?.apresentacao_orcamento ?? ""}
     />
   );
 }

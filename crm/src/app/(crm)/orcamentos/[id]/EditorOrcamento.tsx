@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { EntradaDinheiro, Erro } from "@/components/Campo";
+import Gaveta from "@/components/Gaveta";
 import FotoProduto from "@/components/FotoProduto";
 import { FORMAS_PAGAMENTO, detalhesDoItem, numeroOrcamento, textoPagamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
 import { useRouter } from "next/navigation";
@@ -29,12 +30,13 @@ type Props = {
   limiteDesconto: number | null; // limite do vendedor à vista (null = sem limite, ou é o dono)
   limiteParcelado: number | null; // limite do vendedor no cartão em 2x ou mais
   logo: string | null; // logo da loja (pasta pública "fotos-produtos"), para o PDF
+  apresentacao: string; // texto fixo da loja (Admin), entra em todo orçamento
 };
 
 const VALIDADES = [7, 15, 30];
 const numeroCampo = "h-8 rounded-md border border-linha bg-white px-2 text-center text-sm font-semibold";
 
-export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto: limiteAVista, limiteParcelado, logo }: Props) {
+export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto: limiteAVista, limiteParcelado, logo, apresentacao }: Props) {
   const router = useRouter();
   const [o, setO] = useState(inicial);
   const [busca, setBusca] = useState("");
@@ -43,6 +45,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
   const [salvando, setSalvando] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [alterado, setAlterado] = useState(false);
+  // Mensagem pronta aberta para revisar/editar antes de enviar ao cliente.
+  const [revisando, setRevisando] = useState<{ formato: "texto" | "pdf"; texto: string } | null>(null);
 
   const mudar = (campos: Partial<Orcamento>) => {
     setO((atual) => ({ ...atual, ...campos }));
@@ -113,6 +117,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       validade: o.validade,
       desconto_geral_pct: o.descontoGeralPct,
       frete: o.frete,
+      prazo_entrega: o.prazoEntrega.trim() || null,
+      brinde: o.brinde.trim() || null,
     };
     const passo1 = await supabase.from("orcamentos").update(dados).eq("id", o.id);
     const passo2 =
@@ -151,29 +157,41 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     return true;
   }
 
-  async function enviar(formato: "texto" | "pdf") {
+  // Primeiro salva e abre a mensagem pronta para a pessoa conferir e personalizar.
+  async function revisar(formato: "texto" | "pdf") {
     if (o.itens.length === 0) return setErro("Adicione pelo menos um item antes de enviar.");
     if (!o.contatoId) return setErro("Este orçamento não está ligado a um cliente do CRM.");
     if (!(await salvar())) return;
-    const supabase = supabaseNavegador();
+    setRevisando({ formato, texto: montarMensagem(formato) });
+  }
 
+  function montarMensagem(formato: "texto" | "pdf") {
     const linhas = o.itens.map((i) => {
       const totalItem = i.quantidade * i.precoUnit * (1 - i.descontoPct / 100);
       const extras = [i.acabamento?.trim(), i.cor?.trim()].filter(Boolean).join(", ");
       return `• ${i.quantidade}x ${i.descricao}${extras ? ` (${extras})` : ""}${i.descontoPct ? ` (${i.descontoPct}% de desconto)` : ""}: ${formatarReal(totalItem)}`;
     });
     const saudacao = `Olá, ${o.clienteNome.split(" ")[0]}! Segue o orçamento ${numeroOrcamento(o.numero)} da ${lojaNome}`;
-    const mensagem = formato === "pdf" ? `${saudacao} em PDF.` : [
+    return formato === "pdf" ? `${saudacao} em PDF.` : [
       `${saudacao}:`,
       "",
       ...linhas,
-      ...(o.descontoGeralPct ? [`Desconto geral: ${o.descontoGeralPct}%`] : []),
+      // O desconto geral não aparece para o cliente: ele só vê o total.
       ...(o.frete ? [`Frete e montagem: ${formatarReal(o.frete)}`] : []),
       `Total: ${formatarReal(conta.total)}${parcelas > 1 ? ` (em ${parcelas}x de ${formatarReal(conta.parcela)})` : ""}`,
       `Formas de pagamento: ${textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela))}`,
+      ...(o.prazoEntrega.trim() ? [`Entrega: ${o.prazoEntrega.trim()}`] : []),
+      ...(o.brinde.trim() ? [`🎁 Brinde: ${o.brinde.trim()}`] : []),
       `Válido até ${formatarData(new Date(`${o.validade}T12:00:00`))}.`,
+      ...(apresentacao.trim() ? ["", apresentacao.trim()] : []),
       ...(empresa ? ["", `${empresa.razaoSocial} · CNPJ ${formatarCnpj(empresa.cnpj)}`] : []),
     ].join("\n");
+  }
+
+  async function enviar(formato: "texto" | "pdf", mensagem: string) {
+    if (!o.contatoId) return;
+    setRevisando(null);
+    const supabase = supabaseNavegador();
 
     // Em PDF: o CRM monta o arquivo e guarda na pasta privada da conversa; ele vai para o cliente como documento.
     let anexo: { anexo: string; anexo_nome: string; anexo_tipo: string } | null = null;
@@ -194,8 +212,10 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
             quantidade: i.quantidade, precoUnit: i.precoUnit, descontoPct: i.descontoPct,
           })),
           ...conta,
-          descontoGeralPct: o.descontoGeralPct,
           frete: o.frete,
+          prazoEntrega: o.prazoEntrega.trim(),
+          brinde: o.brinde.trim(),
+          apresentacao: apresentacao.trim(),
           parcelas,
           valorParcela: conta.parcela,
           pagamento: textoPagamento(o.formasPagamento, parcelas, formatarReal(conta.parcela)),
@@ -381,6 +401,14 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
           <input type="number" min={0} max={maxGeral} step="0.5" value={o.descontoGeralPct} onChange={(e) => mudar({ descontoGeralPct: travar(Number(e.target.value), maxGeral) })} className={`${numeroCampo} w-20`} />
         </label>
         {conta.descontoGeral > 0 && <p className="-mt-2 text-right text-xs text-ganho">− {formatarReal(conta.descontoGeral)}</p>}
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span className="shrink-0 text-cinza">Entrega</span>
+          <input value={o.prazoEntrega} onChange={(e) => mudar({ prazoEntrega: e.target.value })} maxLength={100} placeholder="Ex.: 20/01 ou 30 dias úteis" className="h-9 w-44 min-w-0 rounded-lg border border-linha px-2.5 text-right text-sm" />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span className="shrink-0 text-cinza">Brinde <span className="text-[11px]">(opcional)</span></span>
+          <input value={o.brinde} onChange={(e) => mudar({ brinde: e.target.value })} maxLength={200} placeholder="Ex.: almofadas" className="h-9 w-44 min-w-0 rounded-lg border border-linha px-2.5 text-right text-sm" />
+        </label>
         <label className="flex items-center justify-between text-sm">
           <span className="text-cinza">Frete e montagem</span>
           <EntradaDinheiro valor={o.frete} aoMudar={(n) => mudar({ frete: n })} className="w-32" />
@@ -433,10 +461,10 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
         <div className="mt-auto flex flex-col gap-2.5 pt-2">
           <p className="whitespace-nowrap text-center text-xs text-cinza">Envie o orçamento diretamente para o cliente:</p>
           <div className="flex gap-2">
-            <button type="button" onClick={() => enviar("texto")} disabled={salvando} className="h-11 flex-1 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
+            <button type="button" onClick={() => revisar("texto")} disabled={salvando} className="h-11 flex-1 rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-60">
               {salvando ? "Salvando…" : "Enviar em texto"}
             </button>
-            <button type="button" onClick={() => enviar("pdf")} disabled={salvando || gerandoPdf} className="h-11 flex-1 rounded-lg border-2 border-azul text-sm font-semibold text-azul disabled:opacity-60">
+            <button type="button" onClick={() => revisar("pdf")} disabled={salvando || gerandoPdf} className="h-11 flex-1 rounded-lg border-2 border-azul text-sm font-semibold text-azul disabled:opacity-60">
               {gerandoPdf ? "Montando PDF…" : "Enviar em PDF"}
             </button>
           </div>
@@ -449,6 +477,34 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
           </div>
         </div>
       </aside>
+
+      {revisando && (
+        <Gaveta titulo={revisando.formato === "pdf" ? "Mensagem que vai com o PDF" : "Revisar a mensagem"} aoFechar={() => setRevisando(null)}>
+          <p className="text-[13px] text-cinza">
+            Confira e, se quiser, personalize antes de enviar. A mudança vale só para este envio. Para um texto que entre em todo orçamento, use{" "}
+            <strong>Admin → Apresentação no orçamento</strong>.
+          </p>
+          <textarea
+            value={revisando.texto}
+            onChange={(e) => setRevisando({ ...revisando, texto: e.target.value })}
+            rows={revisando.formato === "pdf" ? 5 : 18}
+            maxLength={4000}
+            aria-label="Mensagem para o cliente"
+            className="w-full resize-y rounded-lg border border-linha px-3 py-2.5 text-sm leading-6 outline-azul"
+          />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setRevisando(null)} className="h-11 flex-1 rounded-lg border border-linha text-sm font-semibold">Voltar</button>
+            <button
+              type="button"
+              onClick={() => enviar(revisando.formato, revisando.texto.trim())}
+              disabled={!revisando.texto.trim()}
+              className="h-11 flex-[1.4] rounded-lg bg-azul text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enviar ao cliente
+            </button>
+          </div>
+        </Gaveta>
+      )}
     </div>
   );
 }

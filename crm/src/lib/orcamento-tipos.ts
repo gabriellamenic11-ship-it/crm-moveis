@@ -38,6 +38,8 @@ export type Orcamento = {
   validade: string; // AAAA-MM-DD
   descontoGeralPct: number;
   frete: number;
+  prazoEntrega: string; // "" = não informado
+  brinde: string; // "" = sem brinde
   status: "rascunho" | "enviado";
   enviadoEm: string | null;
   criadoEm: string;

@@ -14,9 +14,11 @@ export type DadosPdfOrcamento = {
   itens: { descricao: string; detalhes: string[]; fotoUrl: string | null; quantidade: number; precoUnit: number; descontoPct: number }[];
   subtotal: number;
   descontoItens: number;
-  descontoGeral: number;
-  descontoGeralPct: number;
+  descontoGeral: number; // não aparece para o cliente (só o total)
   frete: number;
+  prazoEntrega: string;
+  brinde: string;
+  apresentacao: string; // texto fixo da loja (Admin)
   total: number;
   parcelas: number;
   valorParcela: number;
@@ -154,7 +156,6 @@ export async function gerarPdfOrcamento(d: DadosPdfOrcamento): Promise<Blob> {
   y += 2;
   linhaTotal("Subtotal", real(d.subtotal));
   if (d.descontoItens > 0) linhaTotal("Descontos nos itens", `- ${real(d.descontoItens)}`);
-  if (d.descontoGeral > 0) linhaTotal(`Desconto geral (${String(d.descontoGeralPct).replace(".", ",")}%)`, `- ${real(d.descontoGeral)}`);
   if (d.frete > 0) linhaTotal("Frete e montagem", real(d.frete));
   pdf.setDrawColor(...escuro);
   pdf.setLineWidth(0.4);
@@ -183,6 +184,33 @@ export async function gerarPdfOrcamento(d: DadosPdfOrcamento): Promise<Blob> {
   pdf.setFont("helvetica", "normal");
   pdf.setTextColor(...cinza);
   pdf.text(`até ${d.validade}`, M + 40, y);
+  const info = (rotulo: string, valor: string) => {
+    y += 6;
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(...escuro);
+    pdf.text(rotulo, M, y);
+    pdf.setFont("helvetica", "normal");
+    pdf.setTextColor(...cinza);
+    const linhas: string[] = pdf.splitTextToSize(valor, 140);
+    pdf.text(linhas, M + 40, y);
+    y += (linhas.length - 1) * 4.5;
+  };
+  if (d.prazoEntrega) info("Entrega:", d.prazoEntrega);
+  if (d.brinde) info("Brinde:", d.brinde);
+
+  // ===== Apresentação da loja (texto fixo do Admin) =====
+  if (d.apresentacao) {
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(9.5);
+    const linhas: string[] = pdf.splitTextToSize(d.apresentacao, L - M);
+    if (y + 12 + linhas.length * 4.5 > 285) {
+      pdf.addPage();
+      y = 10;
+    }
+    y += 12;
+    pdf.setTextColor(...marinho);
+    pdf.text(linhas, M, y);
+  }
 
   return pdf.output("blob");
 }

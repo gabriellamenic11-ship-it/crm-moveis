@@ -9,7 +9,7 @@ export async function carregarOrcamento(id: string, lojaId: string) {
     supabase
       .from("orcamentos")
       .select(
-        "id, numero, negocio_id, cliente_nome, arquiteto, empresa_id, formas_pagamento, parcelas, validade, desconto_geral_pct, frete, status, enviado_em, criado_em, " +
+        "id, numero, negocio_id, cliente_nome, arquiteto, empresa_id, formas_pagamento, parcelas, validade, desconto_geral_pct, frete, prazo_entrega, brinde, status, enviado_em, criado_em, " +
           "negocio:negocios(contato_id, contato:contatos(telefone)), " +
           "itens:orcamento_itens(id, produto_id, descricao, quantidade, preco_unit, desconto_pct, ordem, produto:produtos(sku, foto, descricao, acabamento, cor, fornecedor))",
       )
@@ -24,7 +24,7 @@ export async function carregarOrcamento(id: string, lojaId: string) {
   // shortcut: o tipo dos dados embutidos não é inferido pelo cliente sem os tipos gerados do banco.
   const o = orc.data as unknown as {
     id: string; numero: number; negocio_id: string | null; cliente_nome: string; arquiteto: string | null; empresa_id: string | null;
-    formas_pagamento: FormaPagamento[]; parcelas: number; validade: string; desconto_geral_pct: number; frete: number;
+    formas_pagamento: FormaPagamento[]; parcelas: number; validade: string; desconto_geral_pct: number; frete: number; prazo_entrega: string | null; brinde: string | null;
     status: "rascunho" | "enviado"; enviado_em: string | null; criado_em: string;
     negocio: { contato_id: string; contato: { telefone: string } | null } | null;
     itens: { id: string; produto_id: string | null; descricao: string; quantidade: number; preco_unit: number; desconto_pct: number; ordem: number; produto: { sku: string | null; foto: string | null; descricao: string | null; acabamento: string | null; cor: string | null; fornecedor: string | null } | null }[];
@@ -44,6 +44,8 @@ export async function carregarOrcamento(id: string, lojaId: string) {
     validade: o.validade,
     descontoGeralPct: Number(o.desconto_geral_pct),
     frete: Number(o.frete),
+    prazoEntrega: o.prazo_entrega ?? "",
+    brinde: o.brinde ?? "",
     status: o.status,
     enviadoEm: o.enviado_em,
     criadoEm: o.criado_em,
