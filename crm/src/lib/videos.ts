@@ -26,7 +26,8 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
     if (formatoCerto && arquivo.size <= LIMITE) return arquivo; // já serve: envia como está
 
     if (!(await mb.canEncodeVideo("avc")) || !(await mb.canEncodeAudio("aac"))) {
-      throw new Error("Este navegador não consegue converter vídeos. Use o Chrome ou o Edge atualizados.");
+      const [v, a] = [await mb.canEncodeVideo("avc"), await mb.canEncodeAudio("aac")];
+      throw new Error(`Este navegador não consegue converter vídeos (vídeo: ${v ? "sim" : "não"}, som: ${a ? "sim" : "não"}). Use o Chrome ou o Edge atualizados.`);
     }
     const duracao = await input.computeDuration();
     if (!duracao) throw new Error("Não foi possível ler este vídeo.");
@@ -60,7 +61,7 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
     return new File([dados], arquivo.name.replace(/\.\w+$/, "") + ".mp4", { type: "video/mp4" });
   } catch (e) {
     if (e instanceof Error && /^(O vídeo|Mesmo|Não foi|Este navegador)/.test(e.message)) throw e;
-    throw new Error("Não foi possível converter este vídeo. Tente outro arquivo ou envie pelo celular.");
+    throw new Error(`Não foi possível converter este vídeo: ${e instanceof Error ? e.message.slice(0, 120) : "erro desconhecido"}`);
   } finally {
     input.dispose();
   }

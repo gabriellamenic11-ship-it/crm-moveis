@@ -395,7 +395,9 @@ Deno.serve(async (req) => {
       for (const s of valor.statuses ?? []) {
         const status = STATUS[s.status];
         if (!status) continue;
-        const motivo = s.errors?.[0] ? `${s.errors[0].code ?? ""} ${s.errors[0].title ?? ""}`.trim() : null;
+        // Inclui o detalhe da Meta (ex.: "codec de vídeo não suportado"), que diz o motivo exato.
+        const e0 = s.errors?.[0];
+        const motivo = e0 ? `${e0.code ?? ""} ${e0.title ?? ""}${e0.error_data?.details ? ` — ${e0.error_data.details}` : ""}`.trim().slice(0, 300) : null;
         const { error } = await supabase.rpc("atualizar_status_whatsapp", { p_phone_number_id: numeroDaLoja, p_wamid: String(s.id ?? ""), p_status: status, p_erro: motivo });
         if (error) console.error("Erro ao atualizar status:", error.message);
       }
