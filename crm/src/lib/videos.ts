@@ -2,6 +2,8 @@
 // e diminui para caber em 16 MB, com qualidade parecida com a do próprio WhatsApp (até 720p).
 // Usa o Mediabunny (https://mediabunny.dev, MPL-2.0); só é carregado quando há vídeo para preparar.
 
+import type { BufferTarget, Conversion, Mp4OutputFormat, Output } from "mediabunny"; // só tipos: não pesa a tela
+
 const LIMITE = 16 * 1024 * 1024;
 const ALVO_BYTES = 14.5 * 1024 * 1024; // folga para o cabeçalho do arquivo
 const AUDIO_BPS = 96_000;
@@ -37,21 +39,36 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
       throw new Error(`O vídeo é longo demais para o WhatsApp (${Math.round(duracao)} s). Envie um trecho de até uns 3 minutos.`);
     }
 
-    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
-    const conversao = await mb.Conversion.init({
-      input,
-      output,
-      tracks: "primary",
-      video: (faixa) => {
-        const escala = Math.min(1, MAIOR_LADO / Math.max(faixa.displayWidth, faixa.displayHeight));
-        // Lados em número par: exigência do formato de vídeo do WhatsApp (H.264).
-        const par = (n: number) => Math.max(2, Math.round((n * escala) / 2) * 2);
-        return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: new mb.Quality(videoBps), forceTranscode: true };
-      },
-      audio: { codec: "aac", quality: new mb.Quality(AUDIO_BPS), forceTranscode: true },
-      showWarnings: false,
-    });
-    if (!conversao.isValid) throw new Error("Não foi possível converter este vídeo.");
+    // Tenta em 720p; se o aparelho não codificar nesse tamanho, tenta menor. Nunca envia vídeo sem imagem.
+    let saida: { output: Output<Mp4OutputFormat, BufferTarget>; conversao: Conversion } | null = null;
+    let motivo = "";
+    for (const maiorLado of [MAIOR_LADO, 960, 640]) {
+      const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+      const conversao = await mb.Conversion.init({
+        input,
+        output,
+        tracks: "primary",
+        video: (faixa) => {
+          const escala = Math.min(1, maiorLado / Math.max(faixa.displayWidth, faixa.displayHeight));
+          // Lados em número par: exigência do formato de vídeo do WhatsApp (H.264).
+          const par = (n: number) => Math.max(2, Math.round((n * escala) / 2) * 2);
+          return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: new mb.Quality(videoBps), forceTranscode: true };
+        },
+        audio: { codec: "aac", quality: new mb.Quality(AUDIO_BPS), forceTranscode: true },
+        showWarnings: false,
+      });
+      const imagemFora = conversao.discardedTracks.find((d) => d.track.isVideoTrack());
+      if (conversao.isValid && !imagemFora) {
+        saida = { output, conversao };
+        break;
+      }
+      motivo = imagemFora?.reason ?? "conversão inválida";
+      if (motivo === "undecodable_source_codec") {
+        throw new Error("Este celular não consegue ler o formato deste vídeo (provavelmente HEVC). Na câmera, desligue “Vídeos de alta eficiência” (HEVC) e grave de novo, ou envie pelo computador.");
+      }
+    }
+    if (!saida) throw new Error(`Este celular não consegue converter a imagem do vídeo (${motivo}). Tente pelo computador.`);
+    const { output, conversao } = saida;
     conversao.onProgress = (p) => aoProgredir(p);
     await conversao.execute();
 
@@ -60,7 +77,7 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
     if (dados.byteLength > LIMITE) throw new Error("Mesmo diminuído, o vídeo passou de 16 MB. Envie um trecho menor.");
     return new File([dados], arquivo.name.replace(/\.\w+$/, "") + ".mp4", { type: "video/mp4" });
   } catch (e) {
-    if (e instanceof Error && /^(O vídeo|Mesmo|Não foi|Este navegador)/.test(e.message)) throw e;
+    if (e instanceof Error && /^(O vídeo|Mesmo|Não foi|Este navegador|Este celular)/.test(e.message)) throw e;
     throw new Error(`Não foi possível converter este vídeo: ${e instanceof Error ? e.message.slice(0, 120) : "erro desconhecido"}`);
   } finally {
     input.dispose();

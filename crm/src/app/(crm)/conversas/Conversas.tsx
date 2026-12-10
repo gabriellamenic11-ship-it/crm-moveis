@@ -399,7 +399,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       } catch (e) {
         // Navegador sem conversão (ex.: iPhone antigo): se couber em 16 MB, tenta como está, mas avisa o motivo.
         const motivo = e instanceof Error ? e.message : "não foi possível converter.";
-        if (arquivo.size <= 16 * 1024 * 1024 && !motivo.startsWith("O vídeo")) {
+        if (arquivo.size <= 16 * 1024 * 1024 && !/^(O vídeo|Este celular)/.test(motivo)) {
           arquivos.push(arquivo);
           setErro(`Não deu para converter "${arquivo.name}" neste aparelho (${motivo}). Ele vai do jeito que está e o WhatsApp pode recusar.`);
         } else setErro(`"${arquivo.name}": ${motivo}`);
