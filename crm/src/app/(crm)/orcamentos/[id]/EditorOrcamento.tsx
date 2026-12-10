@@ -6,7 +6,7 @@ import { EntradaDinheiro, Erro } from "@/components/Campo";
 import FotoProduto from "@/components/FotoProduto";
 import { FORMAS_PAGAMENTO, detalhesDoItem, numeroOrcamento, textoPagamento, type EmpresaOrcamento, type FormaPagamento, type ItemOrcamento, type Orcamento } from "@/lib/orcamento-tipos";
 import { useRouter } from "next/navigation";
-import { calcularOrcamento, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
+import { calcularOrcamento, descontoMaximo, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { dataDaquiA } from "@/lib/criar-orcamento";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
@@ -55,6 +55,11 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
   const parcelas = o.formasPagamento.includes("cartao") ? o.parcelas : 1;
   const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
   const limiteDesconto = parcelas > 1 ? limiteParcelado : limiteAVista;
+  // Com limite, os campos de desconto não deixam passar dele (contando preço baixado e o outro desconto).
+  const precoCatalogo = (id: string | null) => catalogo.find((p) => p.id === id)?.preco ?? null;
+  const maxGeral = limiteDesconto == null ? 100 : Math.min(limiteDesconto, ...o.itens.map((i) => descontoMaximo(limiteDesconto, precoCatalogo(i.produtoId), i.precoUnit, i.descontoPct)));
+  const maxItem = (i: (typeof o.itens)[number]) => (limiteDesconto == null ? 100 : descontoMaximo(limiteDesconto, precoCatalogo(i.produtoId), i.precoUnit, o.descontoGeralPct));
+  const travar = (valor: number, max: number) => Math.max(0, Math.min(max, Number.isFinite(valor) ? valor : 0));
   const tipoLimite = parcelas > 1 ? "no parcelado" : "à vista";
   const empresa = empresas.find((e) => e.id === o.empresaId);
 
@@ -71,7 +76,6 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     if (o.descontoGeralPct < 0 || o.descontoGeralPct > 100) return "O desconto geral deve ser de 0% a 100%.";
     if (limiteDesconto != null) {
       // Mesma conta do banco: preço abaixo do catálogo + desconto do item + desconto geral, somados.
-      const precoCatalogo = (id: string | null) => catalogo.find((p) => p.id === id)?.preco ?? null;
       const passou = o.itens.find((i) => descontoTotalItem(precoCatalogo(i.produtoId), i.precoUnit, i.descontoPct, o.descontoGeralPct) > limiteDesconto + 0.005);
       if (passou || o.descontoGeralPct > limiteDesconto) {
         return `Desconto acima do limite de ${limiteDesconto}% ${tipoLimite} para vendedores${passou ? ` em "${passou.descricao}" (contando preço baixado e descontos somados)` : ""}. Peça ao dono da loja para dar esse desconto.`;
@@ -351,7 +355,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
                     <EntradaDinheiro valor={i.precoUnit} aoMudar={(n) => mudarItem(i.chave, { precoUnit: n })} aria-label={`Preço de ${i.descricao}`} className="w-32" />
                   </td>
                   <td className="px-2 py-2.5 text-center">
-                    <input type="number" min={0} max={100} step="0.5" value={i.descontoPct} onChange={(e) => mudarItem(i.chave, { descontoPct: Number(e.target.value) })} aria-label={`Desconto em % de ${i.descricao}`} className={`${numeroCampo} w-16`} />
+                    <input type="number" min={0} max={maxItem(i)} step="0.5" value={i.descontoPct} onChange={(e) => mudarItem(i.chave, { descontoPct: travar(Number(e.target.value), maxItem(i)) })} title={limiteDesconto != null ? `Até ${maxItem(i)}% neste item` : undefined} aria-label={`Desconto em % de ${i.descricao}`} className={`${numeroCampo} w-16`} />
                   </td>
                   <td className="px-4 py-2.5 text-right font-bold whitespace-nowrap">{formatarReal(i.quantidade * i.precoUnit * (1 - i.descontoPct / 100))}</td>
                   <td className="pr-3 text-right">
@@ -370,8 +374,11 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
         <div className="flex justify-between text-sm"><span className="text-cinza">Subtotal</span><span>{formatarReal(conta.subtotal)}</span></div>
         <div className="flex justify-between text-sm"><span className="text-cinza">Descontos nos itens</span><span className="text-ganho">− {formatarReal(conta.descontoItens)}</span></div>
         <label className="flex items-center justify-between text-sm">
-          <span className="text-cinza">Desconto geral (%)</span>
-          <input type="number" min={0} max={100} step="0.5" value={o.descontoGeralPct} onChange={(e) => mudar({ descontoGeralPct: Number(e.target.value) })} className={`${numeroCampo} w-20`} />
+          <span className="text-cinza">
+            Desconto geral (%)
+            {limiteDesconto != null && <span className="block text-[11px]">seu limite: até {maxGeral.toLocaleString("pt-BR")}%</span>}
+          </span>
+          <input type="number" min={0} max={maxGeral} step="0.5" value={o.descontoGeralPct} onChange={(e) => mudar({ descontoGeralPct: travar(Number(e.target.value), maxGeral) })} className={`${numeroCampo} w-20`} />
         </label>
         {conta.descontoGeral > 0 && <p className="-mt-2 text-right text-xs text-ganho">− {formatarReal(conta.descontoGeral)}</p>}
         <label className="flex items-center justify-between text-sm">

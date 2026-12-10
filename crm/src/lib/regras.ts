@@ -77,6 +77,19 @@ export function descontoTotalItem(precoCatalogo: number | null, precoUnit: numbe
   return (1 - (precoUnit / referencia) * (1 - descontoPct / 100) * (1 - descontoGeralPct / 100)) * 100;
 }
 
+/**
+ * Maior desconto (em %) que ainda cabe no limite do vendedor, para travar o campo enquanto ele digita.
+ * `outros` = o que já reduz o preço daquele item além do desconto que está sendo editado
+ * (preço abaixo do catálogo e o outro desconto, geral ou do item). Mesma conta de descontoTotalItem.
+ */
+export function descontoMaximo(limitePct: number, precoCatalogo: number | null, precoUnit: number, outroDescontoPct: number): number {
+  const referencia = precoCatalogo && precoCatalogo > 0 ? precoCatalogo : precoUnit;
+  const resta = referencia > 0 ? (precoUnit / referencia) * (1 - outroDescontoPct / 100) : 1;
+  if (resta <= 0) return 0;
+  const max = (1 - (1 - limitePct / 100) / resta) * 100;
+  return Math.max(0, Math.min(100, Math.floor(max * 100 + 1e-6) / 100));
+}
+
 /** CNPJ válido: 14 dígitos com os dois dígitos verificadores corretos. */
 export function cnpjValido(cnpj: string): boolean {
   const d = soDigitos(cnpj);

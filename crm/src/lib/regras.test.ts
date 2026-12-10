@@ -8,6 +8,7 @@ import {
   calcularOrcamento,
   cnpjValido,
   descontoTotalItem,
+  descontoMaximo,
   formatarCnpj,
   combinaBusca,
   diasDesde,
@@ -142,4 +143,12 @@ test("formatarTelefone: brasileiro e de fora do Brasil", () => {
   assert.equal(formatarTelefone("11987421180"), "(11) 98742-1180");
   assert.equal(formatarTelefone("1132451180"), "(11) 3245-1180");
   assert.equal(formatarTelefone("34641407845"), "+34641407845");
+});
+
+test("descontoMaximo trava o desconto no limite do vendedor", () => {
+  assert.equal(descontoMaximo(25, 1000, 1000, 0), 25); // sem outro desconto: o próprio limite
+  assert.equal(descontoMaximo(25, 1000, 1000, 10), 16.66); // 10% no item: o geral só pode ir até 16,66%
+  assert.equal(descontoMaximo(25, 1000, 800, 0), 6.25); // preço já baixado de 1000 para 800
+  assert.equal(descontoMaximo(25, 1000, 700, 0), 0); // preço baixado além do limite: nada mais
+  assert.ok(descontoTotalItem(1000, 1000, 10, descontoMaximo(25, 1000, 1000, 10)) <= 25);
 });
