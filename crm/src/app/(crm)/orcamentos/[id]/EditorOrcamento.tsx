@@ -26,14 +26,15 @@ type Props = {
   lojaNome: string;
   usuarioId: string;
   fasePropostaId: string | null;
-  limiteDesconto: number | null; // limite do vendedor (null = sem limite, ou é o dono)
+  limiteDesconto: number | null; // limite do vendedor à vista (null = sem limite, ou é o dono)
+  limiteParcelado: number | null; // limite do vendedor no cartão em 2x ou mais
   logo: string | null; // logo da loja (pasta pública "fotos-produtos"), para o PDF
 };
 
 const VALIDADES = [7, 15, 30];
 const numeroCampo = "h-8 rounded-md border border-linha bg-white px-2 text-center text-sm font-semibold";
 
-export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto, logo }: Props) {
+export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, lojaNome, usuarioId, fasePropostaId, limiteDesconto: limiteAVista, limiteParcelado, logo }: Props) {
   const router = useRouter();
   const [o, setO] = useState(inicial);
   const [busca, setBusca] = useState("");
@@ -53,6 +54,8 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
 
   const parcelas = o.formasPagamento.includes("cartao") ? o.parcelas : 1;
   const conta = calcularOrcamento(o.itens, o.descontoGeralPct, o.frete, parcelas);
+  const limiteDesconto = parcelas > 1 ? limiteParcelado : limiteAVista;
+  const tipoLimite = parcelas > 1 ? "no parcelado" : "à vista";
   const empresa = empresas.find((e) => e.id === o.empresaId);
 
   const termo = busca.trim().toLowerCase();
@@ -71,7 +74,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
       const precoCatalogo = (id: string | null) => catalogo.find((p) => p.id === id)?.preco ?? null;
       const passou = o.itens.find((i) => descontoTotalItem(precoCatalogo(i.produtoId), i.precoUnit, i.descontoPct, o.descontoGeralPct) > limiteDesconto + 0.005);
       if (passou || o.descontoGeralPct > limiteDesconto) {
-        return `Desconto acima do limite de ${limiteDesconto}% para vendedores${passou ? ` em "${passou.descricao}" (contando preço baixado e descontos somados)` : ""}. Peça ao dono da loja para dar esse desconto.`;
+        return `Desconto acima do limite de ${limiteDesconto}% ${tipoLimite} para vendedores${passou ? ` em "${passou.descricao}" (contando preço baixado e descontos somados)` : ""}. Peça ao dono da loja para dar esse desconto.`;
       }
     }
     if (o.frete < 0) return "O frete não pode ser negativo.";
@@ -135,7 +138,7 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
     if (falha) {
       setErro(
         falha.message.includes("DESCONTO_ACIMA_DO_LIMITE")
-          ? `Desconto acima do limite de ${limiteDesconto}% para vendedores. Peça ao dono da loja para dar esse desconto.`
+          ? `Desconto acima do limite de ${limiteDesconto}% ${tipoLimite} para vendedores. Peça ao dono da loja para dar esse desconto.`
           : "Não foi possível salvar o orçamento. Confira sua internet e tente de novo.",
       );
       return false;

@@ -32,6 +32,7 @@ export default async function OrcamentoPage({ params }: PageProps<"/orcamentos/[
       lojaNome={loja.lojaNome}
       usuarioId={loja.usuarioId}
       limiteDesconto={loja.limiteDesconto}
+      limiteParcelado={loja.limiteParcelado}
       fasePropostaId={faseProposta.data?.id ?? null}
       logo={dadosLoja.data?.logo ?? null}
     />

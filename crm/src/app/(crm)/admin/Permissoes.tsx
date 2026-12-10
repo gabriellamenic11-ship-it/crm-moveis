@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Erro } from "@/components/Campo";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
-export type ConfigLoja = { veSoProprios: boolean; editaFunil: boolean; descontoMax: number | null; exporta: boolean };
+export type ConfigLoja = { veSoProprios: boolean; editaFunil: boolean; descontoMax: number | null; descontoMaxParcelado: number | null; exporta: boolean };
 
 // O que os vendedores podem fazer. As regras valem no banco (não só na tela): o dono sempre pode tudo.
 export default function Permissoes({ inicial, lojaId, souDono }: { inicial: ConfigLoja; lojaId: string; souDono: boolean }) {
@@ -22,6 +22,7 @@ export default function Permissoes({ inicial, lojaId, souDono }: { inicial: Conf
         vendedor_ve_so_proprios: novo.veSoProprios,
         vendedor_edita_funil: novo.editaFunil,
         desconto_max_vendedor: novo.descontoMax,
+        desconto_max_vendedor_parcelado: novo.descontoMaxParcelado,
         vendedor_exporta: novo.exporta,
       })
       .eq("id", lojaId);
@@ -53,6 +54,36 @@ export default function Permissoes({ inicial, lojaId, souDono }: { inicial: Conf
     </div>
   );
 
+  // Campo de % do limite de desconto: vazio = sem limite.
+  const limite = (rotulo: string, ajuda: string, valor: number | null, mudar: (v: number | null) => void) => (
+    <div className="flex items-center gap-3 pl-3">
+      <div className="flex-1">
+        <p className="text-[13px] font-semibold">{rotulo}</p>
+        <p className="text-xs text-cinza">{ajuda}</p>
+      </div>
+      <span className="flex items-center gap-1.5">
+        <input
+          key={valor ?? "sem"}
+          type="number"
+          min={0}
+          max={100}
+          step={1}
+          disabled={!souDono}
+          defaultValue={valor ?? ""}
+          placeholder="Sem limite"
+          onBlur={(e) => {
+            const texto = e.target.value.trim();
+            const v = texto === "" ? null : Math.min(100, Math.max(0, Number(texto)));
+            if (v !== valor) mudar(v);
+          }}
+          aria-label={`Limite de desconto ${rotulo.toLowerCase()} em %`}
+          className="h-8 w-24 rounded-md border border-linha px-2 text-center text-sm font-semibold placeholder:text-xs placeholder:font-normal"
+        />
+        <span className="text-sm">%</span>
+      </span>
+    </div>
+  );
+
   return (
     <section className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-4 rounded-xl border border-linha bg-white p-6">
       <div className="flex items-baseline justify-between">
@@ -63,40 +94,14 @@ export default function Permissoes({ inicial, lojaId, souDono }: { inicial: Conf
         salvar({ ...config, veSoProprios: v }),
       )}
       {chave("Editar etapas e tags do funil", "Mudanças valem para toda a loja", config.editaFunil, (v) => salvar({ ...config, editaFunil: v }))}
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
+      <div className="flex flex-col gap-2">
+        <div>
           <p className="text-sm font-semibold">Limite de desconto</p>
-          <p className="text-xs text-cinza">Acima disso, só o dono pode dar o desconto</p>
+          <p className="text-xs text-cinza">Acima disso, só o dono ou o gerente pode dar o desconto. Deixe vazio para não ter limite</p>
         </div>
-        {config.descontoMax == null ? (
-          <button type="button" disabled={!souDono} onClick={() => salvar({ ...config, descontoMax: 10 })} className="rounded-md border border-linha px-2 py-1 text-xs font-semibold">
-            Sem limite
-          </button>
-        ) : (
-          <span className="flex items-center gap-1.5">
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={1}
-              disabled={!souDono}
-              defaultValue={config.descontoMax}
-              onBlur={(e) => {
-                const v = Math.min(100, Math.max(0, Number(e.target.value)));
-                if (v !== config.descontoMax) salvar({ ...config, descontoMax: v });
-              }}
-              aria-label="Limite de desconto do vendedor em %"
-              className="h-8 w-16 rounded-md border border-linha px-2 text-center text-sm font-semibold"
-            />
-            <span className="text-sm">%</span>
-          </span>
-        )}
+        {limite("À vista", "Pix, dinheiro, boleto ou cartão em 1x", config.descontoMax, (v) => salvar({ ...config, descontoMax: v }))}
+        {limite("Parcelado", "Cartão em 2x ou mais", config.descontoMaxParcelado, (v) => salvar({ ...config, descontoMaxParcelado: v }))}
       </div>
-      {souDono && config.descontoMax != null && (
-        <button type="button" onClick={() => salvar({ ...config, descontoMax: null })} className="-mt-2 self-end text-xs font-semibold text-azul">
-          Tirar o limite
-        </button>
-      )}
       {chave("Exportar contatos", "Mostra o botão de baixar planilha. Os contatos que o vendedor já vê na tela continuam visíveis para ele", config.exporta, (v) => salvar({ ...config, exporta: v }))}
       <Erro texto={erro} />
     </section>

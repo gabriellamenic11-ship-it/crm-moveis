@@ -21,7 +21,7 @@ export default async function AdminPage() {
     supabase.from("membros").select("usuario_id, nome, papel, email").eq("loja_id", loja.lojaId).order("criado_em"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
     supabase.from("convites").select("id, email, papel, token, expira_em").eq("loja_id", loja.lojaId).is("aceito_em", null).order("criado_em", { ascending: false }),
-    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, vendedor_exporta, logo").eq("id", loja.lojaId).single(),
+    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, desconto_max_vendedor_parcelado, vendedor_exporta, logo").eq("id", loja.lojaId).single(),
     // Relatório da equipe: só o dono vê (vendedor não carrega esses dados).
     souDono ? supabase.from("negocios").select("valor, fase_id, vendedor_id, criado_em, fase_desde").eq("loja_id", loja.lojaId) : null,
     souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
@@ -97,6 +97,7 @@ export default async function AdminPage() {
             veSoProprios: config.data.vendedor_ve_so_proprios,
             editaFunil: config.data.vendedor_edita_funil,
             descontoMax: config.data.desconto_max_vendedor == null ? null : Number(config.data.desconto_max_vendedor),
+            descontoMaxParcelado: config.data.desconto_max_vendedor_parcelado == null ? null : Number(config.data.desconto_max_vendedor_parcelado),
             exporta: config.data.vendedor_exporta,
           } satisfies ConfigLoja}
           lojaId={loja.lojaId}
