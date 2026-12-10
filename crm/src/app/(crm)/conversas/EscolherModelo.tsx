@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ordenarModelos } from "@/lib/modelos-sugeridos";
 import { numeroOrcamento } from "@/lib/orcamento-tipos";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { CUSTO_MODELO, TIPO_MODELO, camposDoModelo, chamarModelos, preencherModelo, tituloModelo, type Modelo } from "@/lib/whatsapp";
@@ -26,7 +27,7 @@ export default function EscolherModelo({ lojaId, lojaNome, cliente, negocioId, a
   useEffect(() => {
     chamarModelos<{ modelos: Modelo[] }>(lojaId, "listar").then((r) => {
       if (!r.ok) return setErro(r.erro);
-      const aprovados = r.modelos.filter((m) => m.status === "APPROVED");
+      const aprovados = ordenarModelos(r.modelos.filter((m) => m.status === "APPROVED")); // mais "quentes" primeiro
       setModelos(aprovados);
       setEscolhido(aprovados[0]?.id ?? null);
     });

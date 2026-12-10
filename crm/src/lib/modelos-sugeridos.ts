@@ -4,6 +4,7 @@
 
 export type ModeloSugerido = { grupo: string; titulo: string; texto: string; botoes: string[] };
 
+// Em ordem de prioridade: primeiro os de cliente "quente" (retomar atendimento e orçamento), por último os de entrega.
 export const MODELOS_SUGERIDOS: ModeloSugerido[] = [
   {
     grupo: "Antes do orçamento",
@@ -13,33 +14,21 @@ export const MODELOS_SUGERIDOS: ModeloSugerido[] = [
   },
   {
     grupo: "Antes do orçamento",
-    titulo: "Detalhes para o orçamento",
-    texto: "Olá, {{nome}}! 📋 Aqui é da {{loja}}. Para preparar o seu orçamento, preciso confirmar alguns detalhes, como medidas e cor. Posso te fazer algumas perguntas rápidas?",
-    botoes: ["Pode perguntar", "Agora não"],
-  },
-  {
-    grupo: "Antes do orçamento",
-    titulo: "Depois da visita a loja",
-    texto: "Olá, {{nome}}! 🛋️ Obrigado pela visita à {{loja}}. Fiquei de te passar mais detalhes sobre os produtos que você viu. Posso enviar agora?",
-    botoes: ["Pode enviar", "Agora não"],
-  },
-  {
-    grupo: "Antes do orçamento",
     titulo: "Atendimento em aberto",
     texto: "Olá, {{nome}}! Aqui é da {{loja}}. Seu atendimento ficou em aberto e não quero te deixar sem resposta. Ainda posso te ajudar?",
     botoes: ["Sim, pode ajudar", "Não preciso mais"],
-  },
-  {
-    grupo: "Antes do orçamento",
-    titulo: "Orcamento pronto",
-    texto: "Olá, {{nome}}! 📋 O orçamento que você pediu na {{loja}} já está pronto. Posso enviar por aqui?",
-    botoes: ["Pode enviar", "Agora não"],
   },
   {
     grupo: "Depois do orçamento",
     titulo: "Acompanhar orcamento",
     texto: "Olá, {{nome}}! Tudo bem? Aqui é da {{loja}}, acompanhando o orçamento {{orcamento}} que enviamos para você. Ficou alguma dúvida ou quer ajustar algum item?",
     botoes: ["Tenho dúvidas", "Quero ajustar", "Está tudo certo"],
+  },
+  {
+    grupo: "Antes do orçamento",
+    titulo: "Orcamento pronto",
+    texto: "Olá, {{nome}}! 📋 O orçamento que você pediu na {{loja}} já está pronto. Posso enviar por aqui?",
+    botoes: ["Pode enviar", "Agora não"],
   },
   {
     grupo: "Depois do orçamento",
@@ -52,6 +41,18 @@ export const MODELOS_SUGERIDOS: ModeloSugerido[] = [
     titulo: "Ajustar orcamento",
     texto: "Olá, {{nome}}! Sobre o orçamento {{orcamento}}, consigo revisar itens, medidas ou forma de pagamento para ficar do jeito que você precisa. Posso te mandar uma nova versão?",
     botoes: ["Pode mandar", "Agora não"],
+  },
+  {
+    grupo: "Antes do orçamento",
+    titulo: "Detalhes para o orçamento",
+    texto: "Olá, {{nome}}! 📋 Aqui é da {{loja}}. Para preparar o seu orçamento, preciso confirmar alguns detalhes, como medidas e cor. Posso te fazer algumas perguntas rápidas?",
+    botoes: ["Pode perguntar", "Agora não"],
+  },
+  {
+    grupo: "Antes do orçamento",
+    titulo: "Depois da visita a loja",
+    texto: "Olá, {{nome}}! 🛋️ Obrigado pela visita à {{loja}}. Fiquei de te passar mais detalhes sobre os produtos que você viu. Posso enviar agora?",
+    botoes: ["Pode enviar", "Agora não"],
   },
   {
     grupo: "Depois da venda",
@@ -70,3 +71,10 @@ export const MODELOS_SUGERIDOS: ModeloSugerido[] = [
 /** Mesmo nome técnico que a Meta guarda ("Orcamento pronto" → "orcamento_pronto"), para saber se a loja já criou. */
 export const nomeTecnicoModelo = (titulo: string) =>
   titulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
+
+/** Lista de modelos da loja na mesma ordem dos sugeridos; os criados pela loja vêm depois, em ordem alfabética. */
+export function ordenarModelos<T extends { nome: string }>(modelos: T[]): T[] {
+  const posicao = new Map(MODELOS_SUGERIDOS.map((m, i) => [nomeTecnicoModelo(m.titulo), i]));
+  const lugar = (m: T) => posicao.get(m.nome) ?? MODELOS_SUGERIDOS.length;
+  return [...modelos].sort((a, b) => lugar(a) - lugar(b) || a.nome.localeCompare(b.nome, "pt-BR"));
+}

@@ -6,7 +6,7 @@ import { BotaoPrincipal, Erro } from "@/components/Campo";
 import {
   CAMPOS_MODELO, CUSTO_MODELO, SITUACAO_MODELO, TIPO_MODELO, camposDoModelo, chamarModelos, preencherModelo, tituloModelo, type Modelo,
 } from "@/lib/whatsapp";
-import { MODELOS_SUGERIDOS, nomeTecnicoModelo } from "@/lib/modelos-sugeridos";
+import { MODELOS_SUGERIDOS, nomeTecnicoModelo, ordenarModelos } from "@/lib/modelos-sugeridos";
 
 type Props = { lojaId: string; lojaNome: string; souDono: boolean; abrirNovo?: boolean };
 type Rascunho = { id?: string; titulo: string; categoria: "MARKETING" | "UTILITY"; texto: string; botoes: string[] };
@@ -49,8 +49,9 @@ export default function MensagensModelo({ lojaId, lojaNome, souDono, abrirNovo =
       setModelos([]);
       return setErro(r.erro);
     }
-    setModelos(r.modelos);
-    setEscolhido((atual) => atual ?? r.modelos[0]?.id ?? null);
+    const ordenados = ordenarModelos(r.modelos);
+    setModelos(ordenados);
+    setEscolhido((atual) => atual ?? ordenados[0]?.id ?? null);
   }
   useEffect(() => {
     // Busca na Meta ao abrir a tela (os modelos não ficam guardados no banco do CRM).
