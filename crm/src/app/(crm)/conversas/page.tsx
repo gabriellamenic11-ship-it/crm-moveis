@@ -5,7 +5,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Fase, Membro, Tag } from "@/lib/tipos";
 import Conversas, { type ContatoConversa } from "./Conversas";
 import { CAMPOS_MENSAGEM, paraMensagem } from "./mensagens";
-import { CAMPOS_CONTATO, paraContato } from "./contatos";
+import { CAMPOS_CONTATO, CONVERSAS_POR_VEZ, consultaConversas, paraContato } from "./contatos";
 
 export const metadata: Metadata = { title: "Conversas · Lumi CRM" };
 
@@ -15,16 +15,8 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   const supabase = await supabaseServidor();
 
   const [contatos, fases, equipe, tags, whatsapp, naoLidas, ia] = await Promise.all([
-    todasAsPaginas((de, ate) =>
-      supabase
-        .from("contatos")
-        .select(CAMPOS_CONTATO)
-        .eq("loja_id", loja.lojaId)
-        .order("id")
-        .order("criada_em", { referencedTable: "mensagens", ascending: false })
-        .limit(1, { referencedTable: "mensagens" })
-        .range(de, ate),
-    ),
+    // Só as conversas mais recentes; as antigas a lista pede quando a pessoa clica em "Carregar mais".
+    consultaConversas(supabase, loja.lojaId).range(0, CONVERSAS_POR_VEZ - 1),
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia", "origem"]).order("criada_em"),
@@ -54,12 +46,24 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   // A conversa pedida no endereço já vem carregada do servidor.
   // Só abre uma conversa quando ela é pedida no endereço (clique numa notificação, "Enviar ao cliente"…).
   // Sem isso, a tela abre só com a lista: a pessoa escolhe quem quer ler (e a bolinha não some sozinha).
+  // Conversa pedida que não está entre as recentes (ex.: cliente antigo aberto pelo Negócios): busca à parte.
+  if (typeof contato === "string" && !lista.some((c) => c.id === contato)) {
+    const { data } = await supabase
+      .from("contatos")
+      .select(CAMPOS_CONTATO)
+      .eq("id", contato)
+      .order("criada_em", { referencedTable: "mensagens", ascending: false })
+      .limit(1, { referencedTable: "mensagens" })
+      .maybeSingle();
+    if (data) lista.unshift({ ...paraContato(data), naoLidas: contagem.get(contato) ?? 0 });
+  }
   const aberta = lista.find((c) => c.id === contato) ?? null;
   const mensagens = aberta ? await carregarMensagens(aberta.id) : [];
 
   return (
     <Conversas
       contatos={lista}
+      temMaisInicial={contatos.data.length === CONVERSAS_POR_VEZ}
       abertaInicial={aberta?.id ?? null}
       abrirNoCelular={!!contato}
       mensagensIniciais={mensagens}

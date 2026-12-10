@@ -17,7 +17,7 @@ import Emojis from "./Emojis";
 import EscolherModelo from "./EscolherModelo";
 import GravarAudio from "./GravarAudio";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
-import { CAMPOS_CONTATO, paraContato } from "./contatos";
+import { CAMPOS_CONTATO, CONVERSAS_POR_VEZ, buscaContatos, consultaConversas, paraContato } from "./contatos";
 
 export type ContatoConversa = {
   id: string;
@@ -37,6 +37,7 @@ export type ContatoConversa = {
 
 type Props = {
   contatos: ContatoConversa[];
+  temMaisInicial: boolean; // há conversas mais antigas para carregar
   abertaInicial: string | null;
   mensagensIniciais: Mensagem[];
   fases: Fase[];
@@ -69,7 +70,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: 
 // Na lista: hoje mostra a hora (14:32), outros dias mostra a data (15/11), como no WhatsApp.
 const quando = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? hora(iso) : formatarData(new Date(iso)).slice(0, 5));
 
-export default function Conversas({ contatos: contatosIniciais, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, origensLoja, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome }: Props) {
+export default function Conversas({ contatos: contatosIniciais, temMaisInicial, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, origensLoja, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
   const [telaCelular, setTelaCelular] = useState<"lista" | "conversa" | "ficha">(abrirNoCelular ? "conversa" : "lista");
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
@@ -79,6 +80,11 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const [mensagens, setMensagens] = useState(mensagensIniciais);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState("");
+  const [temMais, setTemMais] = useState(temMaisInicial);
+  const [carregados, setCarregados] = useState(CONVERSAS_POR_VEZ); // quantas conversas recentes já vieram do banco
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [buscandoNoBanco, setBuscandoNoBanco] = useState(false);
+  const esperaBusca = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
   const [origem, setOrigem] = useState("");
@@ -102,6 +108,38 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
   const arrasto = useRef<{ x: number; largura: number } | null>(null);
 
   const aberta = contatos.find((c) => c.id === abertaId) ?? null;
+
+  // Junta na lista os contatos que vieram do banco (sem repetir os que já estão).
+  function juntar(novos: unknown[]) {
+    setContatos((lista) => {
+      const ja = new Set(lista.map((c) => c.id));
+      return [...lista, ...novos.map(paraContato).filter((c) => !ja.has(c.id))];
+    });
+  }
+
+  // "Carregar conversas mais antigas": as próximas da fila, da mais recente para a mais antiga.
+  async function carregarMais() {
+    setCarregandoMais(true);
+    const { data, error } = await consultaConversas(supabaseNavegador(), lojaId).range(carregados, carregados + CONVERSAS_POR_VEZ - 1);
+    setCarregandoMais(false);
+    if (error || !data) return setErro("Não foi possível carregar mais conversas. Tente de novo.");
+    juntar(data);
+    setCarregados((n) => n + CONVERSAS_POR_VEZ);
+    setTemMais(data.length === CONVERSAS_POR_VEZ);
+  }
+
+  // A busca também procura no banco (todos os contatos da loja), depois que a pessoa para de digitar.
+  function buscar(termo: string) {
+    setBusca(termo);
+    if (esperaBusca.current) clearTimeout(esperaBusca.current);
+    if (termo.trim().length < 2) return;
+    esperaBusca.current = setTimeout(async () => {
+      setBuscandoNoBanco(true);
+      const { data } = await buscaContatos(supabaseNavegador(), lojaId, termo);
+      setBuscandoNoBanco(false);
+      if (data) juntar(data);
+    }, 350);
+  }
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
   const origens = [...new Set(contatos.map((c) => c.origem).filter((o): o is string => !!o))].sort();
   const meses = [...new Set(contatos.map((c) => mesDe(atividade(c))))].sort().reverse();
@@ -526,7 +564,7 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
         />
         <div className="flex flex-col gap-3 px-5 pt-6 pb-4">
           <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
-          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
+          <input type="search" value={busca} onChange={(e) => buscar(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
           <div className="grid grid-cols-2 gap-2">
             <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={`${filtro} ${origem ? "border-azul bg-azul-claro text-azul" : ""}`}>
               <option value="">Origem: todas</option>
@@ -628,7 +666,20 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
               </li>
             );
           })}
-          {visiveis.length === 0 && (
+          {buscandoNoBanco && <li className="px-5 py-3 text-xs text-cinza">Procurando em todos os contatos…</li>}
+          {temMais && !verArquivadas && (
+            <li className="px-5 py-4">
+              <button
+                type="button"
+                onClick={carregarMais}
+                disabled={carregandoMais}
+                className="h-9 w-full rounded-lg border border-linha bg-white text-[13px] font-semibold text-azul disabled:opacity-50"
+              >
+                {carregandoMais ? "Carregando…" : "Carregar conversas mais antigas"}
+              </button>
+            </li>
+          )}
+          {visiveis.length === 0 && !buscandoNoBanco && (
             <li className="px-5 py-4 text-sm text-cinza">
               {verArquivadas ? "Nenhuma conversa arquivada." : contatos.length === 0 ? "Nenhum contato ainda. Crie um negócio ou contato primeiro." : "Nenhuma conversa com esses filtros."}
             </li>
