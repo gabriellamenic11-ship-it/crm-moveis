@@ -201,6 +201,7 @@ export default function ListaContatos({ contatosIniciais, totalInicial, origens,
     setTotal(count ?? data.length);
     setPagina(p);
     setMarcados(new Set());
+    if (p !== pagina) document.querySelector("main")?.scrollTo({ top: 0 }); // página nova começa do topo
   }
 
   function mudarFiltro(novo: Partial<FiltroContatos>, esperar = false) {
@@ -249,6 +250,24 @@ export default function ListaContatos({ contatosIniciais, totalInicial, origens,
     setMarcados(new Set());
     setExcluindo(false);
   }
+  // Navegação entre páginas: aparece em cima e embaixo da lista (não precisa rolar os 500 para trocar).
+  const paginas = (
+  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
+              <span className="text-cinza">
+                Mostrando {pagina * POR_PAGINA + 1}–{pagina * POR_PAGINA + contatos.length} de {total}
+              </span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => carregar(filtro, pagina - 1)} disabled={pagina === 0 || carregando} className="h-[34px] rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">
+                  ‹ Anterior
+                </button>
+                <span className="text-[13px] text-cinza">Página {pagina + 1} de {totalPaginas}</span>
+                <button type="button" onClick={() => carregar(filtro, pagina + 1)} disabled={pagina >= totalPaginas - 1 || carregando} className="h-[34px] rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">
+                  Próxima ›
+                </button>
+              </div>
+            </div>
+  );
+
   const estiloFiltro = (ativo: boolean) => `h-[38px] rounded-lg border px-2.5 text-[13px] font-semibold ${ativo ? "border-azul bg-azul-claro text-azul" : "border-linha bg-white"}`;
 
   return (
@@ -315,6 +334,7 @@ export default function ListaContatos({ contatosIniciais, totalInicial, origens,
         <p className="text-sm text-cinza">Nenhum contato ainda. Clique em “+ Novo contato” ou crie um negócio em Negócios.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-linha bg-white">
+          {totalPaginas > 1 && <div className="border-b border-linha">{paginas}</div>}
           <table className="w-full text-left text-sm">
             <thead className="bg-fundo text-[11px] font-bold uppercase tracking-wider text-cinza">
               <tr>
@@ -388,22 +408,7 @@ export default function ListaContatos({ contatosIniciais, totalInicial, origens,
             </tbody>
           </table>
           {contatos.length === 0 && <p className="px-5 py-4 text-sm text-cinza">Nenhum contato encontrado com esses filtros.</p>}
-          {totalPaginas > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linha px-5 py-3 text-sm">
-              <span className="text-cinza">
-                Mostrando {pagina * POR_PAGINA + 1}–{pagina * POR_PAGINA + contatos.length} de {total}
-              </span>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => carregar(filtro, pagina - 1)} disabled={pagina === 0 || carregando} className="h-[34px] rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">
-                  ‹ Anterior
-                </button>
-                <span className="text-[13px] text-cinza">Página {pagina + 1} de {totalPaginas}</span>
-                <button type="button" onClick={() => carregar(filtro, pagina + 1)} disabled={pagina >= totalPaginas - 1 || carregando} className="h-[34px] rounded-lg border border-linha bg-white px-3 text-[13px] font-semibold disabled:opacity-40">
-                  Próxima ›
-                </button>
-              </div>
-            </div>
-          )}
+          {totalPaginas > 1 && <div className="border-t border-linha">{paginas}</div>}
         </div>
       )}
 
