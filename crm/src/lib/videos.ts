@@ -39,6 +39,20 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
       throw new Error(`O vídeo é longo demais para o WhatsApp (${Math.round(duracao)} s). Envie um trecho de até uns 3 minutos.`);
     }
 
+    // Taxa do vídeo: alguns Android só aceitam taxa constante; testa e usa a primeira que o aparelho aceitar.
+    const opcoesTaxa = [
+      new mb.Quality({ bitrate: videoBps, bitrateMode: "variable" }),
+      new mb.Quality({ bitrate: videoBps, bitrateMode: "constant" }),
+      new mb.Quality("medium"),
+    ];
+    let taxa = opcoesTaxa[0];
+    for (const opcao of opcoesTaxa) {
+      if (await mb.canEncodeVideo("avc", { width: 1280, height: 720, quality: opcao }).catch(() => false)) {
+        taxa = opcao;
+        break;
+      }
+    }
+
     // Tenta em 720p; se o aparelho não codificar nesse tamanho, tenta menor. Nunca envia vídeo sem imagem.
     let saida: { output: Output<Mp4OutputFormat, BufferTarget>; conversao: Conversion } | null = null;
     let motivo = "";
@@ -52,7 +66,7 @@ export async function prepararVideo(arquivo: File, aoProgredir: (fracao: number)
           const escala = Math.min(1, maiorLado / Math.max(faixa.displayWidth, faixa.displayHeight));
           // Lados em número par: exigência do formato de vídeo do WhatsApp (H.264).
           const par = (n: number) => Math.max(2, Math.round((n * escala) / 2) * 2);
-          return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: new mb.Quality(videoBps), forceTranscode: true };
+          return { codec: "avc", width: par(faixa.displayWidth), height: par(faixa.displayHeight), fit: "contain", quality: taxa, forceTranscode: true };
         },
         audio: { codec: "aac", quality: new mb.Quality(AUDIO_BPS), forceTranscode: true },
         showWarnings: false,
