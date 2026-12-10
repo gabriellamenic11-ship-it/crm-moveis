@@ -938,9 +938,6 @@ export default function Conversas({ contatos: contatosIniciais, abertaInicial, m
                 maxLength={120}
                 className="h-8 rounded-md border border-linha bg-white px-2 text-[13px] font-semibold"
               />
-              <span className="text-xs text-cinza">
-                No WhatsApp: {aberta.nomeWhatsapp ? <span className="font-semibold text-texto">{aberta.nomeWhatsapp}</span> : "aparece na próxima mensagem do cliente"}
-              </span>
             </label>
             <label className="flex items-center justify-between gap-2">
               <span className="text-cinza">Origem</span>
