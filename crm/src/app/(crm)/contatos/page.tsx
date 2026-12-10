@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { minhaLoja } from "@/lib/loja";
+import { todasAsPaginas } from "@/lib/paginas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Tag } from "@/lib/tipos";
 import ListaContatos, { type Contato } from "./ListaContatos";
@@ -11,11 +12,15 @@ export default async function ContatosPage() {
   const supabase = await supabaseServidor();
 
   const [contatos, fases, equipe, tags] = await Promise.all([
-    supabase
-      .from("contatos")
-      .select("id, nome, telefone, origem, agencia, observacao, criado_em, negocios(fase_id, vendedor_id, ultima_resposta)")
-      .eq("loja_id", loja.lojaId)
-      .order("criado_em", { ascending: false }),
+    todasAsPaginas((de, ate) =>
+      supabase
+        .from("contatos")
+        .select("id, nome, telefone, origem, agencia, observacao, criado_em, negocios(fase_id, vendedor_id, ultima_resposta)")
+        .eq("loja_id", loja.lojaId)
+        .order("criado_em", { ascending: false })
+        .order("id")
+        .range(de, ate),
+    ),
     supabase.from("fases").select("id, nome, tipo").eq("loja_id", loja.lojaId),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["origem", "agencia"]).order("criada_em"),

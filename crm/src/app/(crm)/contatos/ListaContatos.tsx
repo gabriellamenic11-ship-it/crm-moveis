@@ -31,17 +31,17 @@ function iniciais(nome: string) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
 }
 
-type PropsNovo = { lojaId: string; origens: Tag[]; agencias: Tag[]; aoCriar: (c: Contato) => void; aoFechar: () => void };
+type PropsForm = { lojaId: string; origens: Tag[]; agencias: Tag[]; contato?: Contato; aoSalvar: (c: Contato) => void; aoFechar: () => void };
 
-function NovoContato({ lojaId, origens, agencias, aoCriar, aoFechar }: PropsNovo) {
+// Novo contato ou edição (quando recebe `contato`).
+function FormContato({ lojaId, origens, agencias, contato, aoSalvar, aoFechar }: PropsForm) {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  async function criar(form: FormData) {
+  async function salvar(form: FormData) {
     const telefone = soDigitos(String(form.get("telefone")));
     if (!telefoneValido(telefone)) return setErro("Telefone inválido: use o DDD, por exemplo (11) 98742-1180.");
     const dados = {
-      loja_id: lojaId,
       nome: String(form.get("nome")).trim(),
       telefone,
       origem: String(form.get("origem")) || null,
@@ -50,33 +50,42 @@ function NovoContato({ lojaId, origens, agencias, aoCriar, aoFechar }: PropsNovo
     };
     setEnviando(true);
     setErro(null);
-    const { data, error } = await supabaseNavegador().from("contatos").insert(dados).select("id, criado_em").single();
+    const supabase = supabaseNavegador();
+    const { data, error } = contato
+      ? await supabase.from("contatos").update(dados).eq("id", contato.id).select("id, criado_em").single()
+      : await supabase.from("contatos").insert({ ...dados, loja_id: lojaId }).select("id, criado_em").single();
     setEnviando(false);
     if (error?.code === "23505") return setErro("Já existe um contato com esse telefone. Use a busca para encontrá-lo.");
     if (error) return setErro("Não foi possível salvar o contato. Tente de novo.");
-    aoCriar({ ...dados, id: data.id, etapa: null, etapaTipo: null, responsavel: null, ultimoContato: data.criado_em });
+    aoSalvar(contato ? { ...contato, ...dados } : { ...dados, id: data.id, etapa: null, etapaTipo: null, responsavel: null, ultimoContato: data.criado_em });
   }
 
+  // Origem/agência que não está mais na lista da loja continua aparecendo como opção (não some ao salvar).
+  const opcoes = (tags: Tag[], atual: string | null | undefined) => [
+    ...tags.map((t) => t.nome),
+    ...(atual && !tags.some((t) => t.nome === atual) ? [atual] : []),
+  ];
+
   return (
-    <Gaveta titulo="Novo contato" aoFechar={aoFechar}>
-      <form action={criar} className="flex flex-1 flex-col gap-4">
-        <Campo rotulo="Nome *" name="nome" required maxLength={120} autoFocus />
-        <Campo rotulo="WhatsApp (com DDD) *" name="telefone" type="tel" required placeholder="(11) 98742-1180" />
-        <Escolha rotulo="Origem" name="origem" defaultValue="">
+    <Gaveta titulo={contato ? "Editar contato" : "Novo contato"} aoFechar={aoFechar}>
+      <form action={salvar} className="flex flex-1 flex-col gap-4">
+        <Campo rotulo="Nome *" name="nome" required maxLength={120} autoFocus defaultValue={contato?.nome} />
+        <Campo rotulo="WhatsApp (com DDD) *" name="telefone" type="tel" required placeholder="(11) 98742-1180" defaultValue={contato ? formatarTelefone(contato.telefone) : undefined} />
+        <Escolha rotulo="Origem" name="origem" defaultValue={contato?.origem ?? ""}>
           <option value="">Não informada</option>
-          {origens.map((t) => (
-            <option key={t.id} value={t.nome}>{t.nome}</option>
+          {opcoes(origens, contato?.origem).map((nome) => (
+            <option key={nome} value={nome}>{nome}</option>
           ))}
         </Escolha>
-        {agencias.length > 0 && (
-          <Escolha rotulo="Agência" name="agencia" defaultValue="">
+        {(agencias.length > 0 || contato?.agencia) && (
+          <Escolha rotulo="Agência" name="agencia" defaultValue={contato?.agencia ?? ""}>
             <option value="">Sem agência</option>
-            {agencias.map((t) => (
-              <option key={t.id} value={t.nome}>{t.nome}</option>
+            {opcoes(agencias, contato?.agencia).map((nome) => (
+              <option key={nome} value={nome}>{nome}</option>
             ))}
           </Escolha>
         )}
-        <Campo rotulo="Observação" name="observacao" maxLength={500} placeholder="Ex.: procura mesa de jantar para 6 lugares" />
+        <Campo rotulo="Observação" name="observacao" maxLength={500} placeholder="Ex.: procura mesa de jantar para 6 lugares" defaultValue={contato?.observacao} />
         <Erro texto={erro} />
         <div className="mt-auto">
           <BotaoPrincipal disabled={enviando} className="w-full">{enviando ? "Salvando…" : "Salvar contato"}</BotaoPrincipal>
@@ -121,6 +130,7 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
   const [origem, setOrigem] = useState("");
   const [agencia, setAgencia] = useState("");
   const [criando, setCriando] = useState(false);
+  const [editando, setEditando] = useState<Contato | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState(false);
   const [erroExcluir, setErroExcluir] = useState<string | null>(null);
@@ -240,7 +250,7 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
                 {["Nome", "WhatsApp", "Origem", ...(agencias.length ? ["Agência"] : []), "Etapa", "Responsável", "Último contato"].map((t) => (
                   <th key={t} className="px-5 py-3 whitespace-nowrap">{t}</th>
                 ))}
-                <th className="w-12"><span className="sr-only">Excluir</span></th>
+                <th className="w-20"><span className="sr-only">Editar e excluir</span></th>
               </tr>
             </thead>
             <tbody>
@@ -256,7 +266,9 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dce6f2] text-xs font-bold text-marinho">
                           {iniciais(c.nome)}
                         </span>
-                        <span className="font-semibold">{c.nome}</span>
+                        <button type="button" onClick={() => setEditando(c)} className="text-left font-semibold hover:text-azul hover:underline" title="Editar contato">
+                          {c.nome}
+                        </button>
                       </div>
                     </td>
                     <td className="px-5 py-3 whitespace-nowrap">{formatarTelefone(c.telefone)}</td>
@@ -265,7 +277,18 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
                     <td className="px-5 py-3 whitespace-nowrap"><CorEtapa c={c} /></td>
                     <td className="px-5 py-3">{c.responsavel ?? <span className="text-cinza">Sem responsável</span>}</td>
                     <td className="px-5 py-3 whitespace-nowrap text-cinza">{dias === 0 ? "Hoje" : `há ${textoDias(dias)}`}</td>
-                    <td className="pr-4 py-3 text-right">
+                    <td className="whitespace-nowrap pr-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setEditando(c)}
+                        title="Editar contato"
+                        aria-label={`Editar ${c.nome}`}
+                        className="rounded-md p-1.5 text-azul hover:bg-azul-claro"
+                      >
+                        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                        </svg>
+                      </button>
                       <button
                         type="button"
                         onClick={() => excluir([c])}
@@ -289,14 +312,28 @@ export default function ListaContatos({ contatosIniciais, origens, agencias, loj
       )}
 
       {criando && (
-        <NovoContato
+        <FormContato
           lojaId={lojaId}
           origens={origens}
           agencias={agencias}
           aoFechar={() => setCriando(false)}
-          aoCriar={(c) => {
+          aoSalvar={(c) => {
             setContatos((lista) => [c, ...lista]);
             setCriando(false);
+          }}
+        />
+      )}
+      {editando && (
+        <FormContato
+          key={editando.id}
+          lojaId={lojaId}
+          origens={origens}
+          agencias={agencias}
+          contato={editando}
+          aoFechar={() => setEditando(null)}
+          aoSalvar={(c) => {
+            setContatos((lista) => lista.map((x) => (x.id === c.id ? c : x)));
+            setEditando(null);
           }}
         />
       )}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { minhaLoja } from "@/lib/loja";
+import { todasAsPaginas } from "@/lib/paginas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Fase, Membro, Tag } from "@/lib/tipos";
 import Conversas, { type ContatoConversa } from "./Conversas";
@@ -14,18 +15,24 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
   const supabase = await supabaseServidor();
 
   const [contatos, fases, equipe, tags, whatsapp, naoLidas, ia] = await Promise.all([
-    supabase
-      .from("contatos")
-      .select(CAMPOS_CONTATO)
-      .eq("loja_id", loja.lojaId)
-      .order("criada_em", { referencedTable: "mensagens", ascending: false })
-      .limit(1, { referencedTable: "mensagens" }),
+    todasAsPaginas((de, ate) =>
+      supabase
+        .from("contatos")
+        .select(CAMPOS_CONTATO)
+        .eq("loja_id", loja.lojaId)
+        .order("id")
+        .order("criada_em", { referencedTable: "mensagens", ascending: false })
+        .limit(1, { referencedTable: "mensagens" })
+        .range(de, ate),
+    ),
     supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).in("grupo", ["andamento", "agencia", "origem"]).order("criada_em"),
     supabase.from("whatsapp_numeros").select("loja_id").eq("loja_id", loja.lojaId).maybeSingle(),
     // Mensagens de clientes que ninguém da equipe abriu ainda (o RLS só conta as conversas que a pessoa pode ver).
-    supabase.from("mensagens").select("contato_id").eq("loja_id", loja.lojaId).eq("direcao", "entrada").is("lida_em", null),
+    todasAsPaginas((de, ate) =>
+      supabase.from("mensagens").select("contato_id").eq("loja_id", loja.lojaId).eq("direcao", "entrada").is("lida_em", null).order("id").range(de, ate),
+    ),
     supabase.from("ia_config").select("ligada").eq("loja_id", loja.lojaId).maybeSingle(),
   ]);
   const falha = contatos.error ?? fases.error ?? equipe.error ?? tags.error;
