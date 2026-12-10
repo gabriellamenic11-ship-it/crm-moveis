@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Campo, { BotaoPrincipal, CampoValor, Erro } from "@/components/Campo";
 import { criarOrcamento } from "@/lib/criar-orcamento";
@@ -31,6 +32,22 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [respostaRegistrada, setRespostaRegistrada] = useState(false);
+  const [editandoNome, setEditandoNome] = useState(false);
+  const [nome, setNome] = useState(n.cliente);
+
+  // O nome é do cliente (contato): muda também em Contatos e Conversas.
+  async function salvarNome() {
+    const novo = nome.trim().replace(/\s+/g, " ");
+    if (!novo) return setErro("Digite o nome do cliente.");
+    setEnviando(true);
+    const { error } = await supabaseNavegador().from("contatos").update({ nome: novo }).eq("id", n.contatoId);
+    setEnviando(false);
+    if (error) return setErro("Não foi possível salvar o nome. Tente de novo.");
+    setErro(null);
+    setNome(novo);
+    setEditandoNome(false);
+    aoSalvar({ ...n, cliente: novo });
+  }
 
   async function salvar(form: FormData) {
     const valorTexto = String(form.get("valor")).trim();
@@ -97,11 +114,46 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
   const dias = diasDesde(new Date(n.ultimaResposta));
 
   return (
-    <Gaveta titulo={n.cliente} aoFechar={aoFechar}>
-      <p className="-mt-2 text-sm text-cinza">
-        {formatarTelefone(n.telefone)}
-        {n.origem && ` · ${n.origem}`}
-      </p>
+    <Gaveta
+      titulo={n.cliente}
+      aoFechar={aoFechar}
+      aoLadoDoTitulo={
+        <button type="button" onClick={() => setEditandoNome(true)} title="Editar nome" aria-label={`Editar o nome de ${n.cliente}`} className="shrink-0 rounded-md p-1.5 text-azul hover:bg-azul-claro">
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
+      }
+    >
+      {editandoNome && (
+        <div className="-mt-2 flex gap-2">
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                salvarNome();
+              }
+            }}
+            maxLength={120}
+            autoFocus
+            aria-label="Nome do cliente"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-linha px-3 text-sm outline-azul"
+          />
+          <button type="button" onClick={salvarNome} disabled={enviando} className="h-10 rounded-lg bg-azul px-4 text-sm font-semibold text-white disabled:opacity-60">Salvar</button>
+          <button type="button" onClick={() => { setNome(n.cliente); setEditandoNome(false); }} className="h-10 rounded-lg px-2 text-sm font-semibold text-cinza">Cancelar</button>
+        </div>
+      )}
+      <div className="-mt-2 flex items-center justify-between gap-3">
+        <p className="text-sm text-cinza">
+          {formatarTelefone(n.telefone)}
+          {n.origem && ` · ${n.origem}`}
+        </p>
+        <Link href={`/conversas?contato=${n.contatoId}`} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-linha px-3 py-1.5 text-xs font-semibold text-azul hover:bg-azul-claro">
+          💬 Abrir conversa
+        </Link>
+      </div>
 
       <div className="flex items-center justify-between gap-3 rounded-xl bg-fundo p-3">
         <p className="text-[13px] text-cinza">
