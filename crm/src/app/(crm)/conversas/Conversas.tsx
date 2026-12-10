@@ -103,6 +103,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [verArquivadas, setVerArquivadas] = useState(false);
   const [arrastando, setArrastando] = useState(false); // arquivo sendo arrastado por cima da conversa
+  // Arquivos escolhidos esperando o clique em Enviar (só valem para a conversa em que foram escolhidos).
+  const [anexos, setAnexos] = useState<{ contatoId: string; arquivos: File[] } | null>(null);
   const [menuDe, setMenuDe] = useState<string | null>(null); // conversa com o menu ⋮ aberto
   // Computador: a lista da esquerda pode ser esticada arrastando a borda. Fica guardado neste navegador.
   const [largura, setLargura] = useState(LARGURA_PADRAO);
@@ -375,6 +377,24 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
     despachar(m.id);
   }
 
+  const anexosDaConversa = anexos && anexos.contatoId === abertaId ? anexos.arquivos : [];
+
+  // Coloca arquivos na caixa de mensagem para conferir antes de enviar.
+  function anexar(arquivos: File[]) {
+    if (!aberta || arquivos.length === 0) return;
+    setErro(null);
+    setAnexos((atual) => ({ contatoId: aberta.id, arquivos: [...(atual?.contatoId === aberta.id ? atual.arquivos : []), ...arquivos] }));
+  }
+
+  // Botão Enviar / Enter: com arquivos na caixa, envia os arquivos (o texto vai de legenda); sem, envia o texto.
+  function enviarTudo() {
+    if (anexosDaConversa.length) {
+      const arquivos = anexosDaConversa;
+      setAnexos(null);
+      enviarArquivos(arquivos);
+    } else enviar();
+  }
+
   function enviar() {
     const t = texto.trim();
     if (!t || !aberta || pendente) return;
@@ -416,7 +436,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       setEnviandoArquivo(arquivos.length > 1 ? `Enviando arquivo ${n + 1} de ${arquivos.length}…` : "Enviando arquivo…");
       const nomeLimpo = arquivo.name.normalize("NFD").replace(/[^\w.-]+/g, "_").slice(-80);
       const caminho = `${lojaId}/${contatoId}/${crypto.randomUUID()}-${nomeLimpo}`;
-      const envio = await supabase.storage.from("anexos").upload(caminho, arquivo, { contentType: arquivo.type || undefined });
+      const pronto = await reduzirFoto(arquivo); // o WhatsApp recusa foto acima de 5 MB
+      const envio = await supabase.storage.from("anexos").upload(caminho, pronto, { contentType: pronto.type || undefined });
       const { data, error } = envio.error
         ? { data: null, error: envio.error }
         : await supabase
@@ -428,7 +449,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               texto: legenda || arquivo.name.slice(0, 200),
               anexo: caminho,
               anexo_nome: arquivo.name.slice(0, 200),
-              anexo_tipo: (arquivo.type || "application/octet-stream").slice(0, 100),
+              anexo_tipo: (pronto.type || "application/octet-stream").slice(0, 100),
               enviado_por: usuarioId,
             })
             .select(CAMPOS_MENSAGEM)
@@ -713,12 +734,12 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
           e.preventDefault();
           setArrastando(false);
           if (enviandoArquivo || pendente || janelaFechada) return setErro("Não dá para enviar arquivo agora (janela de 24 h fechada ou outro envio em andamento).");
-          enviarArquivos([...e.dataTransfer.files]);
+          anexar([...e.dataTransfer.files]);
         }}
       >
         {arrastando && (
           <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-azul bg-azul-claro/90 text-sm font-semibold text-azul">
-            Solte aqui para enviar ao cliente
+            Solte aqui para anexar à mensagem
           </div>
         )}
         {!aberta ? (
@@ -837,6 +858,12 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               <div ref={fimDaConversa} />
             </div>
 
+            {anexosDaConversa.length > 0 && (
+              <ArquivosEscolhidos
+                arquivos={anexosDaConversa}
+                aoTirar={(n) => setAnexos((a) => (a ? { ...a, arquivos: a.arquivos.filter((_, i) => i !== n) } : a))}
+              />
+            )}
             {enviandoArquivo && <p role="status" className="bg-azul-claro px-6 py-2 text-[13px] font-semibold text-azul">{enviandoArquivo}</p>}
             {erro && <p role="alert" className="bg-perdido-claro px-6 py-2 text-[13px] text-perdido">{erro}</p>}
             {janelaFechada && (
@@ -852,7 +879,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                enviar();
+                enviarTudo();
               }}
               className="relative flex flex-wrap items-end gap-2 border-t border-linha bg-white px-3 py-3 md:flex-nowrap md:gap-2.5 md:px-6 md:py-3.5"
             >
@@ -880,7 +907,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                   onChange={(e) => {
                     const arquivos = [...(e.target.files ?? [])];
                     e.target.value = "";
-                    enviarArquivos(arquivos);
+                    anexar(arquivos);
                   }}
                 />
               </label>
@@ -888,17 +915,17 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                 ref={campoTexto}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                // Colar (Ctrl+V) uma imagem copiada também envia o arquivo.
+                // Colar (Ctrl+V) uma imagem copiada coloca o arquivo na caixa, para conferir antes de enviar.
                 onPaste={(e) => {
                   const arquivos = [...e.clipboardData.files];
                   if (!arquivos.length || enviandoArquivo || pendente || janelaFechada) return;
                   e.preventDefault();
-                  enviarArquivos(arquivos);
+                  anexar(arquivos);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault(); // Enter envia; Shift+Enter pula linha
-                    enviar();
+                    enviarTudo();
                   }
                 }}
                 rows={1}
@@ -928,7 +955,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                   Escolher mensagem modelo
                 </button>
               )}
-              <button type="submit" disabled={!texto.trim() || !!pendente || janelaFechada} aria-label="Enviar mensagem" className="ml-auto flex size-[42px] md:ml-0 items-center justify-center rounded-lg bg-azul text-white disabled:opacity-50">
+              <button type="submit" disabled={(!texto.trim() && !anexosDaConversa.length) || !!pendente || !!enviandoArquivo || janelaFechada} aria-label="Enviar mensagem" className="ml-auto flex size-[42px] md:ml-0 items-center justify-center rounded-lg bg-azul text-white disabled:opacity-50">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M4 12l16-8-6 16-2-7z" /></svg>
               </button>
             </form>
@@ -1070,4 +1097,62 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       )}
     </div>
   );
+}
+
+// Arquivos na caixa de mensagem, esperando o Enviar: miniatura das fotos, nome dos outros, e um × para tirar.
+function ArquivosEscolhidos({ arquivos, aoTirar }: { arquivos: File[]; aoTirar: (n: number) => void }) {
+  return (
+    <div className="flex gap-2 overflow-x-auto border-t border-linha bg-white px-3 pt-3 md:px-6">
+      {arquivos.map((a, n) => (
+        <div key={`${a.name}-${a.size}-${n}`} className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-linha bg-fundo" title={a.name}>
+          {a.type.startsWith("image/") ? (
+            <Miniatura arquivo={a} />
+          ) : (
+            <span className="px-1.5 text-center text-[10px] font-semibold leading-tight break-all text-cinza">
+              {a.type.startsWith("video/") ? "🎬 " : "📄 "}
+              {a.name.slice(0, 40)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => aoTirar(n)}
+            aria-label={`Tirar ${a.name}`}
+            className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-xs leading-none text-white"
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      <p className="self-center text-xs text-cinza">Confira e clique em enviar. O texto vai como legenda.</p>
+    </div>
+  );
+}
+
+function Miniatura({ arquivo }: { arquivo: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(arquivo);
+    setUrl(u); // eslint-disable-line react-hooks/set-state-in-effect -- link temporário da prévia, criado e liberado aqui
+    return () => URL.revokeObjectURL(u);
+  }, [arquivo]);
+  // eslint-disable-next-line @next/next/no-img-element -- prévia local do arquivo (blob:), antes de enviar
+  return url ? <img src={url} alt="" className="size-full object-cover" /> : null;
+}
+
+// Foto acima de 4,5 MB (ou muito grande) é diminuída para JPEG antes de enviar: o WhatsApp recusa foto acima de 5 MB.
+async function reduzirFoto(arquivo: File): Promise<File> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type) || arquivo.size <= 4.5 * 1024 * 1024) return arquivo;
+  try {
+    const imagem = await createImageBitmap(arquivo);
+    const escala = Math.min(1, 2560 / Math.max(imagem.width, imagem.height));
+    const tela = document.createElement("canvas");
+    tela.width = Math.round(imagem.width * escala);
+    tela.height = Math.round(imagem.height * escala);
+    tela.getContext("2d")?.drawImage(imagem, 0, 0, tela.width, tela.height);
+    const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, "image/jpeg", 0.85));
+    if (!blob) return arquivo;
+    return new File([blob], arquivo.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return arquivo; // se o navegador não conseguir, envia como está
+  }
 }
