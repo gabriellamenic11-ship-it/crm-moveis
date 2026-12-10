@@ -23,7 +23,7 @@ export default function AceitarConvite({ token }: { token: string }) {
     setEnviando(false);
     if (error) {
       const chave = Object.keys(ERROS).find((k) => error.message.includes(k));
-      return setErro(chave ? ERROS[chave] : "Não foi possível aceitar o convite. Tente de novo.");
+      return setErro(chave ? ERROS[chave] : "Não foi possível aceitar o convite. Clique em “Sair desta conta” abaixo e entre (ou crie a conta) de novo com o e-mail convidado.");
     }
     router.replace("/negocios");
     router.refresh();
@@ -33,6 +33,17 @@ export default function AceitarConvite({ token }: { token: string }) {
     <div className="flex flex-col gap-3">
       <BotaoPrincipal onClick={aceitar} disabled={enviando}>{enviando ? "Entrando na equipe…" : "Aceitar convite"}</BotaoPrincipal>
       <Erro texto={erro} />
+      {/* Sessão antiga no aparelho (ex.: conta apagada e criada de novo) impede aceitar: sair resolve. */}
+      <button
+        type="button"
+        onClick={async () => {
+          await supabaseNavegador().auth.signOut();
+          router.refresh();
+        }}
+        className="text-center text-[13px] font-semibold text-azul"
+      >
+        Sair desta conta
+      </button>
     </div>
   );
 }
