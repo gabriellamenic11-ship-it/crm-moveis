@@ -946,8 +946,11 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                   anexar(arquivos);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault(); // Enter envia; Shift+Enter pula linha
+                  // No computador: Enter envia e Shift+Enter pula linha. No celular (tela de toque) o Enter
+                  // pula linha, como no WhatsApp; para enviar, usa o botão de enviar.
+                  const celular = window.matchMedia("(pointer: coarse)").matches;
+                  if (e.key === "Enter" && !e.shiftKey && !celular && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
                     enviarTudo();
                   }
                 }}
