@@ -6,6 +6,7 @@ import { BotaoPrincipal, Erro } from "@/components/Campo";
 import {
   CAMPOS_MODELO, CUSTO_MODELO, SITUACAO_MODELO, TIPO_MODELO, camposDoModelo, chamarModelos, preencherModelo, tituloModelo, type Modelo,
 } from "@/lib/whatsapp";
+import { MODELOS_SUGERIDOS, nomeTecnicoModelo } from "@/lib/modelos-sugeridos";
 
 type Props = { lojaId: string; lojaNome: string; souDono: boolean; abrirNovo?: boolean };
 type Rascunho = { id?: string; titulo: string; categoria: "MARKETING" | "UTILITY"; texto: string; botoes: string[] };
@@ -155,6 +156,43 @@ export default function MensagensModelo({ lojaId, lojaNome, souDono, abrirNovo =
               );
             })}
           </ul>
+          {souDono && modelos !== null && (
+            <div className="border-t border-linha">
+              <div className="flex flex-col gap-0.5 bg-fundo px-5 py-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-cinza">Modelos sugeridos · utilidade (mais baratos)</span>
+                <span className="text-xs text-cinza">Terminam com uma pergunta. Quando o cliente responde, você manda fotos, vídeos e ofertas sem custo por 24 horas.</span>
+              </div>
+              <ul className="divide-y divide-[#f1f3f6]">
+                {MODELOS_SUGERIDOS.map((s) => {
+                  const jaCriado = modelos.some((m) => m.nome === nomeTecnicoModelo(s.titulo));
+                  return (
+                    <li key={s.titulo} className="flex items-center gap-4 px-5 py-3.5">
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-sm font-semibold">{s.titulo} <span className="text-xs font-normal text-cinza">· {s.grupo}</span></span>
+                        <span className="text-xs text-cinza">{preencherModelo(s.texto, { nome: "Marcos", orcamento: "#1004", loja: lojaNome })}</span>
+                      </span>
+                      {jaCriado ? (
+                        <span className="shrink-0 text-xs font-semibold text-ganho">✓ Já criado</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRascunho({ titulo: s.titulo, categoria: "UTILITY", texto: s.texto, botoes: [...s.botoes, "", "", ""].slice(0, 3) });
+                            setErro(null);
+                            setAviso(null);
+                            document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" }); // o formulário fica no topo
+                          }}
+                          className="shrink-0 rounded-lg border border-azul px-3 py-1.5 text-xs font-semibold text-azul hover:bg-azul-claro"
+                        >
+                          Usar este modelo
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </section>
 
         {/* ===== Prévia ou formulário ===== */}
@@ -174,7 +212,7 @@ export default function MensagensModelo({ lojaId, lojaNome, souDono, abrirNovo =
               <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
                 Tipo
                 <select value={rascunho.categoria} onChange={(e) => setRascunho({ ...rascunho, categoria: e.target.value as Rascunho["categoria"] })} className="h-10 rounded-lg border border-linha bg-white px-3 text-sm font-normal">
-                  <option value="UTILITY">Utilidade: avisos do pedido, orçamento vencendo (≈ R$ 0,04)</option>
+                  <option value="UTILITY">Utilidade: atendimento, orçamento e pedido (≈ R$ 0,04)</option>
                   <option value="MARKETING">Marketing: ofertas, retomar contato (≈ R$ 0,35)</option>
                 </select>
               </label>
