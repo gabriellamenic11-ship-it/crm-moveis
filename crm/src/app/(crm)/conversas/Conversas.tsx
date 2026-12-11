@@ -66,6 +66,12 @@ const limitarLargura = (px: number) => Math.min(560, Math.max(280, Math.round(px
 
 
 const mesDe = (iso: string) => iso.slice(0, 7); // "2026-11"
+// Dia no horário do aparelho ("2026-12-11"), para o filtro por dias do calendário.
+const diaDe = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const diaCurto = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/"); // "11/12"
 const nomeMes = (mes: string) => {
   const [ano, m] = mes.split("-").map(Number);
   return new Date(ano, m - 1, 1).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(".", "");
@@ -92,6 +98,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const esperaBusca = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
+  const [dias, setDias] = useState({ de: "", ate: "" }); // filtro por dias (calendário); substitui o mês
+  const [calendario, setCalendario] = useState(false);
   const [valorEditado, setValorEditado] = useState<string | null>(null); // lápis do valor do negócio (null = fechado)
   const [reagindo, setReagindo] = useState<string | null>(null); // mensagem com a fileira de emojis aberta
   const [todosEmojis, setTodosEmojis] = useState(false); // "+" da fileira: abre o seletor completo
@@ -165,6 +173,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       combinaBusca(c, busca) &&
       (!origem || c.origem === origem) &&
       (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes) &&
+      (!dias.de || diaDe(atividade(c)) >= dias.de) &&
+      (!dias.ate || diaDe(atividade(c)) <= dias.ate) &&
       (!faseFiltro || (faseFiltro === "-" ? !c.negocio : c.negocio?.faseId === faseFiltro)),
   );
 
@@ -675,20 +685,74 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               <option value="">Tag: todas</option>
               {tagsAndamento.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
             </select>
-            <select value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Filtrar por mês" className={`${filtro} ${mes ? "border-azul bg-azul-claro text-azul" : ""}`}>
-              <option value="">Data: todas</option>
-              {meses.map((m) => <option key={m} value={m}>{nomeMes(m)}</option>)}
-            </select>
+            <div className="flex min-w-0 flex-1 gap-1">
+              <select
+                value={dias.de || dias.ate ? "dias" : mes}
+                onChange={(e) => {
+                  setMes(e.target.value === "dias" ? "" : e.target.value);
+                  setDias({ de: "", ate: "" });
+                }}
+                aria-label="Filtrar por mês"
+                className={`${filtro} ${mes || dias.de || dias.ate ? "border-azul bg-azul-claro text-azul" : ""}`}
+              >
+                <option value="">Data: todas</option>
+                {(dias.de || dias.ate) && (
+                  <option value="dias">{dias.de && dias.ate ? (dias.de === dias.ate ? diaCurto(dias.de) : `${diaCurto(dias.de)} a ${diaCurto(dias.ate)}`) : dias.de ? `Desde ${diaCurto(dias.de)}` : `Até ${diaCurto(dias.ate)}`}</option>
+                )}
+                {meses.map((m) => <option key={m} value={m}>{nomeMes(m)}</option>)}
+              </select>
+              <button
+                type="button"
+                onClick={() => setCalendario(!calendario)}
+                aria-label="Escolher os dias no calendário"
+                aria-expanded={calendario}
+                title="Escolher os dias"
+                className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border ${calendario || dias.de || dias.ate ? "border-azul bg-azul-claro text-azul" : "border-linha bg-white text-cinza"}`}
+              >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+              </button>
+            </div>
             <select value={faseFiltro} onChange={(e) => setFaseFiltro(e.target.value)} aria-label="Filtrar por etapa do funil" className={`${filtro} ${faseFiltro ? "border-azul bg-azul-claro text-azul" : ""}`}>
               <option value="">Funil: todas</option>
               {fases.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
               <option value="-">Sem negócio</option>
             </select>
           </div>
-          {(origem || agencia || tag || mes || faseFiltro || busca) && (
+          {calendario && (
+            <div className="flex flex-col gap-2 rounded-lg border border-linha bg-fundo p-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-cinza">
+                  De
+                  <input type="date" value={dias.de} max={dias.ate || undefined} onChange={(e) => { setDias({ ...dias, de: e.target.value }); setMes(""); }} className="h-[34px] min-w-0 rounded-lg border border-linha bg-white px-2 text-xs text-texto" />
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-cinza">
+                  Até
+                  <input type="date" value={dias.ate} min={dias.de || undefined} onChange={(e) => { setDias({ ...dias, ate: e.target.value }); setMes(""); }} className="h-[34px] min-w-0 rounded-lg border border-linha bg-white px-2 text-xs text-texto" />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+                {[
+                  { rotulo: "Hoje", de: 0, ate: 0 },
+                  { rotulo: "Ontem", de: 1, ate: 1 },
+                  { rotulo: "Últimos 7 dias", de: 6, ate: 0 },
+                ].map((a) => {
+                  const dia = (n: number) => diaDe(new Date(Date.now() - n * 86_400_000).toISOString());
+                  return (
+                    <button key={a.rotulo} type="button" onClick={() => { setDias({ de: dia(a.de), ate: dia(a.ate) }); setMes(""); }} className="rounded-full border border-linha bg-white px-2.5 py-1 text-azul hover:border-azul">
+                      {a.rotulo}
+                    </button>
+                  );
+                })}
+                <button type="button" onClick={() => setCalendario(false)} className="ml-auto px-1 text-cinza">Fechar</button>
+              </div>
+            </div>
+          )}
+          {(origem || agencia || tag || mes || dias.de || dias.ate || faseFiltro || busca) && (
             <p className="flex justify-between text-xs text-cinza">
               {visiveis.length} conversa(s) com esses filtros
-              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setFaseFiltro(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
+              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setDias({ de: "", ate: "" }); setFaseFiltro(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
             </p>
           )}
         </div>
