@@ -144,12 +144,15 @@ async function importarHistorico(supabase: SupabaseClient, numeroDaLoja: string,
     }
     const conversas = (item.threads ?? []).map((t: Record<string, any>) => ({
       telefone: soDigitos(t.id ?? t.context?.wa_id),
-      mensagens: (t.messages ?? []).map((m: Record<string, any>) => ({
-        wamid: String(m.id ?? ""),
-        saida: soDigitos(m.from) === telefoneDaLoja,
-        texto: m.type === "media_placeholder" ? "[Mídia do histórico]" : textoDaMensagem(m),
-        quando: new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString(),
-      })),
+      mensagens: (t.messages ?? []).map((m: Record<string, any>) => {
+        const saida = soDigitos(m.from) === telefoneDaLoja;
+        return {
+          wamid: String(m.id ?? ""),
+          saida,
+          texto: m.type === "media_placeholder" ? "[Mídia do histórico]" : textoDaMensagem(m, saida),
+          quando: new Date(Number(m.timestamp) * 1000 || Date.now()).toISOString(),
+        };
+      }),
     })).filter((c: { telefone: string }) => c.telefone);
     // Grava em lotes de até ~300 mensagens por chamada.
     let lote: typeof conversas = [], tamanho = 0;
@@ -182,13 +185,13 @@ async function sincronizarContatos(supabase: SupabaseClient, numeroDaLoja: strin
 }
 
 // Mensagem editada ou apagada pelo cliente. Devolve true se achou e atualizou a original.
-function textoEditado(m: Record<string, any>): string {
+function textoEditado(m: Record<string, any>, daLoja = false): string {
   const nova = m.edit?.message ?? m.edit ?? {};
-  const texto = nova.type ? textoDaMensagem(nova) : String(nova.text?.body ?? nova.body ?? "");
+  const texto = nova.type ? textoDaMensagem(nova, daLoja) : String(nova.text?.body ?? nova.body ?? "");
   return texto.trim();
 }
 
-async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: string, m: Record<string, any>): Promise<boolean> {
+async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: string, m: Record<string, any>, daLoja = false): Promise<boolean> {
   const original = String(m[m.type]?.original_message_id ?? m.context?.id ?? "");
   if (!original) {
     console.log("Edição/remoção sem mensagem original:", JSON.stringify(m).slice(0, 500));
@@ -196,7 +199,7 @@ async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: 
   }
   const { data: numero } = await supabase.from("whatsapp_numeros").select("loja_id").eq("phone_number_id", numeroDaLoja).maybeSingle();
   if (!numero) return false;
-  const texto = m.type === "revoke" ? "[O cliente apagou esta mensagem]" : textoEditado(m);
+  const texto = m.type === "revoke" ? (daLoja ? "[Você apagou esta mensagem]" : "[O cliente apagou esta mensagem]") : textoEditado(m, daLoja);
   if (!texto) {
     console.log("Edição sem texto reconhecido:", JSON.stringify(m).slice(0, 500));
     return false;
@@ -211,7 +214,9 @@ async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: 
 }
 
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
-function textoDaMensagem(m: Record<string, any>): string {
+// O CRM fala com a equipe da loja: o que a loja fez é "você"; o que o cliente fez é "o cliente".
+function textoDaMensagem(m: Record<string, any>, daLoja = false): string {
+  const quem = daLoja ? "Você" : "O cliente";
   switch (m.type) {
     case "text": return m.text?.body ?? "";
     case "button": return m.button?.text ?? "";
@@ -226,18 +231,18 @@ function textoDaMensagem(m: Record<string, any>): string {
     case "reaction": return m.reaction?.emoji ? `[Reagiu com ${m.reaction.emoji}]` : "[Tirou a reação]";
     case "order": return "[Pedido pelo catálogo do WhatsApp]";
     case "system": return `[Aviso do WhatsApp] ${m.system?.body ?? ""}`.trim();
-    case "request_welcome": return "[O cliente abriu a conversa]";
+    case "request_welcome": return `[${quem} abriu a conversa]`;
     case "edit": {
-      const texto = textoEditado(m);
-      return texto ? `[Mensagem editada] ${texto}` : "[O cliente editou uma mensagem. Veja no celular.]";
+      const texto = textoEditado(m, daLoja);
+      return texto ? `[Mensagem editada] ${texto}` : `[${quem} editou uma mensagem. Veja no seu celular.]`;
     }
-    case "revoke": return "[O cliente apagou uma mensagem]";
+    case "revoke": return `[${quem} apagou uma mensagem]`;
     case "errors":
       // Mensagem que a Meta não conseguiu trazer (comum no histórico: apagada, muito antiga ou de tipo não suportado).
-      return "[Mensagem que o WhatsApp não conseguiu trazer para o CRM. Veja no celular.]";
+      return "[Mensagem que o WhatsApp não conseguiu trazer para o CRM. Veja no seu celular.]";
     case "unsupported":
       // Enquete, mensagem temporária, de visualização única, evento… o WhatsApp não entrega o conteúdo para sistemas.
-      return "[Mensagem que o WhatsApp não mostra em sistemas (ex.: enquete, temporária ou de visualização única). Veja no celular do cliente.]";
+      return "[Mensagem que o WhatsApp não mostra em sistemas (ex.: enquete, temporária ou de visualização única). Veja no seu celular.]";
     default:
       console.log("Tipo de mensagem não tratado:", m.type);
       return `[Mensagem do tipo "${String(m.type ?? "desconhecido").slice(0, 40)}" que o CRM ainda não mostra]`;
@@ -355,11 +360,13 @@ Deno.serve(async (req) => {
       // Coexistência: mensagem que a loja mandou pelo WhatsApp Business do celular também entra na conversa do CRM.
       if (mudanca.field === "smb_message_echoes" && numeroDaLoja) {
         for (const eco of valor.message_echoes ?? []) {
+          // A loja editou ou apagou pelo celular: corrige a mensagem original na conversa.
+          if ((eco.type === "edit" || eco.type === "revoke") && (await corrigirMensagemOriginal(supabase, numeroDaLoja, eco, true))) continue;
           const { error } = await supabase.rpc("registrar_eco_whatsapp", {
             p_phone_number_id: numeroDaLoja,
             p_para: eco.to ? String(eco.to) : null,
             p_wamid: String(eco.id ?? ""),
-            p_texto: textoDaMensagem(eco),
+            p_texto: textoDaMensagem(eco, true),
             p_quando: new Date(Number(eco.timestamp) * 1000 || Date.now()).toISOString(),
           });
           if (error) console.error("Erro ao gravar mensagem do celular:", error.message);

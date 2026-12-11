@@ -91,7 +91,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-cinza">
-            {saudacao(agora.getHours())}, {loja.meuNome.split(" ")[0]} · {agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
+            {saudacao(Number(agora.toLocaleString("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" })))}, {loja.meuNome.split(" ")[0]} · {agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" })}
           </p>
           <h1 className="text-[28px] font-bold tracking-tight">Dashboard</h1>
         </div>
