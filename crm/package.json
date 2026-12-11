@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
+    "@emoji-mart/data": "1.2.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
+    "emoji-mart": "5.6.0",
     "jspdf": "4.2.1",
     "mediabunny": "1.66.6",
     "next": "16.4.6",

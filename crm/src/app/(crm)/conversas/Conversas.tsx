@@ -16,11 +16,12 @@ import { EVENTO_NOVA_MENSAGEM } from "@/components/AvisoMensagens";
 import Anexo from "./Anexo";
 import CartaoAnuncio from "./CartaoAnuncio";
 import Emojis from "./Emojis";
+import SeletorEmoji from "./SeletorEmoji";
 import EscolherModelo from "./EscolherModelo";
 import GravarAudio from "./GravarAudio";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
 
-const REACOES = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const REACOES = ["👍", "❤️", "😂", "😮", "😢", "🙏", "👊"]; // os mais usados; o "+" abre todos
 import { CAMPOS_CONTATO, CONVERSAS_POR_VEZ, buscaContatos, consultaConversas, paraContato } from "./contatos";
 
 export type ContatoConversa = {
@@ -92,6 +93,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
   const [reagindo, setReagindo] = useState<string | null>(null); // mensagem com a fileira de emojis aberta
+  const [todosEmojis, setTodosEmojis] = useState(false); // "+" da fileira: abre o seletor completo
   const [faseFiltro, setFaseFiltro] = useState(""); // etapa do funil do negócio ("-" = sem negócio)
   const [origem, setOrigem] = useState("");
   const [agencia, setAgencia] = useState("");
@@ -887,11 +889,17 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                           {REACOES.map((e) => (
                             <button key={e} type="button" onClick={() => reagir(m, e)} className={`size-8 rounded-full text-lg hover:bg-fundo ${m.reacaoLoja === e ? "bg-azul-claro" : ""}`}>{e}</button>
                           ))}
+                          <button type="button" onClick={() => setTodosEmojis(!todosEmojis)} aria-label="Mais emojis" title="Mais emojis" className={`size-8 rounded-full text-lg font-bold text-cinza hover:bg-fundo ${todosEmojis ? "bg-azul-claro" : ""}`}>+</button>
                         </span>
+                      )}
+                      {reagindo === m.id && todosEmojis && (
+                        <div className="overflow-hidden rounded-xl shadow-lg">
+                          <SeletorEmoji aoEscolher={(e) => { setTodosEmojis(false); reagir(m, e); }} aoFechar={() => setTimeout(() => setTodosEmojis(false), 0)} />
+                        </div>
                       )}
                       <span className="flex items-center gap-1.5 text-[11px] text-cinza">
                         {whatsappLigado && (!minha || ["enviada", "entregue", "lida"].includes(m.status)) && (
-                          <button type="button" onClick={() => setReagindo(reagindo === m.id ? null : m.id)} aria-label="Reagir com emoji" title="Reagir" className="rounded-full px-1 text-[13px] leading-4 opacity-60 hover:bg-fundo hover:opacity-100">
+                          <button type="button" onClick={() => { setReagindo(reagindo === m.id ? null : m.id); setTodosEmojis(false); }} aria-label="Reagir com emoji" title="Reagir" className="rounded-full px-1 text-[13px] leading-4 opacity-60 hover:bg-fundo hover:opacity-100">
                             ☺+
                           </button>
                         )}

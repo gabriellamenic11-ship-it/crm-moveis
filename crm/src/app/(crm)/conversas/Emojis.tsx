@@ -1,15 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import SeletorEmoji from "./SeletorEmoji";
 
-// Emojis mais usados no atendimento de loja (sem biblioteca: lista curta e leve).
-const EMOJIS = [
-  "😀", "😊", "😁", "😉", "😍", "🥰", "😘", "🤩", "😎", "🤗", "🤔", "😅", "😂", "🙂", "😢", "🙏",
-  "👍", "👌", "👏", "🙌", "💪", "🤝", "👋", "✌️", "❤️", "💙", "💚", "⭐", "✨", "🔥", "🎉", "🎁",
-  "✅", "❌", "⚠️", "⏰", "📅", "📍", "📞", "💬", "📄", "📷", "💰", "💳", "🏷️", "🚚", "🛠️", "📐",
-  "🏠", "🛋️", "🛏️", "🪑", "🚪", "🪟", "🍽️", "🧺", "🛁", "💡", "🖼️", "🌿",
-];
-
+// Botão de emoji do campo de mensagem: abre o seletor completo (busca, categorias e cor da pele).
 export default function Emojis({ aoEscolher }: { aoEscolher: (emoji: string) => void }) {
   const [aberto, setAberto] = useState(false);
   return (
@@ -25,12 +19,9 @@ export default function Emojis({ aoEscolher }: { aoEscolher: (emoji: string) => 
         🙂
       </button>
       {aberto && (
-        <div className="absolute bottom-[50px] left-0 z-10 grid w-[296px] grid-cols-8 gap-0.5 rounded-xl border border-linha bg-white p-2 shadow-lg">
-          {EMOJIS.map((e) => (
-            <button key={e} type="button" onClick={() => aoEscolher(e)} className="flex size-8 items-center justify-center rounded-md text-xl hover:bg-fundo">
-              {e}
-            </button>
-          ))}
+        // O próprio botão conta como "fora" do seletor: espera o clique terminar antes de fechar, para não reabrir.
+        <div className="absolute bottom-[50px] left-0 z-20 overflow-hidden rounded-xl shadow-lg">
+          <SeletorEmoji aoEscolher={aoEscolher} aoFechar={() => setTimeout(() => setAberto(false), 0)} />
         </div>
       )}
     </div>
