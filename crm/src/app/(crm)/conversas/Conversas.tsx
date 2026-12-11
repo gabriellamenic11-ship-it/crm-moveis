@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
-import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias, iniciais } from "@/lib/regras";
+import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, lerValor, textoDias, iniciais, valorParaCampo } from "@/lib/regras";
 import { enviarPeloWhatsApp, reagirPeloWhatsApp } from "@/lib/whatsapp";
 import { reduzirFoto } from "@/lib/fotos";
 import { precisaPrepararVideo, prepararVideo } from "@/lib/videos";
@@ -92,6 +92,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const esperaBusca = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
+  const [valorEditado, setValorEditado] = useState<string | null>(null); // lápis do valor do negócio (null = fechado)
   const [reagindo, setReagindo] = useState<string | null>(null); // mensagem com a fileira de emojis aberta
   const [todosEmojis, setTodosEmojis] = useState(false); // "+" da fileira: abre o seletor completo
   const [faseFiltro, setFaseFiltro] = useState(""); // etapa do funil do negócio ("-" = sem negócio)
@@ -363,6 +364,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   }
 
   async function abrir(id: string) {
+    setValorEditado(null); // o lápis do valor não passa para outra conversa
     if (pendenteRef.current) gravarPendente(); // não deixa a mensagem da conversa anterior para trás
     setAbertaId(id);
     abertaIdRef.current = id;
@@ -537,6 +539,15 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
     const { error } = await supabaseNavegador().from("negocios").update(campos).eq("id", aberta.negocio.id);
     if (error) return setErro("Não foi possível salvar a alteração. Tente de novo.");
     setContatos((lista) => lista.map((c) => (c.id === aberta.id && c.negocio ? { ...c, negocio: { ...c.negocio, ...local } } : c)));
+  }
+
+  // Lápis do valor: salva o valor do negócio sem sair da conversa (vazio = sem valor).
+  async function salvarValor() {
+    if (valorEditado === null) return;
+    const valor = lerValor(valorEditado);
+    if (valor != null && (Number.isNaN(valor) || valor < 0)) return setErro("Valor inválido. Exemplo: 1.500,00");
+    await mudarNegocio({ valor }, { valor });
+    setValorEditado(null);
   }
 
   // "Assumir conversa": a Assistente IA para de responder este cliente (e "Devolver para a IA" religa).
@@ -1047,7 +1058,41 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
             <>
               <div className="flex flex-col gap-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Negócio</p>
-                <p className="text-[22px] font-bold tracking-tight">{aberta.negocio.valor != null ? formatarReal(aberta.negocio.valor) : "Sem valor"}</p>
+                {valorEditado === null ? (
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[22px] font-bold tracking-tight">{aberta.negocio.valor != null ? formatarReal(aberta.negocio.valor) : "Sem valor"}</p>
+                    <button type="button" onClick={() => setValorEditado(valorParaCampo(aberta.negocio!.valor))} title="Editar valor" aria-label="Editar o valor do negócio" className="shrink-0 rounded-md p-1.5 text-azul hover:bg-azul-claro">
+                      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <span className="flex h-10 items-center rounded-lg border border-linha focus-within:outline-2 focus-within:outline-azul">
+                      <span className="pl-3 text-sm font-semibold text-cinza">R$</span>
+                      <input
+                        value={valorEditado}
+                        onChange={(e) => setValorEditado(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            salvarValor();
+                          } else if (e.key === "Escape") setValorEditado(null);
+                        }}
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        autoFocus
+                        aria-label="Valor do negócio"
+                        className="h-full min-w-0 flex-1 rounded-r-lg px-2 text-sm outline-none"
+                      />
+                    </span>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={salvarValor} className="h-9 flex-1 rounded-lg bg-azul text-[13px] font-semibold text-white">Salvar</button>
+                      <button type="button" onClick={() => setValorEditado(null)} className="h-9 rounded-lg px-2 text-[13px] font-semibold text-cinza">Cancelar</button>
+                    </div>
+                  </div>
+                )}
                 <select
                   value={aberta.negocio.faseId}
                   onChange={(e) => mudarNegocio({ fase_id: e.target.value }, { faseId: e.target.value })}
