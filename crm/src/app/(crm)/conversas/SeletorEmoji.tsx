@@ -60,8 +60,7 @@ export default function SeletorEmoji({ aoEscolher, aoFechar }: { aoEscolher: (em
       </div>
       {cores && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/25 p-3" onClick={() => setCores(null)}>
-          <div role="dialog" aria-label="Escolher a cor" onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-2 rounded-xl bg-white p-3 shadow-xl">
-            <p className="text-xs font-semibold text-cinza">Escolha a cor</p>
+          <div role="dialog" aria-label="Escolher a cor" onClick={(e) => e.stopPropagation()} className="rounded-xl bg-white p-2 shadow-xl">
             <div className="flex gap-1">
               {cores.map((c) => (
                 <button
