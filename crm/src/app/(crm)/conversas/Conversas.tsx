@@ -872,9 +872,9 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                           }}
                           title="Responder"
                           aria-label="Responder esta mensagem"
-                          className={`absolute top-1 right-1 rounded-full p-0.5 opacity-60 hover:opacity-100 md:opacity-0 md:group-hover:opacity-100 ${minha ? "text-white hover:bg-white/20" : "text-cinza hover:bg-fundo"}`}
+                          className={`absolute top-1 right-1 flex size-5 items-center justify-center rounded-md ${minha ? "bg-white/15 text-white hover:bg-white/30" : "bg-fundo text-cinza hover:bg-linha hover:text-texto"}`}
                         >
-                          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 17l-5-5 5-5M20 18v-2a4 4 0 0 0-4-4H4" /></svg>
                         </button>
                         {m.respondeA && (
                           <Citacao original={mensagens.find((x) => x.id === m.respondeA) ?? null} cliente={aberta.nome} minha={minha} />
