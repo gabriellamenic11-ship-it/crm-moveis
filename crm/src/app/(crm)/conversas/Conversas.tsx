@@ -103,7 +103,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [erro, setErro] = useState<string | null>(null);
   const [criandoNegocio, setCriandoNegocio] = useState(false);
   const relogio = useRef<ReturnType<typeof setInterval> | null>(null);
-  const pendenteRef = useRef<{ texto: string; contatoId: string } | null>(null);
+  const pendenteRef = useRef<{ texto: string; contatoId: string; respondeA: string | null } | null>(null);
+  const [respondendo, setRespondendo] = useState<Mensagem | null>(null); // "Responder": mensagem citada na próxima
   const campoTexto = useRef<HTMLTextAreaElement>(null);
   const [enviandoArquivo, setEnviandoArquivo] = useState<string | null>(null); // "Enviando arquivo 2 de 5…"
   const fimDaConversa = useRef<HTMLDivElement>(null);
@@ -265,7 +266,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       canal = supabase
         .channel(`status-${abertaId}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
-          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, texto: m.texto ?? x.texto, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio, reacaoLoja: m.reacao_loja ?? null, reacaoCliente: m.reacao_cliente ?? null } : x)));
+          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, texto: m.texto ?? x.texto, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio, reacaoLoja: m.reacao_loja ?? null, reacaoCliente: m.reacao_cliente ?? null, respondeA: m.responde_a ?? x.respondeA } : x)));
         })
         // Resposta da Assistente IA ou mensagem mandada pelo celular (coexistência): aparece na hora.
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
@@ -324,7 +325,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       if (p) {
         supabaseNavegador()
           .from("mensagens")
-          .insert({ loja_id: lojaId, contato_id: p.contatoId, texto: p.texto, enviado_por: usuarioId })
+          .insert({ loja_id: lojaId, contato_id: p.contatoId, texto: p.texto, enviado_por: usuarioId, responde_a: p.respondeA })
           .select("id")
           .single()
           .then(({ data }) => data && enviarPeloWhatsApp(data.id));
@@ -365,6 +366,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
 
   async function abrir(id: string) {
     setValorEditado(null); // o lápis do valor não passa para outra conversa
+    setRespondendo(null);
     if (pendenteRef.current) gravarPendente(); // não deixa a mensagem da conversa anterior para trás
     setAbertaId(id);
     abertaIdRef.current = id;
@@ -387,11 +389,12 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
     if (!p) return;
     const { data, error } = await supabaseNavegador()
       .from("mensagens")
-      .insert({ loja_id: lojaId, contato_id: p.contatoId, texto: p.texto, enviado_por: usuarioId })
+      .insert({ loja_id: lojaId, contato_id: p.contatoId, texto: p.texto, enviado_por: usuarioId, responde_a: p.respondeA })
       .select(CAMPOS_MENSAGEM)
       .single();
     if (error) {
       setTexto(p.texto);
+      setRespondendo(mensagens.find((x) => x.id === p.respondeA) ?? null);
       return setErro("A mensagem não foi salva. Ela voltou para o campo de texto; tente enviar de novo.");
     }
     const m = paraMensagem(data);
@@ -444,7 +447,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
     if (!t || !aberta || pendente) return;
     setTexto("");
     setErro(null);
-    pendenteRef.current = { texto: t, contatoId: aberta.id };
+    pendenteRef.current = { texto: t, contatoId: aberta.id, respondeA: respondendo?.id ?? null };
+    setRespondendo(null);
     setPendente({ texto: t, segundos: SEGUNDOS_PARA_DESFAZER });
     relogio.current = setInterval(() => {
       setPendente((p) => (p ? { ...p, segundos: p.segundos - 1 } : p));
@@ -475,6 +479,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
     const contatoId = aberta.id;
     const supabase = supabaseNavegador();
     let legenda = texto.trim();
+    let citada = respondendo?.id ?? null; // a resposta vai no primeiro arquivo
+    setRespondendo(null);
     setErro(null);
     for (const [n, arquivo] of arquivos.entries()) {
       setEnviandoArquivo(arquivos.length > 1 ? `Enviando arquivo ${n + 1} de ${arquivos.length}…` : "Enviando arquivo…");
@@ -495,6 +501,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               anexo_nome: arquivo.name.slice(0, 200),
               anexo_tipo: (pronto.type || "application/octet-stream").slice(0, 100),
               enviado_por: usuarioId,
+              responde_a: citada,
             })
             .select(CAMPOS_MENSAGEM)
             .single();
@@ -506,6 +513,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
         setTexto("");
         legenda = "";
       }
+      citada = null;
       const m = paraMensagem(data);
       if (contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
       setContatos((lista) => lista.map((c) => (c.id === contatoId ? { ...c, ultima: { texto: `📎 ${m.texto}`, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
@@ -517,7 +525,10 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   function desfazer() {
     if (relogio.current) clearInterval(relogio.current);
     relogio.current = null;
-    if (pendenteRef.current) setTexto(pendenteRef.current.texto); // volta para o campo para corrigir
+    if (pendenteRef.current) {
+      setTexto(pendenteRef.current.texto); // volta para o campo para corrigir
+      setRespondendo(mensagens.find((x) => x.id === pendenteRef.current?.respondeA) ?? null);
+    }
     pendenteRef.current = null;
     setPendente(null);
   }
@@ -846,13 +857,28 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                 return (
                   <div key={m.id} className="flex flex-col gap-3">
                     {novoDia && <span className="self-center rounded-full bg-linha px-2.5 py-0.5 text-[11px] font-semibold text-cinza">{formatarData(new Date(m.criadaEm))}</span>}
-                    <div className={`flex max-w-[460px] flex-col gap-1 ${minha ? "self-end items-end" : "self-start"}`}>
+                    <div id={`msg-${m.id}`} className={`flex max-w-[460px] scroll-mt-4 flex-col gap-1 ${minha ? "self-end items-end" : "self-start"}`}>
                       {m.anuncio && <CartaoAnuncio anuncio={m.anuncio} />}
                       <div
-                        className={`rounded-xl px-3.5 py-2.5 text-sm leading-5 whitespace-pre-wrap ${
+                        className={`group relative rounded-xl py-2.5 pr-7 pl-3.5 text-sm leading-5 whitespace-pre-wrap ${
                           m.tipo !== "texto" && m.tipo !== "arquivo" ? "border-l-4 border-l-white/60" : ""
                         } ${minha ? "rounded-br-sm bg-azul text-white" : "rounded-bl-sm border border-linha bg-white"}`}
                       >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRespondendo(m);
+                            campoTexto.current?.focus();
+                          }}
+                          title="Responder"
+                          aria-label="Responder esta mensagem"
+                          className={`absolute top-1 right-1 rounded-full p-0.5 opacity-60 hover:opacity-100 md:opacity-0 md:group-hover:opacity-100 ${minha ? "text-white hover:bg-white/20" : "text-cinza hover:bg-fundo"}`}
+                        >
+                          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                        </button>
+                        {m.respondeA && (
+                          <Citacao original={mensagens.find((x) => x.id === m.respondeA) ?? null} cliente={aberta.nome} minha={minha} />
+                        )}
                         {m.tipo === "orcamento" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Orçamento</p>}
                         {m.pelaIa && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">✦ IA</p>}
                         {m.tipo === "modelo" && <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#c9daf0]">Mensagem modelo</p>}
@@ -942,6 +968,14 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               <div ref={fimDaConversa} />
             </div>
 
+            {respondendo && (
+              <div className="flex items-center gap-2 border-t border-linha bg-white px-4 pt-3 md:px-6">
+                <div className="min-w-0 flex-1">
+                  <Citacao original={respondendo} cliente={aberta.nome} minha={false} />
+                </div>
+                <button type="button" onClick={() => setRespondendo(null)} aria-label="Cancelar resposta" title="Cancelar resposta" className="shrink-0 rounded-full p-1 text-lg leading-none text-cinza hover:bg-fundo">×</button>
+              </div>
+            )}
             {anexosDaConversa.length > 0 && (
               <ArquivosEscolhidos
                 arquivos={anexosDaConversa}
@@ -1221,6 +1255,28 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
 }
 
 // Arquivos na caixa de mensagem, esperando o Enviar: miniatura das fotos, nome dos outros, e um × para tirar.
+// Mensagem citada ("Responder"): quem escreveu e o começo do texto. Clicar leva até a mensagem original.
+function Citacao({ original, cliente, minha }: { original: Mensagem | null; cliente: string; minha: boolean }) {
+  const autor = !original ? "" : original.direcao === "saida" ? "Você" : cliente.split(" ")[0];
+  const texto = !original
+    ? "Mensagem anterior"
+    : original.anexo && original.texto === original.anexo.nome
+      ? `📎 ${original.anexo.tipo.startsWith("audio") ? "Áudio" : original.anexo.tipo.startsWith("image") ? "Foto" : original.anexo.tipo.startsWith("video") ? "Vídeo" : original.anexo.nome}`
+      : original.texto;
+  return (
+    <button
+      type="button"
+      onClick={() => original && document.getElementById(`msg-${original.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+      className={`mb-1.5 flex w-full flex-col rounded-md border-l-4 px-2.5 py-1.5 text-left text-xs whitespace-normal ${
+        minha ? "border-white/70 bg-white/15 text-white" : "border-azul bg-fundo text-texto"
+      }`}
+    >
+      {autor && <span className={`font-bold ${minha ? "" : "text-azul"}`}>{autor}</span>}
+      <span className={`line-clamp-2 ${minha ? "opacity-90" : "text-cinza"}`}>{texto}</span>
+    </button>
+  );
+}
+
 function ArquivosEscolhidos({ arquivos, aoTirar }: { arquivos: File[]; aoTirar: (n: number) => void }) {
   return (
     <div className="flex gap-2 overflow-x-auto border-t border-linha bg-white px-3 pt-3 md:px-6">

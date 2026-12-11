@@ -18,14 +18,15 @@ export type Mensagem = {
   anuncio: { titulo: string | null; texto: string | null; link: string | null; tipo: string | null; midia: string | null; imagem: string | null } | null;
   reacaoLoja: string | null; // emoji que a equipe pôs na mensagem
   reacaoCliente: string | null; // emoji que o cliente pôs
+  respondeA: string | null; // id da mensagem que esta responde ("Responder", como no WhatsApp)
 };
 
-export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, anuncio, reacao_loja, reacao_cliente, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, anuncio, reacao_loja, reacao_cliente, responde_a, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
 
 export function paraMensagem(m: {
   id: string; direcao: string; tipo: string; texto: string; status: string; erro?: string | null; criada_em: string; orcamento_id: string | null;
   anexo?: string | null; anexo_nome?: string | null; anexo_tipo?: string | null;
-  catalogo?: unknown; pela_ia?: boolean | null; anuncio?: unknown; reacao_loja?: string | null; reacao_cliente?: string | null;
+  catalogo?: unknown; pela_ia?: boolean | null; anuncio?: unknown; reacao_loja?: string | null; reacao_cliente?: string | null; responde_a?: string | null;
 }): Mensagem {
   return {
     id: m.id,
@@ -43,5 +44,6 @@ export function paraMensagem(m: {
     anuncio: (m.anuncio as Mensagem["anuncio"]) ?? null,
     reacaoLoja: m.reacao_loja ?? null,
     reacaoCliente: m.reacao_cliente ?? null,
+    respondeA: m.responde_a ?? null,
   };
 }

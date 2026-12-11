@@ -213,6 +213,20 @@ async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: 
   return (data?.length ?? 0) > 0;
 }
 
+// Cliente respondeu citando uma mensagem: liga a resposta à mensagem original (se ela estiver no CRM).
+async function ligarResposta(supabase: SupabaseClient, mensagemId: string, wamidOriginal: string) {
+  const { data: nova } = await supabase.from("mensagens").select("loja_id, contato_id").eq("id", mensagemId).maybeSingle();
+  if (!nova) return;
+  const { data: original } = await supabase
+    .from("mensagens")
+    .select("id")
+    .eq("loja_id", nova.loja_id)
+    .eq("contato_id", nova.contato_id)
+    .eq("wamid", wamidOriginal)
+    .maybeSingle();
+  if (original) await supabase.from("mensagens").update({ responde_a: original.id }).eq("id", mensagemId);
+}
+
 // Reação com emoji: fica marcada na própria mensagem (como no WhatsApp). Devolve true se achou a mensagem.
 async function guardarReacao(supabase: SupabaseClient, numeroDaLoja: string, m: Record<string, any>, daLoja: boolean): Promise<boolean> {
   const alvo = String(m.reaction?.message_id ?? "");
@@ -418,6 +432,7 @@ Deno.serve(async (req) => {
         if (error) console.error("Erro ao gravar mensagem:", error.message);
         else if (mensagemId) {
           if (NOMES[m.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(mensagemId), m));
+          if (m.context?.id) EdgeRuntime.waitUntil(ligarResposta(supabase, String(mensagemId), String(m.context.id)));
           if (m.referral) EdgeRuntime.waitUntil(guardarAnuncio(supabase, String(mensagemId), m.referral));
           EdgeRuntime.waitUntil(avisarEquipe(supabase, String(mensagemId)));
           // Assistente de IA (se a loja ligou): responde depois de alguns segundos.

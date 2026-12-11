@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
 
   const { data: m } = await comoUsuario
     .from("mensagens")
-    .select("id, loja_id, contato_id, direcao, tipo, texto, status, anexo, anexo_nome, anexo_tipo, modelo, catalogo:catalogos_fornecedor(titulo, arquivo), contato:contatos(telefone)")
+    .select("id, loja_id, contato_id, direcao, tipo, texto, status, anexo, anexo_nome, anexo_tipo, modelo, responde_a, catalogo:catalogos_fornecedor(titulo, arquivo), contato:contatos(telefone)")
     .eq("id", mensagemId)
     .maybeSingle();
   if (!m) return responder({ ok: false, erro: "Mensagem não encontrada." }, 404);
@@ -146,6 +146,12 @@ Deno.serve(async (req) => {
     envio.type = tipo;
     // OGG com Opus + "voice: true" = chega como MENSAGEM DE VOZ (onda, foto e download automático), não como arquivo.
     envio[tipo] = tipo === "audio" ? { link: link.signedUrl, ...(mime.split(";")[0] === "audio/ogg" ? { voice: true } : {}) } : tipo === "document" ? { link: link.signedUrl, filename: nome, caption: legenda } : { link: link.signedUrl, caption: legenda };
+  }
+
+  // "Responder" uma mensagem: o WhatsApp mostra a citação (só se a original for desta mesma conversa).
+  if (m.responde_a) {
+    const { data: original } = await comoUsuario.from("mensagens").select("wamid").eq("id", m.responde_a).eq("contato_id", m.contato_id).maybeSingle();
+    if (original?.wamid) envio.context = { message_id: original.wamid };
   }
 
   const resposta = await fetch(`${GRAPH}/${numero.phone_number_id}/messages`, {
