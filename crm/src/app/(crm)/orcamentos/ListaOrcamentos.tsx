@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Erro } from "@/components/Campo";
 import EscolherContato from "@/components/EscolherContato";
 import Gaveta from "@/components/Gaveta";
+import { IconeLixeira, apagarOrcamento } from "@/lib/apagar-orcamento";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import { numeroOrcamento } from "@/lib/orcamento-tipos";
 import { formatarData, formatarReal } from "@/lib/regras";
@@ -30,8 +31,9 @@ const diaLocal = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }: Props) {
+export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, usuarioId }: Props) {
   const router = useRouter();
+  const [orcamentos, setOrcamentos] = useState(iniciais);
   const [escolhendo, setEscolhendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const criando = useRef(false);
@@ -112,6 +114,7 @@ export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }
                 {["Nº", "Cliente", "Situação", "Criado em", "Validade", "Total"].map((t, i) => (
                   <th key={t} className={`px-5 py-3 whitespace-nowrap ${i === 5 ? "text-right" : ""}`}>{t}</th>
                 ))}
+                <th className="w-12"><span className="sr-only">Excluir</span></th>
               </tr>
             </thead>
             <tbody>
@@ -129,6 +132,21 @@ export default function ListaOrcamentos({ orcamentos, leads, lojaId, usuarioId }
                   <td className="px-5 py-3 text-cinza">{formatarData(new Date(o.criadoEm))}</td>
                   <td className="px-5 py-3 text-cinza">{formatarData(new Date(`${o.validade}T12:00:00`))}</td>
                   <td className="px-5 py-3 text-right font-bold whitespace-nowrap">{formatarReal(o.total)}</td>
+                  <td className="pr-3 text-right">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const r = await apagarOrcamento({ id: o.id, numero: o.numero, cliente: o.cliente, enviado: o.status === "enviado" });
+                        if (r === "apagado") setOrcamentos((lista) => lista.filter((x) => x.id !== o.id));
+                        else if (r !== "cancelado") setErro(r);
+                      }}
+                      title="Excluir orçamento"
+                      aria-label={`Excluir o orçamento ${numeroOrcamento(o.numero)}`}
+                      className="rounded-md p-1.5 text-cinza hover:bg-perdido-claro hover:text-perdido"
+                    >
+                      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={IconeLixeira} /></svg>
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

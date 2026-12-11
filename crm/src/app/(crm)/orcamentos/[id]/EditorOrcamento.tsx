@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { calcularOrcamento, descontoMaximo, descontoTotalItem, formatarCnpj, formatarData, formatarReal, formatarTelefone } from "@/lib/regras";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import { dataDaquiA } from "@/lib/criar-orcamento";
+import { IconeLixeira, apagarOrcamento } from "@/lib/apagar-orcamento";
 import { enviarPeloWhatsApp } from "@/lib/whatsapp";
 import { gerarPdfOrcamento } from "@/lib/pdf-orcamento";
 import { urlFoto } from "@/lib/tipos";
@@ -497,6 +498,19 @@ export default function EditorOrcamento({ inicial, empresas, catalogo, lojaId, l
             </button>
             <button type="button" onClick={baixarPdf} disabled={salvando} className="h-10 flex-1 rounded-lg border border-linha text-[13px] font-semibold">Baixar PDF</button>
           </div>
+          <button
+            type="button"
+            onClick={async () => {
+              const r = await apagarOrcamento({ id: o.id, numero: o.numero, cliente: o.clienteNome, enviado: o.status === "enviado" });
+              if (r === "apagado") router.push("/orcamentos");
+              else if (r !== "cancelado") setErro(r);
+            }}
+            disabled={salvando}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-perdido hover:bg-perdido-claro disabled:opacity-50"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={IconeLixeira} /></svg>
+            Excluir orçamento
+          </button>
         </div>
       </aside>
 
