@@ -20,6 +20,7 @@ const ERROS_META: Record<number, string> = {
   131026: "Não foi possível entregar: o número pode não ter WhatsApp.",
   131021: "Não dá para enviar mensagem para o próprio número da loja.",
   131056: "Muitas mensagens seguidas para este cliente. Espere um pouco e tente de novo.",
+  131042: "A conta do WhatsApp da loja está sem forma de pagamento na Meta. O dono da loja precisa cadastrar um cartão no Meta Business (Faturamento) para enviar mensagens modelo.",
   190: "A conexão com o WhatsApp expirou. O dono da loja precisa conectar de novo em Admin.",
 };
 
