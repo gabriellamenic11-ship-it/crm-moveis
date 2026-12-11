@@ -38,12 +38,19 @@ export default function NovoNegocio({ lojaId, usuarioId, membros, tags, primeira
     setErro(null);
     const supabase = supabaseNavegador();
 
-    // O telefone é único na loja: se o cliente já existe, o novo negócio usa o mesmo contato.
-    let contato = await supabase.from("contatos").insert({ loja_id: lojaId, nome, telefone, origem, agencia }).select("id, nome, origem").single();
-    if (contato.error?.code === "23505") {
-      contato = await supabase.from("contatos").select("id, nome, origem").eq("loja_id", lojaId).eq("telefone", telefone).single();
-    }
-    if (contato.error) {
+    // O id nasce aqui e o contato é gravado sem "devolver" a linha: o vendedor que vê só os seus clientes
+    // ainda não enxergaria o contato antes de o negócio existir, e o banco recusaria a resposta.
+    let contato: { data: { id: string; nome: string; origem: string | null } } = { data: { id: crypto.randomUUID(), nome, origem } };
+    const novo = await supabase.from("contatos").insert({ id: contato.data.id, loja_id: lojaId, nome, telefone, origem, agencia });
+    if (novo.error?.code === "23505") {
+      // O telefone é único na loja: se o cliente já existe, o novo negócio usa o mesmo contato.
+      const existente = await supabase.from("contatos").select("id, nome, origem").eq("loja_id", lojaId).eq("telefone", telefone).maybeSingle();
+      if (!existente.data) {
+        setEnviando(false);
+        return setErro("Esse telefone já é de um cliente de outro vendedor. Peça ao dono ou ao gerente para passar o cliente para você.");
+      }
+      contato = { data: existente.data };
+    } else if (novo.error) {
       setEnviando(false);
       return setErro("Não foi possível salvar o contato. Tente de novo.");
     }

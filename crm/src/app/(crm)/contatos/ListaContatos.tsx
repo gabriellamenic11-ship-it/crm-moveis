@@ -33,10 +33,10 @@ function CorEtapa({ c }: { c: Contato }) {
 }
 
 
-type PropsForm = { lojaId: string; origens: Tag[]; agencias: Tag[]; fases: FaseLista[]; equipe: Pessoa[]; contato?: Contato; aoSalvar: (c: Contato, fechar?: boolean) => void; aoFechar: () => void };
+type PropsForm = { lojaId: string; usuarioId: string; admin: boolean; origens: Tag[]; agencias: Tag[]; fases: FaseLista[]; equipe: Pessoa[]; contato?: Contato; aoSalvar: (c: Contato, fechar?: boolean) => void; aoFechar: () => void };
 
 // Novo contato ou edição (quando recebe `contato`).
-function FormContato({ lojaId, origens, agencias, fases, equipe, contato, aoSalvar, aoFechar }: PropsForm) {
+function FormContato({ lojaId, usuarioId, admin, origens, agencias, fases, equipe, contato, aoSalvar, aoFechar }: PropsForm) {
   const [erro, setErro] = useState<string | null>(null);
   const [faseId, setFaseId] = useState(contato?.faseId ?? "");
   const [enviando, setEnviando] = useState(false);
@@ -54,9 +54,12 @@ function FormContato({ lojaId, origens, agencias, fases, equipe, contato, aoSalv
     setEnviando(true);
     setErro(null);
     const supabase = supabaseNavegador();
+    // Contato novo: o id nasce aqui e grava sem "devolver" a linha (o vendedor que vê só os seus clientes
+    // ainda não enxergaria o contato nesse instante, e o banco recusaria a resposta).
+    const novoId = crypto.randomUUID();
     const { data, error } = contato
       ? await supabase.from("contatos").update(dados).eq("id", contato.id).select("id, criado_em").single()
-      : await supabase.from("contatos").insert({ ...dados, loja_id: lojaId }).select("id, criado_em").single();
+      : await supabase.from("contatos").insert({ ...dados, id: novoId, loja_id: lojaId }).then((r) => ({ error: r.error, data: { id: novoId, criado_em: new Date().toISOString() } }));
     setEnviando(false);
     if (error?.code === "23505") return setErro("Já existe um contato com esse telefone. Use a busca para encontrá-lo.");
     if (error) return setErro("Não foi possível salvar o contato. Tente de novo.");
@@ -65,7 +68,8 @@ function FormContato({ lojaId, origens, agencias, fases, equipe, contato, aoSalv
       : { ...dados, id: data.id, negocioId: null, faseId: null, vendedorId: null, etapa: null, etapaTipo: null, responsavel: null, ultimoContato: data.criado_em };
 
     // Etapa e responsável ficam no negócio do contato: muda o que já existe ou coloca no funil.
-    const vendedorId = String(form.get("vendedor") ?? "") || null;
+    // Vendedor não escolhe responsável: o cliente que ele cadastra fica com ele (quem distribui é o dono ou o gerente).
+    const vendedorId = admin ? String(form.get("vendedor") ?? "") || null : (salvo.vendedorId ?? usuarioId);
     if (faseId && (faseId !== salvo.faseId || vendedorId !== salvo.vendedorId)) {
       setEnviando(true);
       const r = salvo.negocioId
@@ -120,12 +124,14 @@ function FormContato({ lojaId, origens, agencias, fases, equipe, contato, aoSalv
             <option key={f.id} value={f.id}>{f.nome}</option>
           ))}
         </Escolha>
-        <Escolha rotulo="Responsável" name="vendedor" defaultValue={contato?.vendedorId ?? ""} disabled={!faseId}>
-          <option value="">Sem responsável</option>
-          {equipe.map((p) => (
-            <option key={p.id} value={p.id}>{p.nome}</option>
-          ))}
-        </Escolha>
+        {admin && (
+          <Escolha rotulo="Responsável" name="vendedor" defaultValue={contato?.vendedorId ?? ""} disabled={!faseId}>
+            <option value="">Sem responsável</option>
+            {equipe.map((p) => (
+              <option key={p.id} value={p.id}>{p.nome}</option>
+            ))}
+          </Escolha>
+        )}
         <Campo rotulo="Observação" name="observacao" maxLength={500} placeholder="Ex.: procura mesa de jantar para 6 lugares" defaultValue={contato?.observacao} />
         <Erro texto={erro} />
         <div className="mt-auto">
@@ -136,7 +142,7 @@ function FormContato({ lojaId, origens, agencias, fases, equipe, contato, aoSalv
   );
 }
 
-type Props = { contatosIniciais: Contato[]; totalInicial: number; origens: Tag[]; agencias: Tag[]; lojaId: string; lojaNome: string; podeExportar: boolean; fases: FaseLista[]; equipe: Pessoa[] };
+type Props = { contatosIniciais: Contato[]; totalInicial: number; origens: Tag[]; agencias: Tag[]; lojaId: string; lojaNome: string; podeExportar: boolean; fases: FaseLista[]; equipe: Pessoa[]; usuarioId: string; admin: boolean };
 
 // Célula da planilha: entre aspas, e sem deixar começar com = + - @ (o Excel trataria como fórmula).
 const celula = (valor: string) => {
@@ -165,7 +171,7 @@ function baixarPlanilha(contatos: Contato[], lojaNome: string) {
   URL.revokeObjectURL(link.href);
 }
 
-export default function ListaContatos({ contatosIniciais, totalInicial, origens, agencias, lojaId, lojaNome, podeExportar, fases, equipe }: Props) {
+export default function ListaContatos({ contatosIniciais, totalInicial, origens, agencias, lojaId, lojaNome, podeExportar, fases, equipe, usuarioId, admin }: Props) {
   const [contatos, setContatos] = useState(contatosIniciais); // só a página que está na tela
   const [total, setTotal] = useState(totalInicial); // total com os filtros aplicados
   const [filtro, setFiltro] = useState<FiltroContatos>({ busca: "", origem: "", agencia: "" });
@@ -411,6 +417,8 @@ export default function ListaContatos({ contatosIniciais, totalInicial, origens,
 
       {criando && (
         <FormContato
+          usuarioId={usuarioId}
+          admin={admin}
           lojaId={lojaId}
           origens={origens}
           agencias={agencias}
@@ -428,6 +436,8 @@ export default function ListaContatos({ contatosIniciais, totalInicial, origens,
       )}
       {editando && (
         <FormContato
+          usuarioId={usuarioId}
+          admin={admin}
           key={editando.id}
           lojaId={lojaId}
           origens={origens}

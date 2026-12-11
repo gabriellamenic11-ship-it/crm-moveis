@@ -34,6 +34,8 @@ export default async function ContatosPage() {
       lojaId={loja.lojaId}
       lojaNome={loja.lojaNome}
       podeExportar={loja.podeExportar}
+      usuarioId={loja.usuarioId}
+      admin={loja.admin}
       fases={fases.data}
       equipe={pessoas}
     />
