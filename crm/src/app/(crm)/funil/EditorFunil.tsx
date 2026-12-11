@@ -117,7 +117,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
       return falhou(
         error.code === "23505" ? `A tag "${nome}" já existe.`
         : error.code === "42501" ? "Você não tem permissão para criar tags. Peça ao dono da loja."
-        : error.code === "23514" ? "Nome ou cor inválidos. Use até 40 letras e escolha a cor de novo."
+        : error.code === "23514" ? "Nome ou cor inválidos. Use até 100 letras e escolha a cor de novo."
         : "Não foi possível criar a tag. Confira sua internet e tente de novo.",
       );
     }
@@ -300,7 +300,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
                 <div className="flex items-center gap-2 text-xs text-cinza">Cor da nova tag: <SeletorCor valor={corNova} aoMudar={setCorNova} /></div>
               )}
               <form action={(form) => criarTag(grupo, form)} className="flex gap-2">
-                <input name="nome" maxLength={40} placeholder="Nova tag…" aria-label={`Nova tag de ${GRUPOS[grupo]}`}
+                <input name="nome" maxLength={100} placeholder="Nova tag…" aria-label={`Nova tag de ${GRUPOS[grupo]}`}
                   className="h-9 min-w-0 flex-1 rounded-lg border border-linha px-3 text-[13px]" />
                 <button className="h-9 rounded-lg bg-azul px-3 text-xs font-semibold text-white">Criar</button>
               </form>

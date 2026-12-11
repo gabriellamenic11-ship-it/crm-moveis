@@ -78,7 +78,7 @@ export default function EscolherTags({ valor, opcoes, lojaId, podeCriar, aoMudar
                 criar();
               }
             }}
-            maxLength={40}
+            maxLength={100}
             autoFocus
             placeholder="Nome da tag"
             aria-label="Nome da nova tag"
