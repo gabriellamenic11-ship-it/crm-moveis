@@ -14,7 +14,7 @@ export default async function NegociosPage() {
 
   // Filtra pela loja atual: o RLS já esconde as outras lojas, mas a pessoa pode ser membro de mais de uma.
   const [fases, negocios, equipe, tags] = await Promise.all([
-    supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
+    supabase.from("fases").select("id, nome, alerta_dias, tipo, cor").eq("loja_id", loja.lojaId).order("ordem"),
     supabase
       .from("negocios")
       .select(CAMPOS_NEGOCIO)
@@ -32,7 +32,7 @@ export default async function NegociosPage() {
   const membros: Membro[] = equipe.data.map((m) => ({ id: m.usuario_id, nome: m.nome }));
   const nomeVendedor = new Map(membros.map((m) => [m.id, m.nome]));
 
-  const listaFases: Fase[] = fases.data.map((f) => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo }));
+  const listaFases: Fase[] = fases.data.map((f) => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo, cor: f.cor }));
   const listaNegocios: Negocio[] = negocios.data.map((n) => paraNegocio(n, nomeVendedor));
 
   return (

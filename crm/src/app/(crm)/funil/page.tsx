@@ -11,13 +11,13 @@ export default async function FunilPage() {
   const supabase = await supabaseServidor();
 
   const [fases, tags] = await Promise.all([
-    supabase.from("fases").select("id, nome, alerta_dias, tipo").eq("loja_id", loja.lojaId).order("ordem"),
+    supabase.from("fases").select("id, nome, alerta_dias, tipo, cor").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("tags").select("id, grupo, nome, cor").eq("loja_id", loja.lojaId).order("criada_em"),
   ]);
   if (!fases.data || !tags.data) {
     throw new Error(`Não foi possível carregar o funil: ${(fases.error ?? tags.error)?.message}`);
   }
 
-  const lista: Fase[] = fases.data.map((f) => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo }));
+  const lista: Fase[] = fases.data.map((f) => ({ id: f.id, nome: f.nome, alertaDias: f.alerta_dias, tipo: f.tipo, cor: f.cor }));
   return <EditorFunil fasesIniciais={lista} tagsIniciais={tags.data as Tag[]} lojaId={loja.lojaId} podeEditar={loja.podeEditarFunil} />;
 }

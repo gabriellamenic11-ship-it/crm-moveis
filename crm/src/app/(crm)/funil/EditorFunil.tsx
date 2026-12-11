@@ -5,14 +5,12 @@ import { useRouter } from "next/navigation";
 import { BotaoPrincipal, Erro } from "@/components/Campo";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import SeletorCor from "@/components/SeletorCor";
-import { estiloDaCor, type CorTag, type Fase, type Tag } from "@/lib/tipos";
+import { CORES_FASE, corDaFase, estiloDaCor, type CorTag, type Fase, type Tag } from "@/lib/tipos";
 
 type FaseEditavel = Fase & { nova?: boolean };
 
 const GRUPOS = { andamento: "Andamento", origem: "Origem (de onde o lead veio)", agencia: "Agência (quem trouxe o lead)" } as const;
 
-const COR_FIXA = { vendido: "bg-ganho", perdido: "bg-perdido" } as const;
-const CORES_ABERTAS = ["bg-[#8fb3de]", "bg-[#4f86c6]", "bg-azul", "bg-marinho", "bg-alerta"];
 
 type Props = { fasesIniciais: Fase[]; tagsIniciais: Tag[]; lojaId: string; podeEditar: boolean };
 
@@ -24,6 +22,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
   const [tags, setTags] = useState(tagsIniciais);
   const [corNova, setCorNova] = useState<CorTag>("azul"); // cor da próxima tag criada
   const [mudandoCor, setMudandoCor] = useState<string | null>(null); // id da tag com as cores abertas
+  const [corDaEtapa, setCorDaEtapa] = useState<string | null>(null); // id da etapa com as cores abertas
   const salvarCor = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [erroTag, setErroTag] = useState<{ grupo: Tag["grupo"]; texto: string } | null>(null); // aparece logo abaixo do "Criar"
@@ -91,7 +90,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
 
     const ordenadas = [...abertas, ...fixas];
     for (const [i, f] of ordenadas.entries()) {
-      const dados = { nome: f.nome.trim(), ordem: i + 1, alerta_dias: f.alertaDias };
+      const dados = { nome: f.nome.trim(), ordem: i + 1, alerta_dias: f.alertaDias, cor: f.cor ?? null };
       const { error } = f.nova
         ? await supabase.from("fases").insert({ ...dados, id: f.id, loja_id: lojaId, tipo: "aberta" })
         : await supabase.from("fases").update(dados).eq("id", f.id);
@@ -144,7 +143,7 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
   }
 
   const linhaFase = (f: FaseEditavel, indiceAberta: number | null) => (
-    <li key={f.id} className="flex items-center gap-3 rounded-lg border border-linha bg-white p-3">
+    <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-linha bg-white p-3">
       <div className="flex w-14 shrink-0 gap-1">
         {indiceAberta != null && (
           <>
@@ -155,7 +154,19 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
           </>
         )}
       </div>
-      <span className={`size-3.5 shrink-0 rounded ${f.tipo === "aberta" ? CORES_ABERTAS[(indiceAberta ?? 0) % CORES_ABERTAS.length] : COR_FIXA[f.tipo]}`} aria-hidden />
+      {podeEditar ? (
+        <button
+          type="button"
+          onClick={() => setCorDaEtapa(corDaEtapa === f.id ? null : f.id)}
+          title="Mudar a cor"
+          aria-label={`Mudar a cor de "${f.nome}"`}
+          aria-expanded={corDaEtapa === f.id}
+          className="size-5 shrink-0 rounded ring-offset-1 hover:ring-2 hover:ring-linha"
+          style={{ backgroundColor: corDaFase(f, indiceAberta ?? 0) }}
+        />
+      ) : (
+        <span className="size-3.5 shrink-0 rounded" style={{ backgroundColor: corDaFase(f, indiceAberta ?? 0) }} aria-hidden />
+      )}
       <input
         value={f.nome}
         onChange={(e) => mudar(f.id, { nome: e.target.value })}
@@ -182,6 +193,29 @@ export default function EditorFunil({ fasesIniciais, tagsIniciais, lojaId, podeE
           <button type="button" onClick={() => remover(f)} className="text-xs font-semibold text-perdido hover:underline">Apagar</button>
         )}
       </div>
+      {corDaEtapa === f.id && (
+        // Cores da etapa: muda na tela na hora e vale depois de "Salvar alterações", junto com o resto do funil.
+        <div role="radiogroup" aria-label={`Cor de "${f.nome}"`} className="flex w-full flex-wrap items-center gap-1.5 pl-[68px]">
+          {CORES_FASE.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={corDaFase(f, indiceAberta ?? 0) === c}
+              aria-label={c}
+              onClick={() => { mudar(f.id, { cor: c }); setCorDaEtapa(null); }}
+              className={`size-6 rounded ${corDaFase(f, indiceAberta ?? 0) === c ? "ring-2 ring-texto ring-offset-1" : ""}`}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+          <label title="Escolher outra cor" className="relative size-6 cursor-pointer overflow-hidden rounded" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }}>
+            <input type="color" value={corDaFase(f, indiceAberta ?? 0)} onChange={(e) => mudar(f.id, { cor: e.target.value.toLowerCase() })} aria-label="Outra cor" className="absolute inset-0 cursor-pointer opacity-0" />
+          </label>
+          {f.cor && (
+            <button type="button" onClick={() => { mudar(f.id, { cor: null }); setCorDaEtapa(null); }} className="ml-1 text-xs font-semibold text-cinza hover:underline">Cor automática</button>
+          )}
+        </div>
+      )}
     </li>
   );
 

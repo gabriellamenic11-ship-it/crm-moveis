@@ -5,7 +5,20 @@ export type Fase = {
   nome: string;
   alertaDias: number | null; // dias sem resposta até o lead contar como "parado"
   tipo: "aberta" | "vendido" | "perdido";
+  cor?: string | null; // cor escolhida pela loja ("#1f5aa6"); vazio = automática
 };
+
+// Cores automáticas das etapas (as abertas pela posição no funil) e sugestões para escolher.
+const CORES_ABERTAS_PADRAO = ["#8fb3de", "#4f86c6", "#1f5aa6", "#0f2a4c", "#c2410c"];
+export const CORES_FASE = ["#8fb3de", "#4f86c6", "#1f5aa6", "#0f2a4c", "#6b3fc4", "#b4236e", "#c2410c", "#d4a017", "#15803d", "#0e9488", "#b91c1c", "#5b6675"];
+
+/** Cor de uma etapa: a escolhida pela loja ou a automática (Vendido verde, Perdido vermelho, abertas pela posição). */
+export function corDaFase(fase: { tipo: string; cor?: string | null }, posicaoAberta: number): string {
+  if (fase.cor) return fase.cor;
+  if (fase.tipo === "vendido") return "#15803d";
+  if (fase.tipo === "perdido") return "#b91c1c";
+  return CORES_ABERTAS_PADRAO[posicaoAberta % CORES_ABERTAS_PADRAO.length];
+}
 
 export type Negocio = {
   id: string;

@@ -6,7 +6,7 @@ import { CAMPOS_NEGOCIO, paraNegocio } from "./mapear";
 import Link from "next/link";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import Etiqueta from "@/components/Etiqueta";
-import { corDaTag, type Fase, type Membro, type Negocio, type Tag } from "@/lib/tipos";
+import { corDaFase, corDaTag, type Fase, type Membro, type Negocio, type Tag } from "@/lib/tipos";
 import EditarNegocio from "./EditarNegocio";
 import NovoNegocio from "./NovoNegocio";
 import {
@@ -19,14 +19,6 @@ import {
   textoDias,
 } from "@/lib/regras";
 
-// Cor da linha embaixo do nome de cada fase aberta, na ordem do funil (igual ao Paper).
-const CORES_ABERTAS = ["border-[#8fb3de]", "border-[#4f86c6]", "border-azul", "border-marinho", "border-alerta"];
-
-function corDaFase(fase: Fase, posicao: number) {
-  if (fase.tipo === "vendido") return "border-ganho";
-  if (fase.tipo === "perdido") return "border-perdido";
-  return CORES_ABERTAS[posicao % CORES_ABERTAS.length];
-}
 
 // Tags da loja (com as cores), disponíveis para os cartões sem passar de componente em componente.
 const TagsDaLoja = createContext<Tag[]>([]);
@@ -161,7 +153,7 @@ function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
             // Colunas se esticam para ocupar a tela; abaixo de 176px cada, o quadro passa a rolar para o lado.
             className={`flex min-w-64 flex-1 flex-col gap-2.5 rounded-xl md:min-w-44 ${colunaAlvo === fase.id ? "bg-azul-claro outline-2 outline-dashed outline-azul" : ""}`}
           >
-            <header className={`flex flex-col gap-1 border-b-[3px] pb-2.5 ${cor}`}>
+            <header className="flex flex-col gap-1 border-b-[3px] pb-2.5" style={{ borderBottomColor: cor }}>
               <div className="flex justify-between text-xs">
                 <h2 className="font-bold uppercase tracking-wide">{fase.nome}</h2>
                 <span className="font-semibold text-cinza">{daFase.length}</span>

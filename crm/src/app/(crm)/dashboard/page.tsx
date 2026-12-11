@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { mesAtualBR, periodoDashboard, resumoDashboard, type FaseDash, type NegocioDash } from "@/lib/dashboard";
 import { minhaLoja } from "@/lib/loja";
+import { corDaFase } from "@/lib/tipos";
 import { formatarReal, textoDias } from "@/lib/regras";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import AtivarNotificacoes from "@/components/AtivarNotificacoes";
@@ -10,7 +11,6 @@ import FiltrosDashboard from "./FiltrosDashboard";
 
 export const metadata: Metadata = { title: "Dashboard · Lumi CRM" };
 
-const CORES_ABERTAS = ["bg-[#8fb3de]", "bg-[#4f86c6]", "bg-azul", "bg-marinho", "bg-alerta"];
 
 function saudacao(hora: number) {
   return hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
@@ -33,7 +33,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       .from("negocios")
       .select("id, valor, fase_id, vendedor_id, criado_em, fase_desde, ultima_resposta, contato:contatos(id, nome, origem, agencia)")
       .eq("loja_id", loja.lojaId),
-    supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId).order("ordem"),
+    supabase.from("fases").select("id, nome, tipo, alerta_dias, cor").eq("loja_id", loja.lojaId).order("ordem"),
     supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
     supabase
       .from("orcamentos")
@@ -71,6 +71,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   const fasesDash = fases.data.map((f): FaseDash => ({ id: f.id, nome: f.nome, tipo: f.tipo, alertaDias: f.alerta_dias }));
   const r = resumoDashboard(lista, fasesDash, enviados, periodo, anterior, agora);
+  const corEscolhida = new Map(fases.data.map((f) => [f.id, f.cor as string | null]));
   const nomeVendedor = new Map(equipe.data.map((m) => [m.usuario_id, m.nome]));
   const maiorFase = Math.max(1, ...r.funil.map((f) => f.quantidade));
 
@@ -136,12 +137,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </div>
           <ul className="flex flex-col gap-3">
             {r.funil.map((f) => {
-              const cor = f.tipo === "vendido" ? "bg-ganho" : f.tipo === "perdido" ? "bg-perdido" : CORES_ABERTAS[posicaoAberta++ % CORES_ABERTAS.length];
+              const cor = corDaFase({ tipo: f.tipo, cor: corEscolhida.get(f.id) }, f.tipo === "aberta" ? posicaoAberta++ : 0);
               return (
                 <li key={f.id} className="flex items-center gap-3">
                   <span className="w-36 shrink-0 text-[13px]">{f.nome}</span>
                   <span className="flex h-6 flex-1">
-                    <span className={`h-full rounded ${cor}`} style={{ width: `${Math.max(f.quantidade ? 2 : 0, (f.quantidade / maiorFase) * 100)}%` }} />
+                    <span className="h-full rounded" style={{ backgroundColor: cor, width: `${Math.max(f.quantidade ? 2 : 0, (f.quantidade / maiorFase) * 100)}%` }} />
                   </span>
                   <span className="w-10 shrink-0 text-right text-[13px] font-bold">{f.quantidade}</span>
                 </li>
