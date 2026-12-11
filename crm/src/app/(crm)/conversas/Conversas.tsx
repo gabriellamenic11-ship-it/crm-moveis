@@ -89,6 +89,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const esperaBusca = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
+  const [faseFiltro, setFaseFiltro] = useState(""); // etapa do funil do negócio ("-" = sem negócio)
   const [origem, setOrigem] = useState("");
   const [agencia, setAgencia] = useState("");
   const [texto, setTexto] = useState("");
@@ -156,7 +157,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       estaArquivada(c) === verArquivadas &&
       combinaBusca(c, busca) &&
       (!origem || c.origem === origem) &&
-      (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes),
+      (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes) &&
+      (!faseFiltro || (faseFiltro === "-" ? !c.negocio : c.negocio?.faseId === faseFiltro)),
   );
 
   // O campo da mensagem cresce com o texto (até metade da tela), para revisar tudo antes de enviar.
@@ -638,11 +640,16 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               <option value="">Data: todas</option>
               {meses.map((m) => <option key={m} value={m}>{nomeMes(m)}</option>)}
             </select>
+            <select value={faseFiltro} onChange={(e) => setFaseFiltro(e.target.value)} aria-label="Filtrar por etapa do funil" className={`${filtro} ${faseFiltro ? "border-azul bg-azul-claro text-azul" : ""}`}>
+              <option value="">Funil: todas</option>
+              {fases.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+              <option value="-">Sem negócio</option>
+            </select>
           </div>
-          {(origem || agencia || tag || mes || busca) && (
+          {(origem || agencia || tag || mes || faseFiltro || busca) && (
             <p className="flex justify-between text-xs text-cinza">
               {visiveis.length} conversa(s) com esses filtros
-              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
+              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setFaseFiltro(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
             </p>
           )}
         </div>
