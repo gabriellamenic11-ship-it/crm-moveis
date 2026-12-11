@@ -229,6 +229,13 @@ async function guardarReacao(supabase: SupabaseClient, numeroDaLoja: string, m: 
   return (data?.length ?? 0) > 0;
 }
 
+// Erros que a Meta avisa depois do envio (no status da mensagem), explicados em português para a equipe.
+const ERROS_STATUS: Record<number, string> = {
+  131042: "Não enviada: a conta do WhatsApp da loja está sem forma de pagamento na Meta. Mensagem modelo fora das 24 h é cobrada; o dono da loja precisa cadastrar um cartão no Meta Business (Faturamento).",
+  131047: "Não enviada: passaram 24 h desde a última mensagem do cliente. Use uma mensagem modelo.",
+  131026: "Não entregue: o número pode não ter WhatsApp ou o cliente bloqueou a loja.",
+};
+
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
 // O CRM fala com a equipe da loja: o que a loja fez é "você"; o que o cliente fez é "o cliente".
 function textoDaMensagem(m: Record<string, any>, daLoja = false): string {
@@ -423,7 +430,9 @@ Deno.serve(async (req) => {
         if (!status) continue;
         // Inclui o detalhe da Meta (ex.: "codec de vídeo não suportado"), que diz o motivo exato.
         const e0 = s.errors?.[0];
-        const motivo = e0 ? `${e0.code ?? ""} ${e0.title ?? ""}${e0.error_data?.details ? ` — ${e0.error_data.details}` : ""}`.trim().slice(0, 300) : null;
+        const motivo = e0
+          ? (ERROS_STATUS[Number(e0.code)] ?? `${e0.code ?? ""} ${e0.title ?? ""}${e0.error_data?.details ? ` — ${e0.error_data.details}` : ""}`.trim()).slice(0, 300)
+          : null;
         const { error } = await supabase.rpc("atualizar_status_whatsapp", { p_phone_number_id: numeroDaLoja, p_wamid: String(s.id ?? ""), p_status: status, p_erro: motivo });
         if (error) console.error("Erro ao atualizar status:", error.message);
       }
