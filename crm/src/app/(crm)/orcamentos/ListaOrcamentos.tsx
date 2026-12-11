@@ -10,6 +10,7 @@ import { IconeLixeira, apagarOrcamento } from "@/lib/apagar-orcamento";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import { numeroOrcamento } from "@/lib/orcamento-tipos";
 import { formatarData, formatarReal } from "@/lib/regras";
+import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 export type ResumoOrcamento = {
   id: string;
@@ -34,6 +35,8 @@ const diaLocal = (iso: string) => {
 export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, usuarioId }: Props) {
   const router = useRouter();
   const [orcamentos, setOrcamentos] = useState(iniciais);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [excluindo, setExcluindo] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const criando = useRef(false);
@@ -56,6 +59,37 @@ export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, u
   const paginaAtual = Math.min(pagina, totalPaginas);
   const daPagina = filtrados.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
   const filtrando = termo || soNumero || de || ate;
+  const selecionados = orcamentos.filter((o) => marcados.has(o.id));
+  const todosMarcados = daPagina.length > 0 && daPagina.every((o) => marcados.has(o.id));
+  function marcar(id: string) {
+    setMarcados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  }
+
+  // Exclui vários de uma vez (os itens vão junto). Quem não enxerga o orçamento não consegue apagar (RLS).
+  async function excluirSelecionados() {
+    const enviados = selecionados.filter((o) => o.status === "enviado").length;
+    const aviso = enviados ? `\n\n${enviados} já ${enviados === 1 ? "foi enviado" : "foram enviados"} ao cliente: as mensagens continuam nas conversas.` : "";
+    if (!confirm(`Excluir ${selecionados.length === 1 ? "1 orçamento" : `${selecionados.length} orçamentos`}? Não dá para desfazer.${aviso}`)) return;
+    setExcluindo(true);
+    setErro(null);
+    const apagados: string[] = [];
+    for (let i = 0; i < selecionados.length; i += 100) {
+      const { data, error } = await supabaseNavegador().from("orcamentos").delete().in("id", selecionados.slice(i, i + 100).map((o) => o.id)).select("id");
+      if (error) {
+        setErro("Não foi possível excluir todos os orçamentos. Tente de novo.");
+        break;
+      }
+      apagados.push(...(data ?? []).map((o) => o.id));
+    }
+    setOrcamentos((lista) => lista.filter((o) => !apagados.includes(o.id)));
+    setMarcados(new Set());
+    setExcluindo(false);
+  }
   // Mudar um filtro volta para a página 1.
   const filtrar = (mudar: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     mudar(e.target.value);
@@ -84,6 +118,15 @@ export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, u
           + Novo orçamento
         </button>
       </header>
+      {selecionados.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-azul bg-azul-claro px-4 py-2.5 text-sm">
+          <span className="font-semibold text-azul">{selecionados.length} {selecionados.length === 1 ? "orçamento selecionado" : "orçamentos selecionados"}</span>
+          <button type="button" onClick={() => setMarcados(new Set())} className="font-semibold text-cinza">Limpar seleção</button>
+          <button type="button" onClick={excluirSelecionados} disabled={excluindo} className="ml-auto h-[34px] rounded-lg bg-perdido px-3.5 text-[13px] font-semibold text-white disabled:opacity-50">
+            {excluindo ? "Excluindo…" : "Excluir selecionados"}
+          </button>
+        </div>
+      )}
       <Erro texto={erro} />
 
       {orcamentos.length > 0 && (
@@ -111,6 +154,21 @@ export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, u
           <table className="w-full text-left text-sm">
             <thead className="bg-fundo text-[11px] font-bold uppercase tracking-wider text-cinza">
               <tr>
+                <th className="w-10 py-3 pr-0 pl-5">
+                  <input
+                    type="checkbox"
+                    checked={todosMarcados}
+                    onChange={() =>
+                      setMarcados((atual) => {
+                        const novo = new Set(atual);
+                        daPagina.forEach((o) => (todosMarcados ? novo.delete(o.id) : novo.add(o.id)));
+                        return novo;
+                      })
+                    }
+                    aria-label="Selecionar todos os orçamentos desta página"
+                    className="size-4 accent-azul"
+                  />
+                </th>
                 {["Nº", "Cliente", "Situação", "Criado em", "Validade", "Total"].map((t, i) => (
                   <th key={t} className={`px-5 py-3 whitespace-nowrap ${i === 5 ? "text-right" : ""}`}>{t}</th>
                 ))}
@@ -119,7 +177,10 @@ export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, u
             </thead>
             <tbody>
               {daPagina.map((o) => (
-                <tr key={o.id} className="border-t border-[#f1f3f6] hover:bg-fundo">
+                <tr key={o.id} className={`border-t border-[#f1f3f6] ${marcados.has(o.id) ? "bg-azul-claro" : "hover:bg-fundo"}`}>
+                  <td className="py-3 pr-0 pl-5">
+                    <input type="checkbox" checked={marcados.has(o.id)} onChange={() => marcar(o.id)} aria-label={`Selecionar o orçamento ${numeroOrcamento(o.numero)}`} className="size-4 accent-azul" />
+                  </td>
                   <td className="px-5 py-3 font-mono text-[13px]">
                     <Link href={`/orcamentos/${o.id}`} className="font-semibold text-azul hover:underline">{numeroOrcamento(o.numero)}</Link>
                   </td>
@@ -137,7 +198,14 @@ export default function ListaOrcamentos({ orcamentos: iniciais, leads, lojaId, u
                       type="button"
                       onClick={async () => {
                         const r = await apagarOrcamento({ id: o.id, numero: o.numero, cliente: o.cliente, enviado: o.status === "enviado" });
-                        if (r === "apagado") setOrcamentos((lista) => lista.filter((x) => x.id !== o.id));
+                        if (r === "apagado") {
+                          setOrcamentos((lista) => lista.filter((x) => x.id !== o.id));
+                          setMarcados((atual) => {
+                            const novo = new Set(atual);
+                            novo.delete(o.id);
+                            return novo;
+                          });
+                        }
                         else if (r !== "cancelado") setErro(r);
                       }}
                       title="Excluir orçamento"
