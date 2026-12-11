@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { criarOrcamento } from "@/lib/criar-orcamento";
 import { combinaBusca, diasDesde, estaParado, formatarData, formatarReal, formatarTelefone, janelaWhatsApp, textoDias, iniciais } from "@/lib/regras";
-import { enviarPeloWhatsApp } from "@/lib/whatsapp";
+import { enviarPeloWhatsApp, reagirPeloWhatsApp } from "@/lib/whatsapp";
 import { reduzirFoto } from "@/lib/fotos";
 import { precisaPrepararVideo, prepararVideo } from "@/lib/videos";
 import { prepararTempoReal, supabaseNavegador } from "@/lib/supabase/navegador";
@@ -19,6 +19,8 @@ import Emojis from "./Emojis";
 import EscolherModelo from "./EscolherModelo";
 import GravarAudio from "./GravarAudio";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
+
+const REACOES = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 import { CAMPOS_CONTATO, CONVERSAS_POR_VEZ, buscaContatos, consultaConversas, paraContato } from "./contatos";
 
 export type ContatoConversa = {
@@ -89,6 +91,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const esperaBusca = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
+  const [reagindo, setReagindo] = useState<string | null>(null); // mensagem com a fileira de emojis aberta
   const [faseFiltro, setFaseFiltro] = useState(""); // etapa do funil do negócio ("-" = sem negócio)
   const [origem, setOrigem] = useState("");
   const [agencia, setAgencia] = useState("");
@@ -259,7 +262,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       canal = supabase
         .channel(`status-${abertaId}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
-          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, texto: m.texto ?? x.texto, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio } : x)));
+          setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, texto: m.texto ?? x.texto, status: m.status, erro: m.erro ?? null, anuncio: m.anuncio ?? x.anuncio, reacaoLoja: m.reacao_loja ?? null, reacaoCliente: m.reacao_cliente ?? null } : x)));
         })
         // Resposta da Assistente IA ou mensagem mandada pelo celular (coexistência): aparece na hora.
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: `contato_id=eq.${abertaId}` }, ({ new: m }) => {
@@ -274,6 +277,18 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       if (canal) supabase.removeChannel(canal);
     };
   }, [abertaId, whatsappLigado]);
+
+  // Reação com emoji: aparece na hora e volta atrás se o WhatsApp recusar.
+  async function reagir(m: Mensagem, emoji: string) {
+    setReagindo(null);
+    const novo = m.reacaoLoja === emoji ? "" : emoji; // tocar no mesmo emoji tira a reação
+    setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, reacaoLoja: novo || null } : x)));
+    const falha = await reagirPeloWhatsApp(m.id, novo);
+    if (falha) {
+      setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, reacaoLoja: m.reacaoLoja } : x)));
+      setErro(falha);
+    }
+  }
 
   // Manda pelo WhatsApp a mensagem recém-gravada e mostra o resultado (✓ enviada ou o motivo de não ter ido).
   async function despachar(mensagemId: string) {
@@ -859,7 +874,27 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                           Abrir orçamento no CRM <span className="font-normal text-cinza">(só a equipe vê)</span>
                         </Link>
                       )}
-                      <span className="text-[11px] text-cinza">
+                      {(m.reacaoCliente || m.reacaoLoja) && (
+                        <span className="-mt-2.5 flex gap-1" aria-label="Reações">
+                          {m.reacaoCliente && <span title="Reação do cliente" className="rounded-full border border-linha bg-white px-1.5 text-sm leading-6 shadow-sm">{m.reacaoCliente}</span>}
+                          {m.reacaoLoja && (
+                            <button type="button" onClick={() => reagir(m, m.reacaoLoja!)} title="Sua reação (toque para tirar)" className="rounded-full border border-azul bg-azul-claro px-1.5 text-sm leading-6 shadow-sm">{m.reacaoLoja}</button>
+                          )}
+                        </span>
+                      )}
+                      {reagindo === m.id && (
+                        <span className="flex gap-0.5 rounded-full border border-linha bg-white px-1.5 py-1 shadow-md" role="group" aria-label="Escolher reação">
+                          {REACOES.map((e) => (
+                            <button key={e} type="button" onClick={() => reagir(m, e)} className={`size-8 rounded-full text-lg hover:bg-fundo ${m.reacaoLoja === e ? "bg-azul-claro" : ""}`}>{e}</button>
+                          ))}
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1.5 text-[11px] text-cinza">
+                        {whatsappLigado && (!minha || ["enviada", "entregue", "lida"].includes(m.status)) && (
+                          <button type="button" onClick={() => setReagindo(reagindo === m.id ? null : m.id)} aria-label="Reagir com emoji" title="Reagir" className="rounded-full px-1 text-[13px] leading-4 opacity-60 hover:bg-fundo hover:opacity-100">
+                            ☺+
+                          </button>
+                        )}
                         {hora(m.criadaEm)}
                         {minha && (
                           {

@@ -12,6 +12,13 @@ export async function enviarPeloWhatsApp(mensagemId: string): Promise<ResultadoE
   return { status: data.status ?? "aguardando_whatsapp", erro: data.erro };
 }
 
+/** Reage a uma mensagem da conversa com um emoji ("" tira a reação). Devolve o motivo quando não deu. */
+export async function reagirPeloWhatsApp(mensagemId: string, emoji: string): Promise<string | null> {
+  const { data, error } = await supabaseNavegador().functions.invoke("whatsapp-enviar", { body: { mensagemId, reacao: emoji } });
+  if (error || !data) return "Não foi possível reagir. Tente de novo.";
+  return data.ok ? null : (data.erro ?? "Não foi possível reagir.");
+}
+
 // ============ Mensagens modelo (ficam na Meta; a função "whatsapp-modelos" lista, cria, edita e apaga) ============
 
 export type Modelo = {

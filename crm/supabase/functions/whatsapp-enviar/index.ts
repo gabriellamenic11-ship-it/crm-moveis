@@ -54,8 +54,11 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return responder({ ok: false, erro: "Método não permitido" }, 405);
 
   let mensagemId = "";
+  let reacao: string | null = null; // pedido de reação: emoji ("" tira a reação)
   try {
-    mensagemId = String((await req.json()).mensagemId ?? "");
+    const pedido = await req.json();
+    mensagemId = String(pedido.mensagemId ?? "");
+    if (typeof pedido.reacao === "string") reacao = pedido.reacao.slice(0, 16);
   } catch {
     return responder({ ok: false, erro: "Pedido inválido" }, 400);
   }
@@ -67,6 +70,8 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   const servidor = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+  if (reacao !== null) return reagir(comoUsuario, servidor, mensagemId, reacao, responder);
 
   const { data: m } = await comoUsuario
     .from("mensagens")
@@ -157,3 +162,52 @@ Deno.serve(async (req) => {
   await servidor.from("mensagens").update({ status: "enviada", wamid: corpo?.messages?.[0]?.id ?? null, erro: null }).eq("id", m.id);
   return responder({ ok: true, status: "enviada" });
 });
+
+// Reação com emoji numa mensagem da conversa (do cliente ou da loja). Vale a mesma janela de 24 h do texto livre.
+async function reagir(
+  comoUsuario: ReturnType<typeof createClient>,
+  servidor: ReturnType<typeof createClient>,
+  mensagemId: string,
+  emoji: string,
+  responder: (corpo: Record<string, unknown>, status?: number) => Response,
+) {
+  // Lida com o login da pessoa: o RLS só deixa reagir a mensagens da própria loja.
+  const { data: m } = await comoUsuario
+    .from("mensagens")
+    .select("id, loja_id, contato_id, wamid, contato:contatos(telefone)")
+    .eq("id", mensagemId)
+    .maybeSingle();
+  if (!m) return responder({ ok: false, erro: "Mensagem não encontrada." }, 404);
+  if (!m.wamid) return responder({ ok: false, erro: "Esta mensagem não passou pelo WhatsApp, então não dá para reagir." });
+
+  const [{ data: numero }, { data: segredo }, { data: ultima }] = await Promise.all([
+    servidor.from("whatsapp_numeros").select("phone_number_id").eq("loja_id", m.loja_id).maybeSingle(),
+    servidor.from("whatsapp_tokens").select("token").eq("loja_id", m.loja_id).maybeSingle(),
+    servidor.from("mensagens").select("criada_em").eq("contato_id", m.contato_id).eq("direcao", "entrada")
+      .order("criada_em", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (!numero || !segredo) return responder({ ok: false, erro: "O WhatsApp da loja não está conectado." });
+  if (!ultima || Date.now() - new Date(ultima.criada_em).getTime() > JANELA_MS) return responder({ ok: false, erro: ERROS_META[131047] });
+
+  const contato = m.contato as unknown as { telefone: string } | null;
+  if (!contato) return responder({ ok: false, erro: "Cliente sem telefone." });
+  const resposta = await fetch(`${GRAPH}/${numero.phone_number_id}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${segredo.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: paraWhatsApp(contato.telefone),
+      type: "reaction",
+      reaction: { message_id: m.wamid, emoji },
+    }),
+  });
+  if (!resposta.ok) {
+    const corpo = await resposta.json().catch(() => ({}));
+    const codigo = Number(corpo?.error?.code);
+    console.error("Meta recusou a reação:", resposta.status, JSON.stringify(corpo?.error ?? {}));
+    return responder({ ok: false, erro: ERROS_META[codigo] ?? `A Meta recusou a reação (${codigo || resposta.status}).` });
+  }
+  await servidor.from("mensagens").update({ reacao_loja: emoji || null }).eq("id", m.id);
+  return responder({ ok: true });
+}

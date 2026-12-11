@@ -16,14 +16,16 @@ export type Mensagem = {
   pelaIa: boolean; // escrita pela Assistente IA (selo "IA")
   // Lead que veio de anúncio do Facebook/Instagram: dados do anúncio (o servidor preenche).
   anuncio: { titulo: string | null; texto: string | null; link: string | null; tipo: string | null; midia: string | null; imagem: string | null } | null;
+  reacaoLoja: string | null; // emoji que a equipe pôs na mensagem
+  reacaoCliente: string | null; // emoji que o cliente pôs
 };
 
-export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, anuncio, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
+export const CAMPOS_MENSAGEM = "id, direcao, tipo, texto, status, erro, pela_ia, criada_em, orcamento_id, anexo, anexo_nome, anexo_tipo, anuncio, reacao_loja, reacao_cliente, catalogo:catalogos_fornecedor(titulo, fornecedor, arquivo)";
 
 export function paraMensagem(m: {
   id: string; direcao: string; tipo: string; texto: string; status: string; erro?: string | null; criada_em: string; orcamento_id: string | null;
   anexo?: string | null; anexo_nome?: string | null; anexo_tipo?: string | null;
-  catalogo?: unknown; pela_ia?: boolean | null; anuncio?: unknown;
+  catalogo?: unknown; pela_ia?: boolean | null; anuncio?: unknown; reacao_loja?: string | null; reacao_cliente?: string | null;
 }): Mensagem {
   return {
     id: m.id,
@@ -39,5 +41,7 @@ export function paraMensagem(m: {
     anexo: m.anexo ? { caminho: m.anexo, nome: m.anexo_nome ?? "arquivo", tipo: m.anexo_tipo ?? "" } : null,
     pelaIa: !!m.pela_ia,
     anuncio: (m.anuncio as Mensagem["anuncio"]) ?? null,
+    reacaoLoja: m.reacao_loja ?? null,
+    reacaoCliente: m.reacao_cliente ?? null,
   };
 }

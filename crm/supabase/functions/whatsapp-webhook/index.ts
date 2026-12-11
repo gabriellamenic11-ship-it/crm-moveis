@@ -213,6 +213,22 @@ async function corrigirMensagemOriginal(supabase: SupabaseClient, numeroDaLoja: 
   return (data?.length ?? 0) > 0;
 }
 
+// Reação com emoji: fica marcada na própria mensagem (como no WhatsApp). Devolve true se achou a mensagem.
+async function guardarReacao(supabase: SupabaseClient, numeroDaLoja: string, m: Record<string, any>, daLoja: boolean): Promise<boolean> {
+  const alvo = String(m.reaction?.message_id ?? "");
+  if (!alvo) return false;
+  const { data: numero } = await supabase.from("whatsapp_numeros").select("loja_id").eq("phone_number_id", numeroDaLoja).maybeSingle();
+  if (!numero) return false;
+  const emoji = String(m.reaction?.emoji ?? "").slice(0, 16) || null; // vazio = tirou a reação
+  const { data } = await supabase
+    .from("mensagens")
+    .update(daLoja ? { reacao_loja: emoji } : { reacao_cliente: emoji })
+    .eq("loja_id", numero.loja_id)
+    .eq("wamid", alvo)
+    .select("id");
+  return (data?.length ?? 0) > 0;
+}
+
 // Texto que aparece na conversa para cada tipo de mensagem (fotos e arquivos trocam pelo arquivo assim que ele é baixado).
 // O CRM fala com a equipe da loja: o que a loja fez é "você"; o que o cliente fez é "o cliente".
 function textoDaMensagem(m: Record<string, any>, daLoja = false): string {
@@ -362,6 +378,7 @@ Deno.serve(async (req) => {
         for (const eco of valor.message_echoes ?? []) {
           // A loja editou ou apagou pelo celular: corrige a mensagem original na conversa.
           if ((eco.type === "edit" || eco.type === "revoke") && (await corrigirMensagemOriginal(supabase, numeroDaLoja, eco, true))) continue;
+          if (eco.type === "reaction" && (await guardarReacao(supabase, numeroDaLoja, eco, true))) continue;
           const { error } = await supabase.rpc("registrar_eco_whatsapp", {
             p_phone_number_id: numeroDaLoja,
             p_para: eco.to ? String(eco.to) : null,
@@ -379,6 +396,8 @@ Deno.serve(async (req) => {
       for (const m of valor.messages ?? []) {
         // Cliente editou ou apagou uma mensagem: atualiza a mensagem original na conversa (se ela estiver no CRM).
         if ((m.type === "edit" || m.type === "revoke") && (await corrigirMensagemOriginal(supabase, numeroDaLoja, m))) continue;
+        // Cliente reagiu com emoji: aparece embaixo da mensagem, sem virar mensagem nova.
+        if (m.type === "reaction" && (await guardarReacao(supabase, numeroDaLoja, m, false))) continue;
         const contato = (valor.contacts ?? []).find((c: Record<string, any>) => c.wa_id === m.from);
         const { data: mensagemId, error } = await supabase.rpc("receber_mensagem_whatsapp", {
           p_phone_number_id: numeroDaLoja,
