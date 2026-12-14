@@ -34,7 +34,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       .select("id, valor, fase_id, vendedor_id, criado_em, fase_desde, ultima_resposta, contato:contatos(id, nome, origem, agencia)")
       .eq("loja_id", loja.lojaId),
     supabase.from("fases").select("id, nome, tipo, alerta_dias, cor").eq("loja_id", loja.lojaId).order("ordem"),
-    supabase.from("membros").select("usuario_id, nome").eq("loja_id", loja.lojaId).order("nome"),
+    supabase.from("membros").select("usuario_id, nome, papel").eq("loja_id", loja.lojaId).order("nome"),
     supabase
       .from("orcamentos")
       .select("id, negocio_id, criado_por", { count: "exact" })
@@ -73,6 +73,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const r = resumoDashboard(lista, fasesDash, enviados, periodo, anterior, agora);
   const corEscolhida = new Map(fases.data.map((f) => [f.id, f.cor as string | null]));
   const nomeVendedor = new Map(equipe.data.map((m) => [m.usuario_id, m.nome]));
+  // Todos os vendedores aparecem no quadro da equipe, mesmo sem venda (0). Dono e gerente só entram quando vendem.
+  const semVenda = equipe.data
+    .filter((m) => m.papel === "vendedor" && (!vendedor || m.usuario_id === vendedor) && !r.equipe.some((e) => e.vendedorId === m.usuario_id))
+    .map((m) => ({ vendedorId: m.usuario_id as string | null, vendas: 0, valor: 0 }));
+  const equipeCompleta = [...r.equipe, ...semVenda];
   const maiorFase = Math.max(1, ...r.funil.map((f) => f.quantidade));
 
   const opcoes = [
@@ -172,10 +177,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           {loja.admin && (
           <div className="flex flex-col gap-2.5 border-t border-linha pt-4">
             <h2 className="text-base font-bold">Equipe {no}</h2>
-            {r.equipe.length === 0 ? (
+            {equipeCompleta.length === 0 ? (
               <p className="text-[13px] text-cinza">Nenhuma venda {no} ainda.</p>
             ) : (
-              r.equipe.map((e) => (
+              equipeCompleta.map((e) => (
                 <p key={e.vendedorId ?? "sem"} className="flex justify-between text-[13px]">
                   <span>{e.vendedorId ? (nomeVendedor.get(e.vendedorId) ?? "Ex-membro") : "Sem responsável"}</span>
                   <span className="text-cinza">{e.vendas} venda(s) · <strong className="text-texto">{formatarReal(e.valor)}</strong></span>
