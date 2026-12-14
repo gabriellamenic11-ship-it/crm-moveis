@@ -379,8 +379,9 @@ begin
     raise exception 'FALHOU: o mesmo aviso da Meta foi gravado duas vezes';
   end if;
   select count(*) into n from public.contatos c join public.negocios g on g.contato_id = c.id
-  where c.loja_id = loja_a and c.telefone = '21987654321' and c.origem = 'Meta' and 'Primeiro contato' = any (g.tags);
-  if n <> 1 then raise exception 'FALHOU: o lead do WhatsApp não virou contato e negócio em Primeiro contato (%)', n; end if;
+  where c.loja_id = loja_a and c.telefone = '21987654321' and c.origem = 'Meta' and cardinality(g.tags) = 0
+    and g.fase_id = (select f.id from public.fases f where f.loja_id = loja_a and f.tipo = 'aberta' order by f.ordem limit 1);
+  if n <> 1 then raise exception 'FALHOU: o lead do WhatsApp não entrou na primeira etapa do funil, sem tag (%)', n; end if;
   perform public.receber_mensagem_whatsapp('999000111', '552187654321', 'Cliente Zap', 'wamid.teste.2', 'Sou eu de novo', now(), false);
   select count(*) into n from public.contatos where loja_id = loja_a and telefone like '%87654321';
   if n <> 1 then raise exception 'FALHOU: o mesmo celular sem o 9 virou outro contato (%)', n; end if;
