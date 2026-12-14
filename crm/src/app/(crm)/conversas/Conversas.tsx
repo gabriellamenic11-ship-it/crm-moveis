@@ -65,12 +65,12 @@ const LARGURA_PADRAO = 340;
 const limitarLargura = (px: number) => Math.min(560, Math.max(280, Math.round(px)));
 
 
-const mesDe = (iso: string) => iso.slice(0, 7); // "2026-11"
 // Dia no horário do aparelho ("2026-12-11"), para o filtro por dias do calendário.
 const diaDe = (iso: string) => {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+const mesDe = (iso: string) => diaDe(iso).slice(0, 7); // "2026-11"
 const diaCurto = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/"); // "11/12"
 const nomeMes = (mes: string) => {
   const [ano, m] = mes.split("-").map(Number);
@@ -99,6 +99,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
   const [dias, setDias] = useState({ de: "", ate: "" }); // filtro por dias (calendário); substitui o mês
+  const [dataPor, setDataPor] = useState<"chegada" | "ultima">("chegada"); // qual data o filtro (dias e mês) olha
   const [calendario, setCalendario] = useState(false);
   const [valorEditado, setValorEditado] = useState<string | null>(null); // lápis do valor do negócio (null = fechado)
   const [reagindo, setReagindo] = useState<string | null>(null); // mensagem com a fileira de emojis aberta
@@ -161,9 +162,36 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       if (data) juntar(data);
     }, 350);
   }
+  // Filtro por chegada: traz do banco os leads do período, mesmo os que não estão entre as conversas já carregadas.
+  useEffect(() => {
+    if (dataPor !== "chegada" || (!mes && !dias.de && !dias.ate)) return;
+    let ativo = true;
+    const espera = setTimeout(async () => {
+      let consulta = consultaConversas(supabaseNavegador(), lojaId);
+      if (mes) {
+        const [ano, m] = mes.split("-").map(Number);
+        consulta = consulta.gte("criado_em", new Date(ano, m - 1, 1).toISOString()).lt("criado_em", new Date(ano, m, 1).toISOString());
+      }
+      if (dias.de) consulta = consulta.gte("criado_em", new Date(`${dias.de}T00:00:00`).toISOString());
+      if (dias.ate) consulta = consulta.lte("criado_em", new Date(`${dias.ate}T23:59:59.999`).toISOString());
+      setBuscandoNoBanco(true);
+      // shortcut: até 1000 leads por período (limite do Supabase por pedido); passando disso, "Carregar conversas mais antigas" traz o resto.
+      const { data, error } = await consulta.limit(1000);
+      setBuscandoNoBanco(false);
+      if (!ativo) return;
+      if (error) return setErro("Não foi possível buscar todos os leads desse período. Tente de novo.");
+      juntar(data);
+    }, 350);
+    return () => {
+      ativo = false;
+      clearTimeout(espera);
+    };
+  }, [dataPor, mes, dias, lojaId]);
+
   const atividade = (c: ContatoConversa) => c.ultima?.criadaEm ?? c.criadoEm;
+  const dataDoFiltro = (c: ContatoConversa) => (dataPor === "chegada" ? c.criadoEm : atividade(c));
   const origens = [...new Set(contatos.map((c) => c.origem).filter((o): o is string => !!o))].sort();
-  const meses = [...new Set(contatos.map((c) => mesDe(atividade(c))))].sort().reverse();
+  const meses = [...new Set([...contatos.map((c) => mesDe(dataDoFiltro(c))), ...(mes ? [mes] : [])])].sort().reverse();
   // Arquivada até chegar mensagem mais nova que o arquivamento (cliente que volta a falar reaparece sozinho).
   const estaArquivada = (c: ContatoConversa) => !!c.arquivadaEm && atividade(c) <= c.arquivadaEm;
   const arquivadas = contatos.filter(estaArquivada).length;
@@ -172,9 +200,9 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       estaArquivada(c) === verArquivadas &&
       combinaBusca(c, busca) &&
       (!origem || c.origem === origem) &&
-      (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(atividade(c)) === mes) &&
-      (!dias.de || diaDe(atividade(c)) >= dias.de) &&
-      (!dias.ate || diaDe(atividade(c)) <= dias.ate) &&
+      (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(dataDoFiltro(c)) === mes) &&
+      (!dias.de || diaDe(dataDoFiltro(c)) >= dias.de) &&
+      (!dias.ate || diaDe(dataDoFiltro(c)) <= dias.ate) &&
       (!faseFiltro || (faseFiltro === "-" ? !c.negocio : c.negocio?.faseId === faseFiltro)),
   );
 
@@ -722,6 +750,13 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
           </div>
           {calendario && (
             <div className="flex flex-col gap-2 rounded-lg border border-linha bg-fundo p-2.5">
+              <div role="group" aria-label="Qual data filtrar" className="grid grid-cols-2 gap-1 rounded-lg border border-linha bg-white p-1 text-xs font-semibold">
+                {([["chegada", "Chegada do lead"], ["ultima", "Última mensagem"]] as const).map(([valor, rotulo]) => (
+                  <button key={valor} type="button" aria-pressed={dataPor === valor} onClick={() => setDataPor(valor)} className={`rounded-md px-2 py-1.5 ${dataPor === valor ? "bg-azul text-white" : "text-cinza"}`}>
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1 text-[11px] font-semibold text-cinza">
                   De
@@ -751,7 +786,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
           )}
           {(origem || agencia || tag || mes || dias.de || dias.ate || faseFiltro || busca) && (
             <p className="flex justify-between text-xs text-cinza">
-              {visiveis.length} conversa(s) com esses filtros
+              {visiveis.length} conversa(s) com esses filtros{mes || dias.de || dias.ate ? (dataPor === "chegada" ? " · por chegada" : " · por última mensagem") : ""}
               <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setDias({ de: "", ate: "" }); setFaseFiltro(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
             </p>
           )}
@@ -829,7 +864,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               </li>
             );
           })}
-          {buscandoNoBanco && <li className="px-5 py-3 text-xs text-cinza">Procurando em todos os contatos…</li>}
+          {buscandoNoBanco && <li className="px-5 py-3 text-xs text-cinza">Procurando…</li>}
           {temMais && !verArquivadas && (
             <li className="px-5 py-4">
               <button
