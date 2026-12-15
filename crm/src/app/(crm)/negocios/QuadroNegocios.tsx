@@ -64,7 +64,7 @@ function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar
       <h3 className="text-sm font-semibold">{n.cliente}</h3>
       {n.valor != null && <p className={`text-[15px] font-bold ${fase.tipo === "vendido" ? "text-ganho" : ""}`}>{formatarReal(n.valor)}</p>}
       {parado ? (
-        <p className="text-xs font-bold text-alerta">Parado há {textoDias(diasDesde(new Date(n.ultimaResposta)))}</p>
+        <p className="text-xs font-bold text-alerta">Cliente não responde há {textoDias(diasDesde(new Date(n.ultimaResposta)))}</p>
       ) : (
         n.nota && <p className={`text-xs ${perdido ? "font-semibold text-perdido" : "text-cinza"}`}>{n.nota}</p>
       )}
@@ -178,7 +178,7 @@ function Lista({ fases, negocios, mover, abrir }: PropsVisao) {
       <table className="w-full text-left text-sm">
         <thead className="bg-fundo text-[11px] font-bold uppercase tracking-wider text-cinza">
           <tr>
-            {["Cliente", "Telefone", "Fase", "Valor", "Vendedor", "Tags", "Última resposta"].map((t) => (
+            {["Cliente", "Telefone", "Fase", "Valor", "Vendedor", "Tags", "Última resposta do cliente"].map((t) => (
               <th key={t} className="px-5 py-3">{t}</th>
             ))}
           </tr>
@@ -334,7 +334,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
         <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-4 md:px-8 py-3 text-sm text-[#7c2d12]">
           <span className="size-2 rounded-full bg-alerta" aria-hidden />
           <p>
-            <strong>{parados.length} negócios sem resposta além do prazo.</strong> Retome o contato antes que o cliente esfrie.
+            <strong>{parados.length === 1 ? "1 cliente não respondeu dentro do prazo." : `${parados.length} clientes não responderam dentro do prazo.`}</strong> Retome o contato antes que o cliente esfrie.
           </p>
           <button type="button" onClick={() => setSoParados(!soParados)} className="ml-auto text-[13px] font-semibold text-alerta">
             {soParados ? "Ver todos" : "Ver só os parados →"}

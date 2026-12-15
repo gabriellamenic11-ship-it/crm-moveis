@@ -201,7 +201,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <div key={n.id} className="flex items-center gap-3 border-b border-[#f1f3f6] py-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{n.cliente}</p>
-                <p className="text-xs text-cinza">{n.valor != null ? `${formatarReal(n.valor)} · ` : ""}{textoDias(n.dias)} sem resposta</p>
+                <p className="text-xs text-cinza">{n.valor != null ? `${formatarReal(n.valor)} · ` : ""}cliente não responde há {textoDias(n.dias)}</p>
               </div>
               <Link href={`/conversas?contato=${n.contatoId}`} className="shrink-0 rounded-md bg-azul px-2.5 py-1.5 text-xs font-semibold text-white">
                 Abrir conversa

@@ -915,7 +915,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               {whatsappLigado && janela ? (
                 <span className="hidden rounded-md bg-ganho-claro px-2.5 py-1.5 text-xs font-bold text-ganho sm:inline">Janela aberta · {janela}</span>
               ) : (
-                parado && <span className="hidden rounded-md bg-alerta-claro px-2.5 py-1.5 text-xs font-bold text-alerta sm:inline">Sem resposta há {textoDias(diasSemResposta)}</span>
+                parado && <span className="hidden rounded-md bg-alerta-claro px-2.5 py-1.5 text-xs font-bold text-alerta sm:inline">Cliente não responde há {textoDias(diasSemResposta)}</span>
               )}
               {iaLigada && whatsappLigado && (
                 <button
@@ -1249,7 +1249,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                 </select>
               </label>
               <div className="flex flex-col gap-2 rounded-xl bg-fundo p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Última resposta</p>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Última resposta do cliente</p>
                 <p className="text-sm font-semibold">{diasSemResposta === 0 ? "Hoje" : `Há ${textoDias(diasSemResposta)}`}</p>
                 <button
                   type="button"
