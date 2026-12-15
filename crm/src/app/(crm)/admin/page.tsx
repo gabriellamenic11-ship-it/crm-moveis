@@ -6,6 +6,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
 import ApresentacaoOrcamento from "./ApresentacaoOrcamento";
+import DistribuicaoLeads, { type Modo } from "./DistribuicaoLeads";
 import NomeLoja from "./NomeLoja";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
 import RelatorioEquipe, { type NegocioRelatorio } from "./RelatorioEquipe";
@@ -19,10 +20,10 @@ export default async function AdminPage() {
 
   const [empresas, membros, convites, config, negocios, fases, whatsapp] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
-    supabase.from("membros").select("usuario_id, nome, papel, email").eq("loja_id", loja.lojaId).order("criado_em"),
+    supabase.from("membros").select("usuario_id, nome, papel, email, criado_em").eq("loja_id", loja.lojaId).order("criado_em").order("usuario_id"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
     supabase.from("convites").select("id, email, papel, token, expira_em").eq("loja_id", loja.lojaId).is("aceito_em", null).order("criado_em", { ascending: false }),
-    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, desconto_max_vendedor_parcelado, vendedor_exporta, logo, apresentacao_orcamento").eq("id", loja.lojaId).single(),
+    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, desconto_max_vendedor_parcelado, vendedor_exporta, logo, apresentacao_orcamento, distribuicao, ultimo_vendedor_lead").eq("id", loja.lojaId).single(),
     // Relatório da equipe: só o dono vê (vendedor não carrega esses dados).
     souDono ? supabase.from("negocios").select("valor, fase_id, vendedor_id, criado_em, fase_desde").eq("loja_id", loja.lojaId) : null,
     souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
@@ -32,6 +33,11 @@ export default async function AdminPage() {
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
     throw new Error(`Não foi possível carregar o Admin: ${falha?.message}`);
   }
+
+  // Fila da distribuição automática: vendedores na ordem em que entraram na equipe (igual ao banco).
+  const fila = membros.data.filter((m) => m.papel === "vendedor").map((m) => ({ id: m.usuario_id, nome: m.nome }));
+  const ultimo = fila.findIndex((v) => v.id === config.data.ultimo_vendedor_lead);
+  const proximoId = fila.length ? fila[(ultimo + 1) % fila.length].id : null;
 
   return (
     <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
@@ -72,7 +78,6 @@ export default async function AdminPage() {
         </div>
         <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-4">
         <NomeLoja nomeInicial={loja.lojaNome} lojaId={loja.lojaId} souDono={souDono} />
-        <ApresentacaoOrcamento inicial={config.data.apresentacao_orcamento ?? ""} lojaId={loja.lojaId} souDono={souDono} />
         <section className="flex flex-col gap-3 rounded-xl border border-linha bg-white p-6">
           <h2 className="text-base font-bold">WhatsApp</h2>
           {whatsapp.data ? (
@@ -94,6 +99,8 @@ export default async function AdminPage() {
             </>
           )}
         </section>
+        <DistribuicaoLeads inicial={config.data.distribuicao as Modo} vendedores={fila} proximoId={proximoId} lojaId={loja.lojaId} souDono={souDono} />
+        <ApresentacaoOrcamento inicial={config.data.apresentacao_orcamento ?? ""} lojaId={loja.lojaId} souDono={souDono} />
         {/* As regras dos vendedores são decididas pelo dono ou gerente: o vendedor não vê esta parte. */}
         {souDono && (
         <Permissoes

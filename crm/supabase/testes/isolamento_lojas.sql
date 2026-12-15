@@ -10,6 +10,7 @@ declare
   usuario_c uuid := gen_random_uuid(); -- vendedor convidado para a loja A
   token_convite uuid;
   loja_a uuid;
+  token_fila text;
   loja_b uuid;
   fase_a uuid;
   contato_a uuid;
@@ -412,6 +413,22 @@ begin
   execute 'reset role';
   select count(*) into n from public.mensagens where contato_id = current_setting('teste.contato_zap')::uuid and direcao = 'entrada' and lida_em is null;
   if n = 0 then raise exception 'FALHOU: B marcou como lida a conversa da loja A'; end if;
+
+  -- ===== Distribuição automática: cada lead novo vai para o próximo vendedor e, depois do último, volta ao primeiro =====
+  execute 'reset role';
+  insert into public.membros (loja_id, usuario_id, nome, papel, criado_em) values
+    (loja_b, usuario_a, 'Vendedora 1', 'vendedor', now() - interval '2 days'),
+    (loja_b, usuario_c, 'Vendedor 2', 'vendedor', now() - interval '1 day');
+  insert into public.whatsapp_numeros (loja_id, phone_number_id, waba_id, telefone) values (loja_b, '999000333', '999000444', '5511900000001');
+  update public.lojas set distribuicao = 'automatica' where id = loja_b;
+  perform public.receber_mensagem_whatsapp('999000333', '5531900000001', 'Lead 1', 'wamid.fila.1', 'Oi', now(), false);
+  perform public.receber_mensagem_whatsapp('999000333', '5531900000002', 'Lead 2', 'wamid.fila.2', 'Oi', now(), false);
+  perform public.receber_mensagem_whatsapp('999000333', '5531900000003', 'Lead 3', 'wamid.fila.3', 'Oi', now(), false);
+  select string_agg(coalesce(g.vendedor_id::text, '-'), ',' order by c.telefone) into token_fila
+  from public.contatos c join public.negocios g on g.contato_id = c.id where c.loja_id = loja_b and c.telefone like '319000000%';
+  if token_fila is distinct from concat_ws(',', usuario_a, usuario_c, usuario_a) then
+    raise exception 'FALHOU: a distribuição automática não seguiu a fila 1, 2, 1 (%)', token_fila;
+  end if;
 
   -- ===== Limpeza: apaga as lojas e os usuários de teste =====
   execute 'reset role';
