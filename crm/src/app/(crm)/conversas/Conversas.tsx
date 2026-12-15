@@ -1251,16 +1251,6 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               <div className="flex flex-col gap-2 rounded-xl bg-fundo p-3.5">
                 <p className="text-[11px] font-bold uppercase tracking-widest text-cinza">Última resposta do cliente</p>
                 <p className="text-sm font-semibold">{diasSemResposta === 0 ? "Hoje" : `Há ${textoDias(diasSemResposta)}`}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const agora = new Date().toISOString();
-                    mudarNegocio({ ultima_resposta: agora }, { ultimaResposta: agora });
-                  }}
-                  className="rounded-lg border border-linha bg-white py-1.5 text-xs font-semibold text-azul"
-                >
-                  Cliente respondeu hoje
-                </button>
               </div>
             </>
           ) : (
