@@ -70,9 +70,9 @@ function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar
       )}
       <Tags n={n} />
       {parado && (
-        // shortcut: abre a aba Conversas; o envio pelo WhatsApp chega na etapa 5.
+        // Abre direto a conversa deste cliente no CRM.
         <Link
-          href="/conversas"
+          href={`/conversas?contato=${n.contatoId}`}
           onClick={(e) => e.stopPropagation()}
           className="rounded-md bg-azul py-1.5 text-center text-[11px] font-semibold text-white"
         >
