@@ -337,7 +337,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
         <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-4 md:px-8 py-3 text-sm text-[#7c2d12]">
           <span className="size-2 rounded-full bg-alerta" aria-hidden />
           <p>
-            <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> {parados.length === 1 ? "Faça um follow-up e retome o contato com ele." : "Faça um follow-up e retome o contato com eles."}
+            <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> Faça um follow-up e retome o contato.
           </p>
           <button type="button" onClick={() => setSoParados(!soParados)} className="ml-auto text-[13px] font-semibold text-alerta">
             {soParados ? "Ver todos" : "Ver só os parados →"}
