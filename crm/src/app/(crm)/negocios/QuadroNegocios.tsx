@@ -324,9 +324,9 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
               className="h-[38px] w-full rounded-lg border border-linha bg-white px-3 text-sm font-semibold sm:w-48"
             >
               <option value="">Filtrar equipe</option>
+              <option value="">Toda a equipe</option>
               {membros.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
               <option value="-">Sem responsável</option>
-              <option value="">Toda a equipe</option>
             </select>
           )}
           <div className="flex h-[38px] shrink-0 overflow-hidden rounded-lg border border-linha">

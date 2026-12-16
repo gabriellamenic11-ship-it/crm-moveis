@@ -773,9 +773,9 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
             {admin && (
               <select value={vendedorFiltro} onChange={(e) => setVendedorFiltro(e.target.value)} aria-label="Filtrar equipe" className={`${filtro} col-span-2`}>
                 <option value="">Filtrar equipe</option>
+                <option value="">Toda a equipe</option>
                 {membros.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
                 <option value="-">Sem responsável</option>
-                <option value="">Toda a equipe</option>
               </select>
             )}
           </div>
