@@ -3,7 +3,7 @@
 // Segredos (Supabase → Edge Functions → Secrets): WHATSAPP_VERIFY_TOKEN e META_APP_SECRET.
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem dentro da Supabase e nunca saem do servidor.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { responderComIA, retomarParados, testarIA } from "./ia.ts";
+import { enviarTexto, responderComIA, retomarParados, testarIA } from "./ia.ts";
 
 // Deixa terminar um trabalho depois de responder à Meta (baixar a foto não pode atrasar a resposta).
 declare const EdgeRuntime: { waitUntil(promessa: Promise<unknown>): void };
@@ -130,6 +130,23 @@ async function avisarEquipe(supabase: SupabaseClient, mensagemId: string) {
   if (!msg) return;
   const nome = (msg.contato as unknown as { nome: string } | null)?.nome ?? "Cliente";
   await enviarAviso(supabase, msg.loja_id, msg.contato_id, `${nome} · WhatsApp`, String(msg.texto ?? ""), false);
+}
+
+// Lead novo (primeira mensagem da conversa, sem nada enviado pela loja ainda): manda a boas-vindas da loja, se ligada.
+// Com a Assistente IA ligada, quem dá as boas-vindas é ela (assim o cliente não recebe duas saudações).
+async function enviarBoasVindas(supabase: SupabaseClient, mensagemId: string) {
+  const { data: msg } = await supabase.from("mensagens").select("loja_id, contato_id, contato:contatos(telefone)").eq("id", mensagemId).single();
+  if (!msg) return;
+  const [{ data: loja }, { data: ia }, { data: primeira }, { count: enviadas }] = await Promise.all([
+    supabase.from("lojas").select("boas_vindas_ativa, boas_vindas").eq("id", msg.loja_id).single(),
+    supabase.from("ia_config").select("ligada").eq("loja_id", msg.loja_id).maybeSingle(),
+    supabase.from("mensagens").select("id").eq("contato_id", msg.contato_id).order("criada_em").order("id").limit(1).single(),
+    supabase.from("mensagens").select("id", { count: "exact", head: true }).eq("contato_id", msg.contato_id).eq("direcao", "saida"),
+  ]);
+  const texto = loja?.boas_vindas?.trim();
+  if (!loja?.boas_vindas_ativa || !texto || ia?.ligada || primeira?.id !== mensagemId || (enviadas ?? 0) > 0) return;
+  const telefone = (msg.contato as unknown as { telefone: string } | null)?.telefone;
+  if (telefone) await enviarTexto(supabase, msg.loja_id, msg.contato_id, telefone, texto, false);
 }
 
 // ===== Coexistência: histórico (até 6 meses, chega UMA vez) e contatos do celular da loja =====
@@ -435,6 +452,7 @@ Deno.serve(async (req) => {
           if (m.context?.id) EdgeRuntime.waitUntil(ligarResposta(supabase, String(mensagemId), String(m.context.id)));
           if (m.referral) EdgeRuntime.waitUntil(guardarAnuncio(supabase, String(mensagemId), m.referral));
           EdgeRuntime.waitUntil(avisarEquipe(supabase, String(mensagemId)));
+          EdgeRuntime.waitUntil(enviarBoasVindas(supabase, String(mensagemId)));
           // Assistente de IA (se a loja ligou): responde depois de alguns segundos.
           EdgeRuntime.waitUntil(responderComIA(supabase, String(mensagemId), (...a) => enviarAviso(supabase, ...a)));
         }

@@ -238,15 +238,15 @@ async function passarParaEquipe(supabase: SupabaseClient, cfg: Config, contato: 
   await avisar?.(cfg.loja_id, contato.id, `${contato.nome} precisa da equipe`, motivo, false);
 }
 
-// Grava a resposta na conversa (com o selo "IA") e envia pelo WhatsApp.
-async function enviarTexto(supabase: SupabaseClient, lojaId: string, contatoId: string, telefone: string, texto: string) {
+// Grava a mensagem na conversa (com o selo "IA", se for da assistente) e envia pelo WhatsApp.
+export async function enviarTexto(supabase: SupabaseClient, lojaId: string, contatoId: string, telefone: string, texto: string, pelaIa = true) {
   const [{ data: numero }, { data: segredo }] = await Promise.all([
     supabase.from("whatsapp_numeros").select("phone_number_id").eq("loja_id", lojaId).maybeSingle(),
     supabase.from("whatsapp_tokens").select("token").eq("loja_id", lojaId).maybeSingle(),
   ]);
   if (!numero || !segredo) return;
   const { data: msg, error } = await supabase.from("mensagens")
-    .insert({ loja_id: lojaId, contato_id: contatoId, direcao: "saida", tipo: "texto", texto: texto.slice(0, 4000), status: "aguardando_whatsapp", pela_ia: true })
+    .insert({ loja_id: lojaId, contato_id: contatoId, direcao: "saida", tipo: "texto", texto: texto.slice(0, 4000), status: "aguardando_whatsapp", pela_ia: pelaIa })
     .select("id").single();
   if (error || !msg) return console.error("IA: erro ao gravar resposta:", error?.message);
 
@@ -257,7 +257,7 @@ async function enviarTexto(supabase: SupabaseClient, lojaId: string, contatoId: 
   });
   const corpo = await resposta.json().catch(() => ({}));
   await supabase.from("mensagens").update(
-    resposta.ok ? { status: "enviada", wamid: corpo?.messages?.[0]?.id ?? null } : { status: "erro", erro: `A Meta recusou a resposta da IA (${corpo?.error?.code ?? resposta.status}).` },
+    resposta.ok ? { status: "enviada", wamid: corpo?.messages?.[0]?.id ?? null } : { status: "erro", erro: `A Meta recusou ${pelaIa ? "a resposta da IA" : "a mensagem automática"} (${corpo?.error?.code ?? resposta.status}).` },
   ).eq("id", msg.id);
 }
 

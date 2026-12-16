@@ -6,6 +6,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
 import ApresentacaoOrcamento from "./ApresentacaoOrcamento";
+import BoasVindas from "./BoasVindas";
 import DistribuicaoLeads, { type Modo } from "./DistribuicaoLeads";
 import NomeLoja from "./NomeLoja";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
@@ -18,16 +19,17 @@ export default async function AdminPage() {
   const supabase = await supabaseServidor();
   const souDono = loja.admin;
 
-  const [empresas, membros, convites, config, negocios, fases, whatsapp] = await Promise.all([
+  const [empresas, membros, convites, config, negocios, fases, whatsapp, ia] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
     supabase.from("membros").select("usuario_id, nome, papel, email, criado_em").eq("loja_id", loja.lojaId).order("criado_em").order("usuario_id"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
     supabase.from("convites").select("id, email, papel, token, expira_em").eq("loja_id", loja.lojaId).is("aceito_em", null).order("criado_em", { ascending: false }),
-    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, desconto_max_vendedor_parcelado, vendedor_exporta, logo, apresentacao_orcamento, distribuicao, ultimo_vendedor_lead").eq("id", loja.lojaId).single(),
+    supabase.from("lojas").select("vendedor_ve_so_proprios, vendedor_edita_funil, desconto_max_vendedor, desconto_max_vendedor_parcelado, vendedor_exporta, logo, apresentacao_orcamento, distribuicao, ultimo_vendedor_lead, boas_vindas_ativa, boas_vindas").eq("id", loja.lojaId).single(),
     // Relatório da equipe: só o dono vê (vendedor não carrega esses dados).
     souDono ? supabase.from("negocios").select("valor, fase_id, vendedor_id, criado_em, fase_desde").eq("loja_id", loja.lojaId) : null,
     souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
     supabase.from("whatsapp_numeros").select("telefone, modo, conectado_em").eq("loja_id", loja.lojaId).maybeSingle(),
+    supabase.from("ia_config").select("ligada").eq("loja_id", loja.lojaId).maybeSingle(),
   ]);
   const falha = empresas.error ?? membros.error ?? convites.error ?? config.error ?? negocios?.error ?? fases?.error;
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
@@ -47,6 +49,7 @@ export default async function AdminPage() {
       </header>
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex min-w-[min(100%,560px)] flex-[1.6] flex-col gap-4">
+          <NomeLoja nomeInicial={loja.lojaNome} lojaId={loja.lojaId} souDono={souDono} />
           <Equipe
             pessoasIniciais={membros.data.map((m): Pessoa => ({ id: m.usuario_id, nome: m.nome, papel: m.papel, email: m.email }))}
             convitesIniciais={convites.data.map((c): Convite => ({ id: c.id, email: c.email, papel: c.papel, token: c.token, expiraEm: c.expira_em }))}
@@ -77,7 +80,6 @@ export default async function AdminPage() {
           />
         </div>
         <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-4">
-        <NomeLoja nomeInicial={loja.lojaNome} lojaId={loja.lojaId} souDono={souDono} />
         <section className="flex flex-col gap-3 rounded-xl border border-linha bg-white p-6">
           <h2 className="text-base font-bold">WhatsApp</h2>
           {whatsapp.data ? (
@@ -99,6 +101,14 @@ export default async function AdminPage() {
             </>
           )}
         </section>
+        <BoasVindas
+          ativaInicial={config.data.boas_vindas_ativa}
+          textoInicial={config.data.boas_vindas ?? ""}
+          iaLigada={!!ia.data?.ligada}
+          whatsappLigado={!!whatsapp.data}
+          lojaId={loja.lojaId}
+          souDono={souDono}
+        />
         <DistribuicaoLeads inicial={config.data.distribuicao as Modo} vendedores={fila} proximoId={proximoId} lojaId={loja.lojaId} souDono={souDono} />
         <ApresentacaoOrcamento inicial={config.data.apresentacao_orcamento ?? ""} lojaId={loja.lojaId} souDono={souDono} />
         {/* As regras dos vendedores são decididas pelo dono ou gerente: o vendedor não vê esta parte. */}
