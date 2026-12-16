@@ -25,13 +25,12 @@ type Props = {
   aoFechar: () => void;
 };
 
-// Painel que abre ao clicar num cartão: editar fase, valor, tag, vendedor e observação; marcar resposta; apagar.
+// Painel que abre ao clicar num cartão: editar fase, valor, tag, vendedor e observação; apagar.
 export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId, usuarioId, podeCriarTag, aoCriarTag, aoSalvar, aoApagar, aoFechar }: Props) {
   const router = useRouter();
   const [tagsNegocio, setTagsNegocio] = useState(n.tags);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [respostaRegistrada, setRespostaRegistrada] = useState(false);
   const [editandoNome, setEditandoNome] = useState(false);
   const [nome, setNome] = useState(n.cliente);
 
@@ -81,17 +80,6 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
       vendedor: membros.find((m) => m.id === mudancas.vendedor_id)?.nome ?? null,
       nota: mudancas.nota,
     });
-  }
-
-  // O cliente respondeu: zera a contagem de dias e tira o alerta de "parado".
-  async function clienteRespondeu() {
-    const agora = new Date().toISOString();
-    setEnviando(true);
-    const { error } = await supabaseNavegador().from("negocios").update({ ultima_resposta: agora }).eq("id", n.id);
-    setEnviando(false);
-    if (error) return setErro("Não foi possível registrar a resposta. Tente de novo.");
-    setRespostaRegistrada(true);
-    aoSalvar({ ...n, ultimaResposta: agora });
   }
 
   async function novoOrcamento() {
@@ -155,20 +143,10 @@ export default function EditarNegocio({ negocio: n, fases, tags, membros, lojaId
         </Link>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-fundo p-3">
+      <div className="rounded-xl bg-fundo p-3">
         <p className="text-[13px] text-cinza">
           Última resposta do cliente: <strong className="text-texto">{dias === 0 ? "hoje" : `há ${textoDias(dias)}`}</strong>
         </p>
-        <button
-          type="button"
-          onClick={clienteRespondeu}
-          disabled={enviando}
-          className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
-            respostaRegistrada ? "border-ganho bg-ganho-claro text-ganho" : "border-linha bg-white text-azul"
-          }`}
-        >
-          {respostaRegistrada ? "✓ Registrado" : "Cliente respondeu hoje"}
-        </button>
       </div>
 
       <button
