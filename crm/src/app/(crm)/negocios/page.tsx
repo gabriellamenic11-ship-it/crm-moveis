@@ -8,7 +8,9 @@ import { CAMPOS_NEGOCIO, paraNegocio } from "./mapear";
 export const metadata: Metadata = { title: "Negócios · Lumi CRM" };
 
 // Busca fases, negócios, tags e equipe da loja. O RLS do banco garante que só vêm dados desta loja.
-export default async function NegociosPage() {
+export default async function NegociosPage({ searchParams }: PageProps<"/negocios">) {
+  // Vindo do Dashboard ("Ver negócios parados"): ?parados=1 e, se escolheu um vendedor, &vendedor=…
+  const { parados, vendedor } = await searchParams;
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
 
@@ -44,6 +46,8 @@ export default async function NegociosPage() {
       lojaId={loja.lojaId}
       usuarioId={loja.usuarioId}
       podeCriarTag={loja.podeEditarFunil}
+      soParadosInicial={parados === "1"}
+      vendedorInicial={typeof vendedor === "string" && nomeVendedor.has(vendedor) ? vendedor : null}
     />
   );
 }

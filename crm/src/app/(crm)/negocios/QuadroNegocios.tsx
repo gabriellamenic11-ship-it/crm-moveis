@@ -226,13 +226,16 @@ type Props = {
   lojaId: string;
   usuarioId: string;
   podeCriarTag: boolean;
+  soParadosInicial?: boolean;
+  vendedorInicial?: string | null; // filtro de um vendedor (vindo do Dashboard)
 };
 
-export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag }: Props) {
+export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag, soParadosInicial = false, vendedorInicial = null }: Props) {
   const [tags, setTags] = useState(tagsIniciais);
   const [visao, setVisao] = useState<"kanban" | "lista">("kanban");
   const [busca, setBusca] = useState("");
-  const [soParados, setSoParados] = useState(false);
+  const [soParados, setSoParados] = useState(soParadosInicial);
+  const [vendedorFiltro, setVendedorFiltro] = useState(vendedorInicial);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [negocios, setNegocios] = useState(negociosIniciais);
@@ -272,11 +275,12 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
   };
 
   const alertaDe = (faseId: string) => fases.find((f) => f.id === faseId)?.alertaDias ?? null;
-  const parados = negocios.filter((n) => estaParado(alertaDe(n.faseId), new Date(n.ultimaResposta)));
+  const doVendedor = vendedorFiltro ? negocios.filter((n) => n.vendedorId === vendedorFiltro) : negocios;
+  const parados = doVendedor.filter((n) => estaParado(alertaDe(n.faseId), new Date(n.ultimaResposta)));
   // Prazo do alerta (tela Funil): mostra quando todos os parados estão em etapas com o mesmo prazo (1 dia = 24 horas).
   const prazos = [...new Set(parados.map((n) => alertaDe(n.faseId)))];
   const textoPrazo = prazos.length === 1 && prazos[0] ? (prazos[0] === 1 ? " de 24 horas" : ` de ${prazos[0]} dias`) : " da etapa";
-  const visiveis = (soParados ? parados : negocios).filter((n) => combinaBusca({ nome: n.cliente, telefone: n.telefone }, busca));
+  const visiveis = (soParados ? parados : doVendedor).filter((n) => combinaBusca({ nome: n.cliente, telefone: n.telefone }, busca));
   const totalGeral = negocios.reduce((soma, n) => soma + (n.valor ?? 0), 0);
 
   const botaoVisao = (v: typeof visao, rotulo: string) => (
@@ -339,7 +343,12 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           <p>
             <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> Faça um follow-up e retome o contato.
           </p>
-          <button type="button" onClick={() => setSoParados(!soParados)} className="ml-auto text-[13px] font-semibold text-alerta">
+          {vendedorFiltro && (
+            <button type="button" onClick={() => setVendedorFiltro(null)} title="Ver de toda a equipe" className="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-[#fad9c4] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#7c2d12]">
+              {membros.find((m) => m.id === vendedorFiltro)?.nome} <span aria-hidden>×</span>
+            </button>
+          )}
+          <button type="button" onClick={() => setSoParados(!soParados)} className={`${vendedorFiltro ? "" : "ml-auto "}shrink-0 text-[13px] font-semibold text-alerta`}>
             {soParados ? "Ver todos" : "Ver só os parados →"}
           </button>
         </div>
