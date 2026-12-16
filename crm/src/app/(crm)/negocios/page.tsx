@@ -47,6 +47,7 @@ export default async function NegociosPage({ searchParams }: PageProps<"/negocio
       usuarioId={loja.usuarioId}
       podeCriarTag={loja.podeEditarFunil}
       soParadosInicial={parados === "1"}
+      admin={loja.admin}
       vendedorInicial={typeof vendedor === "string" && nomeVendedor.has(vendedor) ? vendedor : null}
     />
   );

@@ -228,9 +228,10 @@ type Props = {
   podeCriarTag: boolean;
   soParadosInicial?: boolean;
   vendedorInicial?: string | null; // filtro de um vendedor (vindo do Dashboard)
+  admin?: boolean; // dono ou gerente: pode filtrar por vendedor
 };
 
-export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag, soParadosInicial = false, vendedorInicial = null }: Props) {
+export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag, soParadosInicial = false, vendedorInicial = null, admin = false }: Props) {
   const [tags, setTags] = useState(tagsIniciais);
   const [visao, setVisao] = useState<"kanban" | "lista">("kanban");
   const [busca, setBusca] = useState("");
@@ -275,13 +276,13 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
   };
 
   const alertaDe = (faseId: string) => fases.find((f) => f.id === faseId)?.alertaDias ?? null;
-  const doVendedor = vendedorFiltro ? negocios.filter((n) => n.vendedorId === vendedorFiltro) : negocios;
+  const doVendedor = !vendedorFiltro ? negocios : negocios.filter((n) => (vendedorFiltro === "-" ? !n.vendedorId : n.vendedorId === vendedorFiltro));
   const parados = doVendedor.filter((n) => estaParado(alertaDe(n.faseId), new Date(n.ultimaResposta)));
   // Prazo do alerta (tela Funil): mostra quando todos os parados estão em etapas com o mesmo prazo (1 dia = 24 horas).
   const prazos = [...new Set(parados.map((n) => alertaDe(n.faseId)))];
   const textoPrazo = prazos.length === 1 && prazos[0] ? (prazos[0] === 1 ? " de 24 horas" : ` de ${prazos[0]} dias`) : " da etapa";
   const visiveis = (soParados ? parados : doVendedor).filter((n) => combinaBusca({ nome: n.cliente, telefone: n.telefone }, busca));
-  const totalGeral = negocios.reduce((soma, n) => soma + (n.valor ?? 0), 0);
+  const totalGeral = doVendedor.reduce((soma, n) => soma + (n.valor ?? 0), 0);
 
   const botaoVisao = (v: typeof visao, rotulo: string) => (
     <button
@@ -302,7 +303,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           <div className="flex items-baseline gap-3.5">
             <h1 className="text-[28px] font-bold tracking-tight">Negócios</h1>
             <span className="text-sm text-cinza">
-              {negocios.length} negócios · {formatarReal(totalGeral)}
+              {doVendedor.length} negócios · {formatarReal(totalGeral)}
             </span>
           </div>
         </div>
@@ -315,6 +316,19 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
             aria-label="Buscar cliente por nome ou telefone"
             className="h-[38px] w-full rounded-lg sm:w-64 border border-linha px-3 text-sm outline-azul"
           />
+          {admin && (
+            <select
+              value={vendedorFiltro ?? ""}
+              onChange={(e) => setVendedorFiltro(e.target.value || null)}
+              aria-label="Filtrar equipe"
+              className="h-[38px] w-full rounded-lg border border-linha bg-white px-3 text-sm font-semibold sm:w-48"
+            >
+              <option value="">Filtrar equipe</option>
+              {membros.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+              <option value="-">Sem responsável</option>
+              <option value="">Toda a equipe</option>
+            </select>
+          )}
           <div className="flex h-[38px] shrink-0 overflow-hidden rounded-lg border border-linha">
             {botaoVisao("kanban", "Kanban")}
             {botaoVisao("lista", "Lista")}
@@ -343,12 +357,12 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           <p>
             <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> Faça um follow-up e retome o contato.
           </p>
-          {vendedorFiltro && (
+          {vendedorFiltro && !admin && (
             <button type="button" onClick={() => setVendedorFiltro(null)} title="Ver de toda a equipe" className="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-[#fad9c4] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#7c2d12]">
               {membros.find((m) => m.id === vendedorFiltro)?.nome} <span aria-hidden>×</span>
             </button>
           )}
-          <button type="button" onClick={() => setSoParados(!soParados)} className={`${vendedorFiltro ? "" : "ml-auto "}shrink-0 text-[13px] font-semibold text-alerta`}>
+          <button type="button" onClick={() => setSoParados(!soParados)} className={`${vendedorFiltro && !admin ? "" : "ml-auto "}shrink-0 text-[13px] font-semibold text-alerta`}>
             {soParados ? "Ver todos" : "Ver só os parados →"}
           </button>
         </div>
