@@ -273,6 +273,9 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
 
   const alertaDe = (faseId: string) => fases.find((f) => f.id === faseId)?.alertaDias ?? null;
   const parados = negocios.filter((n) => estaParado(alertaDe(n.faseId), new Date(n.ultimaResposta)));
+  // Prazo do alerta (tela Funil): mostra quando todos os parados estão em etapas com o mesmo prazo (1 dia = 24 horas).
+  const prazos = [...new Set(parados.map((n) => alertaDe(n.faseId)))];
+  const textoPrazo = prazos.length === 1 && prazos[0] ? (prazos[0] === 1 ? " de 24 horas" : ` de ${prazos[0]} dias`) : " da etapa";
   const visiveis = (soParados ? parados : negocios).filter((n) => combinaBusca({ nome: n.cliente, telefone: n.telefone }, busca));
   const totalGeral = negocios.reduce((soma, n) => soma + (n.valor ?? 0), 0);
 
@@ -334,7 +337,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
         <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-4 md:px-8 py-3 text-sm text-[#7c2d12]">
           <span className="size-2 rounded-full bg-alerta" aria-hidden />
           <p>
-            <strong>{parados.length === 1 ? "1 cliente não respondeu dentro do prazo." : `${parados.length} clientes não responderam dentro do prazo.`}</strong> Retome o contato antes que o cliente esfrie.
+            <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> Retome o contato antes que o cliente esfrie.
           </p>
           <button type="button" onClick={() => setSoParados(!soParados)} className="ml-auto text-[13px] font-semibold text-alerta">
             {soParados ? "Ver todos" : "Ver só os parados →"}
