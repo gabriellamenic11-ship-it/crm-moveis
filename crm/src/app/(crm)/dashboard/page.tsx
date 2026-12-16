@@ -132,7 +132,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <p className="text-[30px] font-bold tracking-tight text-alerta">{r.parados.length}</p>
           <p className="text-xs font-semibold text-alerta">{formatarReal(r.valorEmRisco)} em risco</p>
           {r.parados.length > 0 && (
-            <Link href={`/negocios?parados=1${vendedor ? `&vendedor=${vendedor}` : ""}`} className="mt-1 self-start rounded-md bg-alerta px-2.5 py-1.5 text-xs font-semibold text-white">
+            <Link href={`/negocios?parados=1${vendedor ? `&vendedor=${vendedor}` : ""}`} className="mt-1 self-start rounded-lg border border-alerta bg-alerta-claro px-3 py-1.5 text-xs font-semibold text-alerta transition-colors hover:bg-alerta hover:text-white">
               Ver negócios parados →
             </Link>
           )}
