@@ -17,7 +17,7 @@ const EXTENSOES: Record<string, string> = {
 };
 const NOMES: Record<string, string> = { image: "foto", video: "video", audio: "audio", sticker: "figurinha", document: "arquivo" };
 
-// Foto, vídeo, áudio, figurinha ou documento do cliente: baixa da Meta e guarda na pasta privada "anexos" da loja.
+// Foto, vídeo, áudio, figurinha ou documento (do cliente ou mandado pela loja no celular): baixa da Meta e guarda na pasta privada "anexos" da loja.
 // Se algo falhar (sem token, arquivo grande demais), a mensagem continua na conversa com o texto "[Foto]", "[Áudio]"…
 async function guardarMidia(supabase: SupabaseClient, mensagemId: string, m: Record<string, any>) {
   const midia = m[m.type];
@@ -417,7 +417,7 @@ Deno.serve(async (req) => {
           // A loja editou ou apagou pelo celular: corrige a mensagem original na conversa.
           if ((eco.type === "edit" || eco.type === "revoke") && (await corrigirMensagemOriginal(supabase, numeroDaLoja, eco, true))) continue;
           if (eco.type === "reaction" && (await guardarReacao(supabase, numeroDaLoja, eco, true))) continue;
-          const { error } = await supabase.rpc("registrar_eco_whatsapp", {
+          const { data: ecoId, error } = await supabase.rpc("registrar_eco_whatsapp", {
             p_phone_number_id: numeroDaLoja,
             p_para: eco.to ? String(eco.to) : null,
             p_wamid: String(eco.id ?? ""),
@@ -425,6 +425,8 @@ Deno.serve(async (req) => {
             p_quando: new Date(Number(eco.timestamp) * 1000 || Date.now()).toISOString(),
           });
           if (error) console.error("Erro ao gravar mensagem do celular:", error.message);
+          // Áudio, foto, vídeo ou arquivo mandado pelo celular: baixa da Meta, igual ao que o cliente manda.
+          else if (ecoId && NOMES[eco.type]) EdgeRuntime.waitUntil(guardarMidia(supabase, String(ecoId), eco));
         }
         continue;
       }
