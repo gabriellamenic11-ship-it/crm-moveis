@@ -389,7 +389,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           aoSalvar={(n) => {
             // Origem e nome são do contato: os outros negócios do mesmo cliente mudam junto.
             setNegocios((lista) => lista.map((x) => (x.id === n.id ? n : x.contatoId === n.contatoId ? { ...x, origem: n.origem, cliente: n.cliente } : x)));
-            // "Cliente respondeu" e editar o nome mantêm o painel aberto; "Salvar alterações" fecha.
+            // Editar o nome mantém o painel aberto; "Salvar alterações" fecha.
             if (n.ultimaResposta === aberto.ultimaResposta && n.cliente === aberto.cliente) setAbertoId(null);
           }}
           aoApagar={(id) => {
