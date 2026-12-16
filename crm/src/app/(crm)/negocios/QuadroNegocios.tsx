@@ -38,7 +38,7 @@ function Tags({ n }: { n: Negocio }) {
   );
 }
 
-function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar: () => void; aoAbrir: () => void }) {
+function Cartao({ n, fase, aoPegar, aoAbrir, chamar }: { n: Negocio; fase: Fase; aoPegar: () => void; aoAbrir: () => void; chamar: boolean }) {
   const parado = estaParado(fase.alertaDias, new Date(n.ultimaResposta));
   const perdido = fase.tipo === "perdido";
   const estilo = perdido
@@ -69,7 +69,7 @@ function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar
         n.nota && <p className={`text-xs ${perdido ? "font-semibold text-perdido" : "text-cinza"}`}>{n.nota}</p>
       )}
       <Tags n={n} />
-      {parado && (
+      {parado && chamar && ( // "Chamar no WhatsApp" só no filtro "Ver só os parados" (com todos, confundia)
         // Abre direto a conversa deste cliente no CRM.
         <Link
           href={`/conversas?contato=${n.contatoId}`}
@@ -86,9 +86,9 @@ function Cartao({ n, fase, aoPegar, aoAbrir }: { n: Negocio; fase: Fase; aoPegar
 // Distância da borda (em pixels) em que o quadro começa a rolar sozinho durante o arraste.
 const BORDA_ROLAGEM = 100;
 
-type PropsVisao = { fases: Fase[]; negocios: Negocio[]; mover: Mover; abrir: (id: string) => void };
+type PropsVisao = { fases: Fase[]; negocios: Negocio[]; mover: Mover; abrir: (id: string) => void; soParados?: boolean };
 
-function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
+function Kanban({ fases, negocios, mover, abrir, soParados = false }: PropsVisao) {
   const [colunaAlvo, setColunaAlvo] = useState<string | null>(null);
   const arrastado = useRef<string | null>(null);
 
@@ -161,7 +161,7 @@ function Kanban({ fases, negocios, mover, abrir }: PropsVisao) {
               <p className={`text-[13px] ${corTotal}`}>{total ? formatarReal(total) : "—"}</p>
             </header>
             {daFase.map((n) => (
-              <Cartao key={n.id} n={n} fase={fase} aoPegar={() => (arrastado.current = n.id)} aoAbrir={() => abrir(n.id)} />
+              <Cartao key={n.id} n={n} fase={fase} aoPegar={() => (arrastado.current = n.id)} aoAbrir={() => abrir(n.id)} chamar={soParados} />
             ))}
           </section>
         );
@@ -377,7 +377,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           </button>
         </div>
       ) : visao === "kanban" ? (
-        <Kanban fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} />
+        <Kanban fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} soParados={soParados} />
       ) : (
         <Lista fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} />
       )}
