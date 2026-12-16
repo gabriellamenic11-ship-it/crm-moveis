@@ -56,6 +56,7 @@ type Props = {
   abrirNoCelular: boolean; // veio de um link para uma conversa: no celular já abre a conversa, não a lista
   whatsappLigado: boolean; // a loja conectou o WhatsApp oficial (etapa 5)
   iaLigada: boolean; // a loja ligou a Assistente IA
+  admin: boolean; // dono ou gerente: pode filtrar as conversas por vendedor
   lojaNome: string;
 };
 
@@ -81,7 +82,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: 
 // Na lista: hoje mostra a hora (14:32), outros dias mostra a data (15/11), como no WhatsApp.
 const quando = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? hora(iso) : formatarData(new Date(iso)).slice(0, 5));
 
-export default function Conversas({ contatos: contatosIniciais, temMaisInicial, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, origensLoja, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome }: Props) {
+export default function Conversas({ contatos: contatosIniciais, temMaisInicial, abertaInicial, mensagensIniciais, fases, membros, tagsAndamento: tagsIniciais, agencias, origensLoja, lojaId, usuarioId, podeCriarTag, abrirNoCelular, whatsappLigado, iaLigada, lojaNome, admin }: Props) {
   // No celular cabe uma parte por vez: a lista, a conversa ou a ficha do lead.
   const [telaCelular, setTelaCelular] = useState<"lista" | "conversa" | "ficha">(abrirNoCelular ? "conversa" : "lista");
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
@@ -103,7 +104,9 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [valorEditado, setValorEditado] = useState<string | null>(null); // lápis do valor do negócio (null = fechado)
   const [reagindo, setReagindo] = useState<string | null>(null); // mensagem com a fileira de emojis aberta
   const [todosEmojis, setTodosEmojis] = useState(false); // "+" da fileira: abre o seletor completo
-  const [faseFiltro, setFaseFiltro] = useState(""); // etapa do funil do negócio ("-" = sem negócio)
+  const [faseFiltro, setFaseFiltro] = useState("");
+  const [vendedorFiltro, setVendedorFiltro] = useState(""); // responsável pelo negócio ("-" = sem responsável); só dono e gerente
+  const [soNaoLidas, setSoNaoLidas] = useState(false); // etapa do funil do negócio ("-" = sem negócio)
   const [origem, setOrigem] = useState("");
   const [agencia, setAgencia] = useState("");
   const [texto, setTexto] = useState("");
@@ -201,8 +204,11 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(c.criadoEm) === mes) &&
       (!dias.de || diaDe(c.criadoEm) >= dias.de) &&
       (!dias.ate || diaDe(c.criadoEm) <= dias.ate) &&
-      (!faseFiltro || (faseFiltro === "-" ? !c.negocio : c.negocio?.faseId === faseFiltro)),
+      (!faseFiltro || (faseFiltro === "-" ? !c.negocio : c.negocio?.faseId === faseFiltro)) &&
+      (!vendedorFiltro || (vendedorFiltro === "-" ? !c.negocio?.vendedorId : c.negocio?.vendedorId === vendedorFiltro)) &&
+      (!soNaoLidas || c.naoLidas > 0),
   );
+  const conversasNaoLidas = contatos.filter((c) => c.naoLidas > 0 && !estaArquivada(c)).length;
 
   // O campo da mensagem cresce com o texto (até metade da tela), para revisar tudo antes de enviar.
   useEffect(() => {
@@ -695,6 +701,25 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
         <div className="flex flex-col gap-3 px-5 pt-6 pb-4">
           <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
           <input type="search" value={busca} onChange={(e) => buscar(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
+          {/* Atalho como no WhatsApp: só as conversas com mensagem do cliente que ninguém abriu ainda. */}
+          <div role="group" aria-label="Mostrar conversas" className="flex gap-1.5 text-xs font-semibold">
+            {([[false, "Todas"], [true, "Não lidas"]] as const).map(([valor, rotulo]) => (
+              <button
+                key={rotulo}
+                type="button"
+                aria-pressed={soNaoLidas === valor}
+                onClick={() => setSoNaoLidas(valor)}
+                className={`flex h-7 items-center gap-1.5 rounded-full px-3 ${soNaoLidas === valor ? "bg-azul text-white" : "bg-fundo text-cinza hover:text-texto"}`}
+              >
+                {rotulo}
+                {valor && conversasNaoLidas > 0 && (
+                  <span className={`flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold ${soNaoLidas ? "bg-white text-azul" : "bg-ganho text-white"}`}>
+                    {conversasNaoLidas > 99 ? "99+" : conversasNaoLidas}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className={`${filtro} ${origem ? "border-azul bg-azul-claro text-azul" : ""}`}>
               <option value="">Origem: todas</option>
@@ -745,6 +770,13 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               {fases.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
               <option value="-">Sem negócio</option>
             </select>
+            {admin && (
+              <select value={vendedorFiltro} onChange={(e) => setVendedorFiltro(e.target.value)} aria-label="Filtrar por vendedor" className={`${filtro} col-span-2 ${vendedorFiltro ? "border-azul bg-azul-claro text-azul" : ""}`}>
+                <option value="">Vendedor: toda a equipe</option>
+                {membros.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                <option value="-">Sem responsável</option>
+              </select>
+            )}
           </div>
           {calendario && (
             <div className="flex flex-col gap-2 rounded-lg border border-linha bg-fundo p-2.5">
@@ -775,10 +807,10 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
               </div>
             </div>
           )}
-          {(origem || agencia || tag || mes || dias.de || dias.ate || faseFiltro || busca) && (
+          {(origem || agencia || tag || mes || dias.de || dias.ate || faseFiltro || vendedorFiltro || soNaoLidas || busca) && (
             <p className="flex justify-between text-xs text-cinza">
               {visiveis.length} conversa(s) com esses filtros
-              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setDias({ de: "", ate: "" }); setFaseFiltro(""); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
+              <button type="button" onClick={() => { setOrigem(""); setAgencia(""); setTag(""); setMes(""); setDias({ de: "", ate: "" }); setFaseFiltro(""); setVendedorFiltro(""); setSoNaoLidas(false); setBusca(""); }} className="font-semibold text-azul">Limpar</button>
             </p>
           )}
         </div>
@@ -870,7 +902,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
           )}
           {visiveis.length === 0 && !buscandoNoBanco && (
             <li className="px-5 py-4 text-sm text-cinza">
-              {verArquivadas ? "Nenhuma conversa arquivada." : contatos.length === 0 ? "Nenhum contato ainda. Crie um negócio ou contato primeiro." : "Nenhuma conversa com esses filtros."}
+              {verArquivadas ? "Nenhuma conversa arquivada." : contatos.length === 0 ? "Nenhum contato ainda. Crie um negócio ou contato primeiro." : soNaoLidas && conversasNaoLidas === 0 ? "Nenhuma conversa não lida. Tudo em dia!" : "Nenhuma conversa com esses filtros."}
             </li>
           )}
         </ul>

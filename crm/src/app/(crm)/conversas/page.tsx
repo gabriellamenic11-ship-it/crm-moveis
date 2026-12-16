@@ -78,6 +78,7 @@ export default async function ConversasPage({ searchParams }: PageProps<"/conver
       whatsappLigado={!!whatsapp.data}
       iaLigada={!!ia.data?.ligada}
       lojaNome={loja.lojaNome}
+      admin={loja.admin}
     />
   );
 }
