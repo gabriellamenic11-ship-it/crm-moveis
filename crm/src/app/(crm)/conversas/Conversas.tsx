@@ -72,6 +72,12 @@ const diaDe = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const mesDe = (iso: string) => diaDe(iso).slice(0, 7); // "2026-11"
+// Pedaço da mensagem em volta da palavra buscada ("…ofereci o sofá de 3.000 com…"), para caber na lista.
+const trechoCom = (texto: string, termo: string) => {
+  const i = texto.toLowerCase().indexOf(termo.toLowerCase());
+  const inicio = Math.max(0, i - 25);
+  return `${inicio > 0 ? "…" : ""}${texto.slice(inicio, inicio + 90)}`;
+};
 const diaCurto = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/"); // "11/12"
 const nomeMes = (mes: string) => {
   const [ano, m] = mes.split("-").map(Number);
@@ -88,6 +94,10 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [tagsAndamento, setTagsAndamento] = useState(tagsIniciais);
   const router = useRouter();
   const [contatos, setContatos] = useState(contatosIniciais);
+  const contatosRef = useRef(contatosIniciais);
+  useEffect(() => {
+    contatosRef.current = contatos;
+  }, [contatos]);
   const [abertaId, setAbertaId] = useState(abertaInicial);
   const [mensagens, setMensagens] = useState(mensagensIniciais);
   const [carregando, setCarregando] = useState(false);
@@ -97,6 +107,8 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [buscandoNoBanco, setBuscandoNoBanco] = useState(false);
   const esperaBusca = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Busca por palavra dentro das conversas: contato → trecho da mensagem que tem a palavra (para mostrar na lista).
+  const [achados, setAchados] = useState<{ termo: string; trechos: Map<string, string> }>({ termo: "", trechos: new Map() });
   const [tag, setTag] = useState("");
   const [mes, setMes] = useState("");
   const [dias, setDias] = useState({ de: "", ate: "" }); // filtro por dias (calendário); substitui o mês
@@ -159,9 +171,27 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
     if (termo.trim().length < 2) return;
     esperaBusca.current = setTimeout(async () => {
       setBuscandoNoBanco(true);
-      const { data } = await buscaContatos(supabaseNavegador(), lojaId, termo);
+      const supabase = supabaseNavegador();
+      const t = termo.trim();
+      const [porNome, porConversa] = await Promise.all([
+        buscaContatos(supabase, lojaId, termo),
+        // Palavra da conversa ("sofá 3.000"): as mensagens mais recentes que têm o texto (o RLS só mostra o que a pessoa pode ver).
+        t.length >= 3
+          ? supabase.from("mensagens").select("contato_id, texto").eq("loja_id", lojaId).ilike("texto", `%${t.replace(/[%_\\]/g, (c) => `\\${c}`)}%`).order("criada_em", { ascending: false }).limit(200)
+          : Promise.resolve({ data: [] as { contato_id: string; texto: string }[] }),
+      ]);
+      if (porNome.data) juntar(porNome.data);
+      const trechos = new Map<string, string>();
+      for (const m of porConversa.data ?? []) if (!trechos.has(m.contato_id)) trechos.set(m.contato_id, trechoCom(m.texto, t));
+      // Conversas antigas que ainda não estão na lista: busca os contatos delas.
+      const faltam = [...trechos.keys()].filter((id) => !contatosRef.current.some((c) => c.id === id));
+      if (faltam.length) {
+        const { data } = await supabase.from("contatos").select(CAMPOS_CONTATO).in("id", faltam.slice(0, 100))
+          .order("criada_em", { referencedTable: "mensagens", ascending: false }).limit(1, { referencedTable: "mensagens" });
+        if (data) juntar(data);
+      }
+      setAchados({ termo, trechos });
       setBuscandoNoBanco(false);
-      if (data) juntar(data);
     }, 350);
   }
   // O filtro de data (dias e mês) olha sempre o dia em que o lead chegou. Traz do banco os leads do período, mesmo os que não estão entre as conversas já carregadas.
@@ -199,7 +229,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
   const visiveis = contatos.filter(
     (c) =>
       estaArquivada(c) === verArquivadas &&
-      combinaBusca(c, busca) &&
+      (combinaBusca(c, busca) || (achados.termo === busca && achados.trechos.has(c.id))) &&
       (!origem || c.origem === origem) &&
       (!agencia || (agencia === "-" ? !c.agencia : c.agencia === agencia)) && (!tag || !!c.negocio?.tags.includes(tag)) && (!mes || mesDe(c.criadoEm) === mes) &&
       (!dias.de || diaDe(c.criadoEm) >= dias.de) &&
@@ -207,7 +237,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       (!faseFiltro || (faseFiltro === "-" ? !c.negocio : c.negocio?.faseId === faseFiltro)) &&
       (!vendedorFiltro || (vendedorFiltro === "-" ? !c.negocio?.vendedorId : c.negocio?.vendedorId === vendedorFiltro)) &&
       (!soNaoLidas || c.naoLidas > 0),
-  );
+  ).sort((a, b) => Date.parse(atividade(b)) - Date.parse(atividade(a))); // conversa com mensagem mais nova (enviada ou recebida) no topo
   const conversasNaoLidas = contatos.filter((c) => c.naoLidas > 0 && !estaArquivada(c)).length;
 
   // O campo da mensagem cresce com o texto (até metade da tela), para revisar tudo antes de enviar.
@@ -289,6 +319,13 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
           // Alguém marcou como não lida em outro computador: a bolinha volta aqui também.
           else if (m.contato_id !== abertaIdRef.current) setContatos((lista) => lista.map((c) => (c.id === m.contato_id && !c.naoLidas ? { ...c, naoLidas: 1 } : c)));
         })
+        // Mensagem enviada por outra pessoa da equipe ou pelo celular da loja: a conversa sobe para o topo aqui também.
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: "direcao=eq.saida" }, ({ new: m }) => {
+          setContatos((lista) => lista.map((c) => (c.id === m.contato_id && (!c.ultima || Date.parse(m.criada_em) >= Date.parse(c.ultima.criadaEm))
+            ? { ...c, ultima: { texto: m.tipo === "arquivo" ? `📎 ${m.texto}` : m.texto, direcao: "saida", criadaEm: m.criada_em } }
+            : c)));
+          if (m.contato_id === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, paraMensagem(m as Parameters<typeof paraMensagem>[0])]));
+        })
         .subscribe();
     });
     return () => {
@@ -353,7 +390,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       .single();
     if (error || !data) return setErro("Não foi possível enviar a mensagem modelo. Tente de novo.");
     const m = paraMensagem(data);
-    if (contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
+    if (contatoId === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]));
     setContatos((lista) => lista.map((c) => (c.id === contatoId ? { ...c, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
     setEscolhendoModelo(false);
     despachar(m.id);
@@ -440,7 +477,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       return setErro("A mensagem não foi salva. Ela voltou para o campo de texto; tente enviar de novo.");
     }
     const m = paraMensagem(data);
-    if (p.contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
+    if (p.contatoId === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]));
     setContatos((lista) => lista.map((c) => (c.id === p.contatoId ? { ...c, ultima: { texto: m.texto, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
     despachar(m.id);
   }
@@ -557,7 +594,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       }
       citada = null;
       const m = paraMensagem(data);
-      if (contatoId === abertaIdRef.current) setMensagens((lista) => [...lista, m]);
+      if (contatoId === abertaIdRef.current) setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]));
       setContatos((lista) => lista.map((c) => (c.id === contatoId ? { ...c, ultima: { texto: `📎 ${m.texto}`, direcao: m.direcao, criadaEm: m.criadaEm } } : c)));
       despachar(m.id);
     }
@@ -700,7 +737,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
         />
         <div className="flex flex-col gap-3 px-5 pt-6 pb-4">
           <h1 className="text-2xl font-bold tracking-tight">Conversas</h1>
-          <input type="search" value={busca} onChange={(e) => buscar(e.target.value)} placeholder="Buscar por nome ou telefone…" aria-label="Buscar conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
+          <input type="search" value={busca} onChange={(e) => buscar(e.target.value)} placeholder="Buscar nome, telefone ou palavra…" aria-label="Buscar por nome, telefone ou palavra da conversa" className="h-9 rounded-lg border border-linha px-3 text-[13px]" />
           {/* Atalho como no WhatsApp: só as conversas com mensagem do cliente que ninguém abriu ainda. */}
           <div role="group" aria-label="Mostrar conversas" className="flex gap-1.5 text-xs font-semibold">
             {([[false, "Todas"], [true, "Não lidas"]] as const).map(([valor, rotulo]) => (
@@ -841,7 +878,9 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                     </span>
                     <span className="flex items-center justify-between gap-2">
                       <span className={`truncate text-[13px] ${c.naoLidas ? "font-semibold text-texto" : "text-cinza"}`}>
-                        {c.ultima ? `${c.ultima.direcao === "saida" ? "Você: " : ""}${c.ultima.texto}` : "Nenhuma mensagem ainda"}
+                        {busca && achados.termo === busca && achados.trechos.has(c.id)
+                          ? `🔍 ${achados.trechos.get(c.id)}`
+                          : c.ultima ? `${c.ultima.direcao === "saida" ? "Você: " : ""}${c.ultima.texto}` : "Nenhuma mensagem ainda"}
                       </span>
                       {c.naoLidas > 0 && (
                         <span aria-label={`${c.naoLidas} mensagens novas`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ganho px-1.5 text-[11px] font-bold text-white">
