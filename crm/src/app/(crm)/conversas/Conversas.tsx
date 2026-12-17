@@ -73,8 +73,10 @@ const diaDe = (iso: string) => {
 };
 const mesDe = (iso: string) => diaDe(iso).slice(0, 7); // "2026-11"
 // Pedaço da mensagem em volta da palavra buscada ("…ofereci o sofá de 3.000 com…"), para caber na lista.
-const trechoCom = (texto: string, termo: string) => {
-  const i = texto.toLowerCase().indexOf(termo.toLowerCase());
+const semAcentoMinusculo = (t: string) => t.normalize("NFC").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const trechoCom = (bruto: string, termo: string) => {
+  const texto = bruto.normalize("NFC");
+  const i = semAcentoMinusculo(texto).indexOf(semAcentoMinusculo(termo));
   const inicio = Math.max(0, i - 25);
   return `${inicio > 0 ? "…" : ""}${texto.slice(inicio, inicio + 90)}`;
 };
@@ -175,12 +177,11 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
       const t = termo.trim();
       const [porNome, porConversa] = await Promise.all([
         buscaContatos(supabase, lojaId, termo),
-        // Palavra da conversa ("sofá 3.000"): as mensagens mais recentes que têm o texto (o RLS só mostra o que a pessoa pode ver).
-        t.length >= 3
-          ? supabase.from("mensagens").select("contato_id, texto").eq("loja_id", lojaId).ilike("texto", `%${t.replace(/[%_\\]/g, (c) => `\\${c}`)}%`).order("criada_em", { ascending: false }).limit(200)
-          : Promise.resolve({ data: [] as { contato_id: string; texto: string }[] }),
+        // Palavra da conversa ("preço", "itaim"): sem diferença de acento; o banco só devolve as conversas que a pessoa pode ver.
+        supabase.rpc("buscar_nas_conversas", { p_loja: lojaId, p_termo: t }).then((r) => ({ data: (r.data ?? []) as { contato_id: string; texto: string }[], error: r.error })),
       ]);
       if (porNome.data) juntar(porNome.data);
+      if (porConversa.error) setErro("Não foi possível procurar nas conversas agora. Tente de novo.");
       const trechos = new Map<string, string>();
       for (const m of porConversa.data ?? []) if (!trechos.has(m.contato_id)) trechos.set(m.contato_id, trechoCom(m.texto, t));
       // Conversas antigas que ainda não estão na lista: busca os contatos delas.

@@ -399,6 +399,8 @@ begin
   if n <> 0 then raise exception 'FALHOU: B enxerga o WhatsApp da loja A'; end if;
   select count(*) into n from public.mensagens where wamid like 'wamid.teste%';
   if n <> 0 then raise exception 'FALHOU: B enxerga mensagens de WhatsApp da loja A'; end if;
+  select count(*) into n from public.buscar_nas_conversas(loja_a, 'sofá');
+  if n <> 0 then raise exception 'FALHOU: B achou conversas da loja A pela busca por palavra'; end if;
   -- B não consegue marcar como lida a conversa de um cliente da loja A.
   perform public.marcar_conversa_lida(current_setting('teste.contato_zap')::uuid);
   select count(*) into n from public.push_inscricoes where loja_id = loja_a;
