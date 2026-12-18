@@ -86,7 +86,8 @@ async function guardarAnuncio(supabase: SupabaseClient, mensagemId: string, r: R
 // Respeita "Ver só os próprios leads": o vendedor só é avisado dos clientes dele ou dos que ainda não têm responsável.
 // soDonos: avisos que só os donos recebem (ex.: visita agendada pela IA).
 // Segredos: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e VAPID_SUBJECT. Sem eles, não avisa (o resto funciona igual).
-async function enviarAviso(supabase: SupabaseClient, lojaId: string, contatoId: string, titulo: string, corpo: string, soDonos: boolean) {
+// soUsuario: aviso só para uma pessoa (ex.: o lembrete que ela mesma marcou).
+async function enviarAviso(supabase: SupabaseClient, lojaId: string, contatoId: string, titulo: string, corpo: string, soDonos: boolean, soUsuario?: string) {
   const publica = Deno.env.get("VAPID_PUBLIC_KEY"), privada = Deno.env.get("VAPID_PRIVATE_KEY");
   if (!publica || !privada) return;
   // Carregada só aqui: se a biblioteca falhar, só o aviso deixa de ir; receber mensagens continua funcionando.
@@ -107,7 +108,7 @@ async function enviarAviso(supabase: SupabaseClient, lojaId: string, contatoId: 
   const responsavel = negocio?.vendedor_id ?? null;
   const podeVer = (m: { usuario_id: string; papel: string }) =>
     m.papel !== "vendedor" || (!soDonos && (!loja?.vendedor_ve_so_proprios || m.usuario_id === responsavel));
-  const avisados = new Set((equipe ?? []).filter(podeVer).map((m) => m.usuario_id));
+  const avisados = new Set(soUsuario ? [soUsuario] : (equipe ?? []).filter(podeVer).map((m) => m.usuario_id));
 
   const aviso = JSON.stringify({ titulo, corpo: corpo.slice(0, 140), url: `/conversas?contato=${contatoId}`, tag: contatoId });
   await Promise.all(
@@ -359,6 +360,22 @@ Deno.serve(async (req) => {
     const supabase = servidor();
     const total = await retomarParados(supabase, (...a) => enviarAviso(supabase, ...a));
     return new Response(JSON.stringify({ ok: true, retomados: total }), { headers: { "Content-Type": "application/json" } });
+  }
+
+  // Lembretes que venceram: chamado pelo agendador do banco a cada minuto (mesmo segredo da retomada).
+  if (url.pathname.endsWith("/lembretes")) {
+    const segredoCron = Deno.env.get("IA_CRON_SEGREDO");
+    if (req.method !== "POST" || !segredoCron || req.headers.get("x-lumi-cron") !== segredoCron) return new Response("Proibido", { status: 403 });
+    const supabase = servidor();
+    // Marca como avisado antes de mandar: se o agendador chamar de novo, o mesmo lembrete não vai duas vezes.
+    const { data: vencidos } = await supabase.from("lembretes").update({ avisado_em: new Date().toISOString() })
+      .is("avisado_em", null).lte("quando", new Date().toISOString())
+      .select("loja_id, contato_id, usuario_id, texto, contato:contatos(nome)");
+    await Promise.all((vencidos ?? []).map((l) => {
+      const nome = (l.contato as unknown as { nome: string } | null)?.nome ?? "Cliente";
+      return enviarAviso(supabase, l.loja_id, l.contato_id, `⏰ Lembrete: ${nome}`, l.texto, false, l.usuario_id);
+    }));
+    return new Response(JSON.stringify({ ok: true, avisados: vencidos?.length ?? 0 }), { headers: { "Content-Type": "application/json" } });
   }
 
   // 1) Verificação feita pela Meta quando o endereço é cadastrado no app.

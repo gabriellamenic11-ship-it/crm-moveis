@@ -19,6 +19,7 @@ import Emojis from "./Emojis";
 import SeletorEmoji from "./SeletorEmoji";
 import EscolherModelo from "./EscolherModelo";
 import GravarAudio from "./GravarAudio";
+import Lembretes from "./Lembretes";
 import { CAMPOS_MENSAGEM, paraMensagem, type Mensagem } from "./mensagens";
 
 const REACOES = ["👍", "❤️", "😂", "😮", "😢", "🙏", "👊"]; // os mais usados; o "+" abre todos
@@ -1400,6 +1401,7 @@ export default function Conversas({ contatos: contatosIniciais, temMaisInicial, 
                 className="resize-y rounded-lg border border-linha bg-white px-2.5 py-2 text-[13px] leading-5"
               />
             </label>
+            <Lembretes key={`lembretes-${aberta.id}`} contatoId={aberta.id} lojaId={lojaId} />
           </div>
         </aside>
       )}
