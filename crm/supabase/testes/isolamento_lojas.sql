@@ -53,6 +53,7 @@ begin
   insert into public.catalogos_fornecedor (loja_id, fornecedor, titulo, arquivo, tamanho_bytes)
     values (loja_a, 'Fornecedor A', 'Catálogo A', loja_a::text || '/teste.pdf', 1000);
   insert into public.mensagens (loja_id, contato_id, texto, enviado_por) values (loja_a, contato_a, 'Olá, cliente A!', usuario_a);
+  insert into public.lembretes (loja_id, contato_id, texto, quando) values (loja_a, contato_a, 'Ligar para o cliente A', now() + interval '1 day');
 
   -- Dono A: vendedores só veem os próprios leads e não editam o funil; o negócio A é da Ana; convida o vendedor C.
   update public.lojas set vendedor_ve_so_proprios = true, vendedor_edita_funil = false where id = loja_a;
@@ -123,6 +124,20 @@ begin
   if n <> 0 then raise exception 'FALHOU: B enxerga catálogos de fornecedor da loja A'; end if;
   select count(*) into n from public.mensagens;
   if n <> 0 then raise exception 'FALHOU: B enxerga mensagens das conversas da loja A'; end if;
+
+  -- Lembretes: B não vê os da loja A nem cria lembrete para cliente da loja A.
+  select count(*) into n from public.lembretes;
+  if n <> 0 then raise exception 'FALHOU: B enxerga lembretes da loja A'; end if;
+  begin
+    insert into public.lembretes (loja_id, contato_id, texto, quando) values (loja_a, contato_a, 'intruso', now() + interval '1 day');
+    raise exception 'FALHOU: B criou lembrete na loja A';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.lembretes (loja_id, contato_id, texto, quando) values (loja_b, contato_a, 'intruso', now() + interval '1 day');
+    raise exception 'FALHOU: B criou lembrete dele para um cliente da loja A';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     insert into public.mensagens (loja_id, contato_id, texto, enviado_por) values (loja_a, contato_a, 'mensagem intrusa', usuario_b);
