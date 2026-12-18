@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import LogoLumi from "@/components/LogoLumi";
 import { ABAS } from "@/lib/abas";
+import { apagarArquivosLocais } from "@/lib/arquivo-local";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 // Desenhos dos ícones (traço 24x24), um por aba.
@@ -80,6 +81,7 @@ export default function Menu({ lojaNome, meuNome, papel }: Props) {
   }
 
   async function sair() {
+    await apagarArquivosLocais(); // computador compartilhado: não deixa fotos e áudios das conversas guardados
     await supabaseNavegador().auth.signOut();
     router.replace("/entrar");
     router.refresh();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabaseNavegador } from "@/lib/supabase/navegador";
+import { arquivoLocal } from "@/lib/arquivo-local";
 import type { Mensagem } from "./mensagens";
 
 // Cartão "Veio do anúncio": aparece acima da mensagem do lead que clicou num anúncio do Facebook/Instagram.
@@ -12,10 +12,8 @@ export default function CartaoAnuncio({ anuncio }: { anuncio: NonNullable<Mensag
   useEffect(() => {
     if (!anuncio.imagem) return;
     let ativo = true;
-    supabaseNavegador()
-      .storage.from("anexos")
-      .createSignedUrl(anuncio.imagem, 3600)
-      .then(({ data }) => ativo && data && setFoto(data.signedUrl));
+    // Guardada no navegador depois da primeira vez (não baixa de novo do Supabase a cada abertura).
+    arquivoLocal("anexos", anuncio.imagem).then((u) => ativo && u && setFoto(u));
     return () => {
       ativo = false;
     };
