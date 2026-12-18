@@ -295,6 +295,18 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
     </button>
   );
 
+  // Faixa dos parados: a pessoa pode ocultar. Fica oculta até o dia seguinte, ou até mais clientes pararem (guardado neste navegador).
+  const [faixaOculta, setFaixaOculta] = useState(false);
+  useEffect(() => {
+    const guardado = JSON.parse(localStorage.getItem("lumi-faixa-parados") ?? "null") as { dia: string; total: number } | null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- preferência guardada no navegador (não existe no servidor)
+    setFaixaOculta(!!guardado && guardado.dia === new Date().toDateString() && parados.length <= guardado.total);
+  }, [parados.length]);
+  function ocultarFaixa() {
+    localStorage.setItem("lumi-faixa-parados", JSON.stringify({ dia: new Date().toDateString(), total: parados.length }));
+    setFaixaOculta(true);
+  }
+
   return (
     <TagsDaLoja value={tags}>
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-linha bg-white px-4 md:px-8 pt-7 pb-5">
@@ -351,7 +363,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
         </div>
       )}
 
-      {parados.length > 0 && (
+      {parados.length > 0 && (soParados || !faixaOculta) && (
         <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-4 md:px-8 py-3 text-sm text-[#7c2d12]">
           <span className="size-2 rounded-full bg-alerta" aria-hidden />
           <p>
@@ -365,6 +377,11 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           <button type="button" onClick={() => setSoParados(!soParados)} className={`${vendedorFiltro && !admin ? "" : "ml-auto "}shrink-0 text-[13px] font-semibold text-alerta`}>
             {soParados ? "Ver todos" : "Ver só os parados →"}
           </button>
+          {!soParados && (
+            <button type="button" onClick={ocultarFaixa} title="Ocultar até amanhã (volta antes se mais clientes pararem)" aria-label="Ocultar aviso dos clientes parados" className="-mr-1 shrink-0 rounded-full px-1.5 text-lg leading-none text-[#7c2d12]/60 hover:bg-white hover:text-[#7c2d12]">
+              ×
+            </button>
+          )}
         </div>
       )}
 
