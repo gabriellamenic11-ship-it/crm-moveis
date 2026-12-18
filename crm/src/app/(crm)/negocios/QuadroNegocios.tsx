@@ -295,16 +295,16 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
     </button>
   );
 
-  // Faixa dos parados: a pessoa pode ocultar. Fica oculta até o dia seguinte, ou até mais clientes pararem (guardado neste navegador).
+  // Aviso dos parados: a pessoa pode ocultar o texto e mostrar de novo (guardado neste navegador).
+  // Oculto, fica só uma linha fina com o total e os botões "Ver só os parados" e "Mostrar aviso".
   const [faixaOculta, setFaixaOculta] = useState(false);
   useEffect(() => {
-    const guardado = JSON.parse(localStorage.getItem("lumi-faixa-parados") ?? "null") as { dia: string; total: number } | null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- preferência guardada no navegador (não existe no servidor)
-    setFaixaOculta(!!guardado && guardado.dia === new Date().toDateString() && parados.length <= guardado.total);
-  }, [parados.length]);
-  function ocultarFaixa() {
-    localStorage.setItem("lumi-faixa-parados", JSON.stringify({ dia: new Date().toDateString(), total: parados.length }));
-    setFaixaOculta(true);
+    setFaixaOculta(localStorage.getItem("lumi-faixa-parados-oculta") === "1");
+  }, []);
+  function mudarFaixa(ocultar: boolean) {
+    localStorage.setItem("lumi-faixa-parados-oculta", ocultar ? "1" : "0");
+    setFaixaOculta(ocultar);
   }
 
   return (
@@ -363,12 +363,16 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
         </div>
       )}
 
-      {parados.length > 0 && (soParados || !faixaOculta) && (
-        <div className="flex items-center gap-3 border-b border-[#fad9c4] bg-alerta-claro px-4 md:px-8 py-3 text-sm text-[#7c2d12]">
-          <span className="size-2 rounded-full bg-alerta" aria-hidden />
-          <p>
-            <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> Faça um follow-up e retome o contato.
-          </p>
+      {parados.length > 0 && (
+        <div className={`flex items-center gap-3 border-b px-4 md:px-8 text-sm text-[#7c2d12] ${faixaOculta ? "border-linha bg-white py-1.5" : "border-[#fad9c4] bg-alerta-claro py-3"}`}>
+          <span className="size-2 shrink-0 rounded-full bg-alerta" aria-hidden />
+          {faixaOculta ? (
+            <span className="text-xs font-semibold">{parados.length} parado{parados.length === 1 ? "" : "s"}</span>
+          ) : (
+            <p>
+              <strong>{parados.length === 1 ? "1 cliente não respondeu" : `${parados.length} clientes não responderam`} dentro do prazo{textoPrazo}.</strong> Faça um follow-up e retome o contato.
+            </p>
+          )}
           {vendedorFiltro && !admin && (
             <button type="button" onClick={() => setVendedorFiltro(null)} title="Ver de toda a equipe" className="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-[#fad9c4] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#7c2d12]">
               {membros.find((m) => m.id === vendedorFiltro)?.nome} <span aria-hidden>×</span>
@@ -377,11 +381,9 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           <button type="button" onClick={() => setSoParados(!soParados)} className={`${vendedorFiltro && !admin ? "" : "ml-auto "}shrink-0 text-[13px] font-semibold text-alerta`}>
             {soParados ? "Ver todos" : "Ver só os parados →"}
           </button>
-          {!soParados && (
-            <button type="button" onClick={ocultarFaixa} title="Ocultar até amanhã (volta antes se mais clientes pararem)" aria-label="Ocultar aviso dos clientes parados" className="-mr-1 shrink-0 rounded-full px-1.5 text-lg leading-none text-[#7c2d12]/60 hover:bg-white hover:text-[#7c2d12]">
-              ×
-            </button>
-          )}
+          <button type="button" onClick={() => mudarFaixa(!faixaOculta)} className="shrink-0 rounded-full border border-[#fad9c4] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#7c2d12] hover:border-alerta">
+            {faixaOculta ? "Mostrar aviso" : "Ocultar aviso"}
+          </button>
         </div>
       )}
 
