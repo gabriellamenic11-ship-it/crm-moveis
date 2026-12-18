@@ -3,7 +3,6 @@ import LogoLumi from "@/components/LogoLumi";
 import { EMPRESA } from "@/lib/empresa";
 
 // Telas de entrada (sem menu lateral): fundo azul-marinho e um cartão branco no centro.
-// O rodapé mostra a empresa dona do Lumi CRM (a Meta confere a razão social no site).
 export default function LayoutAcesso({ children }: LayoutProps<"/">) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-marinho p-4">
@@ -21,7 +20,7 @@ export default function LayoutAcesso({ children }: LayoutProps<"/">) {
           <Link href="/termos" className="hover:underline">Termos de uso</Link> · <Link href="/privacidade" className="hover:underline">Política de privacidade</Link>
         </p>
         <p>
-          {EMPRESA.produto} é um produto de {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj} · {EMPRESA.cidadeUf} · {EMPRESA.email}
+          {EMPRESA.produto} é um produto da Lumidev · {EMPRESA.email}
         </p>
       </footer>
     </main>

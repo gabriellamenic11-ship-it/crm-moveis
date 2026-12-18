@@ -6,13 +6,13 @@ import { EMPRESA } from "@/lib/empresa";
 import EfeitosPagina from "./EfeitosPagina";
 import PalavraGirando from "./PalavraGirando";
 
-// Página inicial pública (lumidev.com.br): apresenta o Lumi CRM e a empresa dona dele.
+// Página inicial pública (lumidev.com.br): apresenta o Lumi CRM.
 // Quem já está logado nem vê esta página: o proxy manda direto para o CRM.
 const sora = Sora({ subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "Lumi CRM · CRM com WhatsApp para lojas de móveis e decoração",
-  description: "Atenda pelo WhatsApp oficial, organize a equipe num funil e envie orçamentos em minutos. Um produto da Lumidev, de Campinas/SP.",
+  description: "Atenda pelo WhatsApp oficial, organize a equipe num funil e envie orçamentos em minutos. Um produto da Lumidev.",
 };
 
 const RAMOS = ["Móveis", "Decoração", "Luminárias", "Tapetes", "Cortinas", "Marmorarias"];
@@ -106,7 +106,6 @@ export default function PaginaInicial() {
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#9db2cc] md:flex">
             <a href="#recursos" className="hover:text-[#eaf1fa]">Recursos</a>
             <a href="#como-funciona" className="hover:text-[#eaf1fa]">Como funciona</a>
-            <a href="#quem-somos" className="hover:text-[#eaf1fa]">Quem somos</a>
           </nav>
           <div className="flex items-center gap-2">
             <Link href="/entrar" className="flex h-10 items-center rounded-[10px] border border-[#1c3a63] px-4 text-sm font-semibold text-[#eaf1fa] hover:bg-[#0f2a4c]">Entrar</Link>
@@ -202,31 +201,8 @@ export default function PaginaInicial() {
         </div>
       </section>
 
-      {/* ===== Quem somos ===== */}
-      <section id="quem-somos" className="mx-auto flex max-w-6xl scroll-mt-24 flex-col gap-12 px-5 py-20 md:px-8 lg:flex-row lg:items-center">
-        <div className="flex flex-1 flex-col gap-5">
-          <p className={rotulo}>Quem somos</p>
-          <h2 className={`revelar ${titulo} text-[32px] leading-[40px] md:text-[40px] md:leading-[48px]`}>
-            O Lumi CRM é um produto da <span className="bg-gradient-to-r from-[#6fe3ec] to-[#e9c76b] bg-clip-text text-transparent">Lumidev</span>, de Campinas/SP.
-          </h2>
-          <p className="max-w-md text-[16px] leading-[26px] text-[#9db2cc]">Criamos tecnologia para lojas que vendem produto pronto e querem atender melhor, com a equipe organizada e o dono no controle.</p>
-        </div>
-        <dl className="revelar cartao-luz flex flex-1 flex-col gap-5 rounded-2xl border border-[#1c3a63] bg-[#0b1f3a] p-7">
-          <div className="flex flex-col gap-1">
-            <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9db2cc]">Razão social</dt>
-            <dd className="text-[18px] font-semibold text-[#eaf1fa]">{EMPRESA.razaoSocial.replace(" (Lumidev)", "")}</dd>
-            <dd className="text-[13px] text-[#9db2cc]">Nome comercial: Lumidev</dd>
-          </div>
-          <div className="flex flex-wrap gap-x-10 gap-y-5">
-            <div className="flex flex-col gap-1"><dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9db2cc]">CNPJ</dt><dd className="text-[15px] font-semibold text-[#eaf1fa]">{EMPRESA.cnpj}</dd></div>
-            <div className="flex flex-col gap-1"><dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9db2cc]">E-mail</dt><dd><a href={`mailto:${EMPRESA.email}`} className="text-[15px] font-semibold text-[#6fe3ec]">{EMPRESA.email}</a></dd></div>
-          </div>
-          <div className="flex flex-col gap-1"><dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9db2cc]">Cidade</dt><dd className="text-[15px] font-semibold text-[#eaf1fa]">{EMPRESA.cidadeUf}</dd></div>
-        </dl>
-      </section>
-
       {/* ===== Chamada final ===== */}
-      <section className="mx-auto max-w-6xl px-5 pb-20 md:px-8">
+      <section className="mx-auto max-w-6xl px-5 py-20 md:px-8">
         <div className="revelar relative flex flex-col items-start gap-6 overflow-hidden rounded-3xl border border-[#1c3a63] bg-[#0f2a4c] p-10 md:flex-row md:items-center md:justify-between md:p-14">
           <div className="pointer-events-none absolute -right-20 -bottom-40 h-[420px] w-[420px] rounded-full bg-[radial-gradient(closest-side,rgba(233,199,107,0.18),transparent)]" aria-hidden />
           <h2 className={`${titulo} relative max-w-xl text-[30px] leading-[38px] md:text-[36px] md:leading-[44px]`}>Pronto para não perder mais nenhum cliente?</h2>
@@ -237,7 +213,7 @@ export default function PaginaInicial() {
       {/* ===== Rodapé ===== */}
       <footer className="border-t border-[#1c3a63]">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 text-[13px] text-[#9db2cc] md:flex-row md:items-center md:justify-between md:px-8">
-          <p>© 2026 Lumidev · {EMPRESA.razaoSocial.replace(" (Lumidev)", "")} · CNPJ {EMPRESA.cnpj}</p>
+          <p>© 2026 Lumidev</p>
           <p className="flex flex-wrap gap-5">
             <Link href="/privacidade" className="hover:text-[#eaf1fa]">Política de privacidade</Link>
             <Link href="/termos" className="hover:text-[#eaf1fa]">Termos de uso</Link>
