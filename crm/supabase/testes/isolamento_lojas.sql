@@ -447,6 +447,36 @@ begin
     raise exception 'FALHOU: a distribuição automática não seguiu a fila 1, 2, 1 (%)', token_fila;
   end if;
 
+  -- ===== Folgas: só dono/gerente da loja marca; quem está de folga é pulado na fila =====
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_b, 'role', 'authenticated')::text, true);
+  begin
+    insert into public.folgas (loja_id, usuario_id, dia_semana) values (loja_a, usuario_a, 0);
+    raise exception 'FALHOU: B marcou folga na loja A';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.folgas (loja_id, usuario_id, dia) values (loja_b, usuario_c, (now() at time zone 'America/Sao_Paulo')::date);
+  -- Vendedor vê a folga, mas não marca nem tira.
+  perform set_config('request.jwt.claims', json_build_object('sub', usuario_c, 'role', 'authenticated')::text, true);
+  begin
+    insert into public.folgas (loja_id, usuario_id, dia_semana) values (loja_b, usuario_c, 0);
+    raise exception 'FALHOU: um vendedor marcou folga';
+  exception when insufficient_privilege then null;
+  end;
+  delete from public.folgas where loja_id = loja_b;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALHOU: um vendedor tirou uma folga'; end if;
+  execute 'reset role';
+  -- A vez era do Vendedor 2 (de folga hoje): o lead vai para a Vendedora 1. Com os dois de folga, chega sem responsável.
+  perform public.receber_mensagem_whatsapp('999000333', '5531900000004', 'Lead 4', 'wamid.fila.4', 'Oi', now(), false);
+  insert into public.folgas (loja_id, usuario_id, dia_semana) values (loja_b, usuario_a, extract(dow from now() at time zone 'America/Sao_Paulo'));
+  perform public.receber_mensagem_whatsapp('999000333', '5531900000005', 'Lead 5', 'wamid.fila.5', 'Oi', now(), false);
+  select string_agg(coalesce(g.vendedor_id::text, '-'), ',' order by c.telefone) into token_fila
+  from public.contatos c join public.negocios g on g.contato_id = c.id where c.loja_id = loja_b and c.telefone in ('31900000004', '31900000005');
+  if token_fila is distinct from concat_ws(',', usuario_a, '-') then
+    raise exception 'FALHOU: a fila não pulou quem está de folga (%)', token_fila;
+  end if;
+
   -- ===== Limpeza: apaga as lojas e os usuários de teste =====
   execute 'reset role';
   delete from public.lojas where id in (loja_a, loja_b);

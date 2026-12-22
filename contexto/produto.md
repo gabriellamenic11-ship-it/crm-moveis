@@ -125,6 +125,15 @@ Follow-up é uma fase própria, logo depois de "Em negociação" (pedido de 2026
 
 _A confirmar com a rotina real das lojas._
 
+## Atendente virtual (IA) vendendo no recesso (respostas de 2026-12-19)
+
+- Objetivo: no recesso de fim de ano os vendedores param; a IA atende, tira dúvidas, vende e agenda.
+- Ela precisa conhecer o catálogo com **preço, medidas e especificações** (sofá, mesa etc.) para responder o que o cliente pedir.
+- **A IA não recebe pagamento.** Ela conduz a venda até a etapa que antecede o pagamento:
+  - Cliente fechou → a IA **agenda a ida à loja** para pagar (cartão ou dinheiro).
+  - Cliente mora longe / não consegue ir à loja / quer fechar online → a IA **passa para o gerente**, que conduz a venda online.
+- A sócia (5 anos de experiência em vendas/SDR) vai ajudar a treinar a IA (instruções e textos de treino).
+
 ## Regras importantes
 
 - Cada loja só pode ver e alterar **os próprios** clientes e orçamentos.

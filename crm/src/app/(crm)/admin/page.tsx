@@ -7,7 +7,7 @@ import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
 import ApresentacaoOrcamento from "./ApresentacaoOrcamento";
 import BoasVindas from "./BoasVindas";
-import DistribuicaoLeads, { type Modo } from "./DistribuicaoLeads";
+import DistribuicaoLeads, { type Folga, type Modo } from "./DistribuicaoLeads";
 import NomeLoja from "./NomeLoja";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
 import RelatorioEquipe, { type NegocioRelatorio } from "./RelatorioEquipe";
@@ -19,7 +19,10 @@ export default async function AdminPage() {
   const supabase = await supabaseServidor();
   const souDono = loja.admin;
 
-  const [empresas, membros, convites, config, negocios, fases, whatsapp, ia] = await Promise.all([
+  // Dia de hoje em Brasília ("2026-12-24"), o mesmo que o banco usa para pular quem está de folga.
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+  const [empresas, membros, convites, config, negocios, fases, whatsapp, ia, folgas] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
     supabase.from("membros").select("usuario_id, nome, papel, email, criado_em").eq("loja_id", loja.lojaId).order("criado_em").order("usuario_id"),
     // Só o dono enxerga os convites (o banco devolve vazio para vendedor).
@@ -30,16 +33,16 @@ export default async function AdminPage() {
     souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
     supabase.from("whatsapp_numeros").select("telefone, modo, conectado_em").eq("loja_id", loja.lojaId).maybeSingle(),
     supabase.from("ia_config").select("ligada").eq("loja_id", loja.lojaId).maybeSingle(),
+    // Folgas de toda semana e as datas de hoje em diante (as que já passaram não aparecem).
+    supabase.from("folgas").select("id, usuario_id, dia_semana, dia").eq("loja_id", loja.lojaId).or(`dia.is.null,dia.gte.${hoje}`),
   ]);
-  const falha = empresas.error ?? membros.error ?? convites.error ?? config.error ?? negocios?.error ?? fases?.error;
+  const falha = empresas.error ?? membros.error ?? convites.error ?? config.error ?? negocios?.error ?? fases?.error ?? folgas.error;
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
     throw new Error(`Não foi possível carregar o Admin: ${falha?.message}`);
   }
 
   // Fila da distribuição automática: vendedores na ordem em que entraram na equipe (igual ao banco).
   const fila = membros.data.filter((m) => m.papel === "vendedor").map((m) => ({ id: m.usuario_id, nome: m.nome }));
-  const ultimo = fila.findIndex((v) => v.id === config.data.ultimo_vendedor_lead);
-  const proximoId = fila.length ? fila[(ultimo + 1) % fila.length].id : null;
 
   return (
     <div className="flex flex-col gap-5 px-4 md:px-8 py-5 md:py-7">
@@ -109,7 +112,7 @@ export default async function AdminPage() {
           lojaId={loja.lojaId}
           souDono={souDono}
         />
-        <DistribuicaoLeads inicial={config.data.distribuicao as Modo} vendedores={fila} proximoId={proximoId} lojaId={loja.lojaId} souDono={souDono} />
+        <DistribuicaoLeads inicial={config.data.distribuicao as Modo} vendedores={fila} ultimoId={config.data.ultimo_vendedor_lead} folgasIniciais={(folgas.data ?? []).map((f): Folga => ({ id: f.id, vendedorId: f.usuario_id, diaSemana: f.dia_semana, dia: f.dia }))} hoje={hoje} lojaId={loja.lojaId} souDono={souDono} />
         <ApresentacaoOrcamento inicial={config.data.apresentacao_orcamento ?? ""} lojaId={loja.lojaId} souDono={souDono} />
         {/* As regras dos vendedores são decididas pelo dono ou gerente: o vendedor não vê esta parte. */}
         {souDono && (
