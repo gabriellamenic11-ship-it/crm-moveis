@@ -115,12 +115,12 @@ export default function DistribuicaoLeads({ inicial, vendedores, ultimoId, deFol
                         title={folga ? "Clique quando a pessoa voltar a trabalhar" : "Clique para pular esta pessoa na fila"}
                         disabled={mudando === v.id}
                         onClick={() => mudarFolga(v.id)}
-                        className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-60 ${folga ? "border-alerta bg-alerta text-white" : "border-linha bg-white text-azul hover:border-azul"}`}
+                        className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-60 ${folga ? "border-azul bg-azul text-white" : "border-linha bg-white text-azul hover:border-azul"}`}
                       >
                         {folga ? "De folga" : "Folga"}
                       </button>
                     ) : (
-                      folga && <span className="shrink-0 rounded-full bg-alerta-claro px-2 py-0.5 text-[11px] font-semibold text-alerta">De folga</span>
+                      folga && <span className="shrink-0 rounded-full bg-azul px-2 py-0.5 text-[11px] font-semibold text-white">De folga</span>
                     )}
                   </li>
                 );
