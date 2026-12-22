@@ -1,7 +1,7 @@
 // Rodar com: npm.cmd --prefix crm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mesAtualBR, periodoDashboard, periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "./dashboard.ts";
+import { mesAtualBR, nomeDoPeriodo, periodoDashboard, periodoDoMes, resumoDashboard, type FaseDash, type NegocioDash } from "./dashboard.ts";
 
 const fases: FaseDash[] = [
   { id: "f1", nome: "Primeiro contato", tipo: "aberta", alertaDias: 1 },
@@ -41,6 +41,13 @@ test("vendas do mês contam pela data em que o negócio entrou em Vendido", () =
   assert.equal(r.vendasMes, 15000);
   assert.equal(r.vendasQuantidade, 2);
   assert.equal(r.variacao, 88); // 15.000 contra 8.000 → +87,5% → 88%
+  assert.deepEqual(r.vendas.map((v) => v.valor), [5000, 10000]); // lista do "Ver vendas": a mais recente primeiro
+});
+
+test("nome do período usado em Negócios (só as vendas)", () => {
+  assert.equal(nomeDoPeriodo("hoje"), "de hoje");
+  assert.equal(nomeDoPeriodo("semana"), "desta semana");
+  assert.equal(nomeDoPeriodo("2026-11"), "de novembro de 2026");
 });
 
 test("leads novos do mês e quanto veio de anúncio (Meta e Google)", () => {

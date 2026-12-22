@@ -61,6 +61,14 @@ export function periodoDashboard(escolha: string, agora = new Date()): PeriodoDa
   };
 }
 
+/** Período por extenso, para completar "vendas …": "de hoje", "de ontem", "desta semana" ou "de dezembro de 2026". */
+export function nomeDoPeriodo(escolha: string, agora = new Date()) {
+  if (escolha === "hoje" || escolha === "ontem") return `de ${escolha}`;
+  if (escolha === "semana") return "desta semana";
+  const { inicio } = periodoDashboard(escolha, agora).periodo;
+  return `de ${inicio.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })}`;
+}
+
 /** Mês atual em Brasília, como "AAAA-MM". */
 export function mesAtualBR(agora = new Date(), voltar = 0) {
   const br = new Date(agora.getTime() - FUSO_BR);
@@ -104,6 +112,7 @@ export function resumoDashboard(negocios: NegocioDash[], fases: FaseDash[], orca
   return {
     vendasMes,
     vendasQuantidade: vendidos.length,
+    vendas: [...vendidos].sort((a, b) => b.faseDesde.getTime() - a.faseDesde.getTime()), // a mais recente primeiro
     // Variação contra o mês anterior em %; null quando o mês anterior não teve vendas (não dá para comparar).
     variacao: vendasAnterior > 0 ? Math.round(((vendasMes - vendasAnterior) / vendasAnterior) * 100) : null,
     leadsNovos: leadsNovos.length,

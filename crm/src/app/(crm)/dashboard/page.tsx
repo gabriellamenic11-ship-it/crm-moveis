@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { mesAtualBR, periodoDashboard, resumoDashboard, type FaseDash, type NegocioDash } from "@/lib/dashboard";
+import { mesAtualBR, nomeDoPeriodo, periodoDashboard, resumoDashboard, type FaseDash, type NegocioDash } from "@/lib/dashboard";
 import { minhaLoja } from "@/lib/loja";
 import { corDaFase } from "@/lib/tipos";
 import { formatarReal, textoDias } from "@/lib/regras";
@@ -8,6 +8,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import AtivarNotificacoes from "@/components/AtivarNotificacoes";
 import BotaoTema from "@/components/BotaoTema";
 import FiltrosDashboard from "./FiltrosDashboard";
+import VerVendas from "./VerVendas";
 
 export const metadata: Metadata = { title: "Dashboard · Lumi CRM" };
 
@@ -116,6 +117,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <p className={`text-xs font-semibold ${r.variacao == null ? "text-cinza" : r.variacao >= 0 ? "text-ganho" : "text-perdido"}`}>
             {r.variacao == null ? `${r.vendasQuantidade} venda(s)` : `${r.variacao >= 0 ? "+" : ""}${r.variacao}% vs. ${comparado}`}
           </p>
+          {r.vendas.length > 0 && (
+            <VerVendas
+              vendas={r.vendas.map((v) => ({ id: v.id, cliente: v.cliente, origem: v.origem, valor: v.valor, dia: v.faseDesde.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) }))}
+              total={r.vendasMes}
+              titulo={`Vendas ${nomeDoPeriodo(escolha, agora)}`}
+              link={`/negocios?vendas=${encodeURIComponent(escolha)}${vendedor ? `&vendedor=${vendedor}` : ""}`}
+            />
+          )}
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-linha bg-white p-5">
           <p className="text-[13px] text-cinza">Leads novos {no}</p>

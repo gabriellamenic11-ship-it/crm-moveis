@@ -151,9 +151,10 @@ function Kanban({ fases, negocios, mover, abrir, soParados = false }: PropsVisao
               arrastado.current = null;
             }}
             // Colunas se esticam para ocupar a tela; abaixo de 176px cada, o quadro passa a rolar para o lado.
-            className={`flex min-w-64 flex-1 flex-col gap-2.5 rounded-xl md:min-w-44 ${colunaAlvo === fase.id ? "bg-azul-claro outline-2 outline-dashed outline-azul" : ""}`}
+            // Uma etapa só na tela (só as vendas): os cartões ficam lado a lado.
+            className={`min-w-64 flex-1 gap-2.5 rounded-xl md:min-w-44 ${fases.length === 1 ? "grid content-start [grid-template-columns:repeat(auto-fill,minmax(230px,1fr))]" : "flex flex-col"} ${colunaAlvo === fase.id ? "bg-azul-claro outline-2 outline-dashed outline-azul" : ""}`}
           >
-            <header className="flex flex-col gap-1 border-b-[3px] pb-2.5" style={{ borderBottomColor: cor }}>
+            <header className="col-span-full flex flex-col gap-1 border-b-[3px] pb-2.5" style={{ borderBottomColor: cor }}>
               <div className="flex justify-between text-xs">
                 <h2 className="font-bold uppercase tracking-wide">{fase.nome}</h2>
                 <span className="font-semibold text-cinza">{daFase.length}</span>
@@ -229,14 +230,16 @@ type Props = {
   soParadosInicial?: boolean;
   vendedorInicial?: string | null; // filtro de um vendedor (vindo do Dashboard)
   admin?: boolean; // dono ou gerente: pode filtrar por vendedor
+  vendasInicial?: { ids: string[]; periodo: string } | null; // "Ver no funil" do Dashboard: só as vendas do período
 };
 
-export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag, soParadosInicial = false, vendedorInicial = null, admin = false }: Props) {
+export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsIniciais, membros, lojaId, usuarioId, podeCriarTag, soParadosInicial = false, vendedorInicial = null, admin = false, vendasInicial = null }: Props) {
   const [tags, setTags] = useState(tagsIniciais);
   const [visao, setVisao] = useState<"kanban" | "lista">("kanban");
   const [busca, setBusca] = useState("");
   const [soParados, setSoParados] = useState(soParadosInicial);
   const [vendedorFiltro, setVendedorFiltro] = useState(vendedorInicial);
+  const [soVendas, setSoVendas] = useState(vendasInicial);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [negocios, setNegocios] = useState(negociosIniciais);
@@ -276,7 +279,9 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
   };
 
   const alertaDe = (faseId: string) => fases.find((f) => f.id === faseId)?.alertaDias ?? null;
-  const doVendedor = !vendedorFiltro ? negocios : negocios.filter((n) => (vendedorFiltro === "-" ? !n.vendedorId : n.vendedorId === vendedorFiltro));
+  const fasesVisiveis = soVendas ? fases.filter((f) => f.tipo === "vendido") : fases;
+  const base = soVendas ? negocios.filter((n) => soVendas.ids.includes(n.id) && fasesVisiveis.some((f) => f.id === n.faseId)) : negocios;
+  const doVendedor = !vendedorFiltro ? base : base.filter((n) => (vendedorFiltro === "-" ? !n.vendedorId : n.vendedorId === vendedorFiltro));
   const parados = doVendedor.filter((n) => estaParado(alertaDe(n.faseId), new Date(n.ultimaResposta)));
   // Prazo do alerta (tela Funil): mostra quando todos os parados estão em etapas com o mesmo prazo (1 dia = 24 horas).
   const prazos = [...new Set(parados.map((n) => alertaDe(n.faseId)))];
@@ -315,7 +320,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           <div className="flex items-baseline gap-3.5">
             <h1 className="text-[28px] font-bold tracking-tight">Negócios</h1>
             <span className="text-sm text-cinza">
-              {doVendedor.length} negócios · {formatarReal(totalGeral)}
+              {doVendedor.length} {soVendas ? (doVendedor.length === 1 ? "venda" : "vendas") : "negócios"} · {formatarReal(totalGeral)}
             </span>
           </div>
         </div>
@@ -363,6 +368,26 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
         </div>
       )}
 
+      {soVendas && (
+        <div className="flex items-center gap-3 border-b border-linha bg-ganho-claro px-4 py-3 text-sm text-ganho md:px-8">
+          <span className="size-2 shrink-0 rounded-full bg-ganho" aria-hidden />
+          <p>
+            Mostrando só as <strong>vendas {soVendas.periodo}</strong>
+            {vendedorFiltro && !admin && membros.some((m) => m.id === vendedorFiltro) ? ` de ${membros.find((m) => m.id === vendedorFiltro)!.nome}` : ""}.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSoVendas(null);
+              if (!admin) setVendedorFiltro(null); // vendedor não tem o filtro de equipe para tirar depois
+            }}
+            className="ml-auto shrink-0 text-[13px] font-semibold"
+          >
+            Ver todos os negócios
+          </button>
+        </div>
+      )}
+
       {parados.length > 0 && (
         <div className={`flex items-center gap-3 border-b px-4 md:px-8 text-sm text-[#7c2d12] ${faixaOculta ? "border-linha bg-white py-1.5" : "border-[#fad9c4] bg-alerta-claro py-3"}`}>
           <span className="size-2 shrink-0 rounded-full bg-alerta" aria-hidden />
@@ -396,7 +421,7 @@ export default function QuadroNegocios({ fases, negociosIniciais, tags: tagsInic
           </button>
         </div>
       ) : visao === "kanban" ? (
-        <Kanban fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} soParados={soParados} />
+        <Kanban fases={fasesVisiveis} negocios={visiveis} mover={mover} abrir={setAbertoId} soParados={soParados} />
       ) : (
         <Lista fases={fases} negocios={visiveis} mover={mover} abrir={setAbertoId} />
       )}
