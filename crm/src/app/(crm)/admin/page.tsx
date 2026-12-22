@@ -7,7 +7,7 @@ import DadosEmpresa, { type Empresa } from "./DadosEmpresa";
 import Equipe, { type Convite, type Pessoa } from "./Equipe";
 import ApresentacaoOrcamento from "./ApresentacaoOrcamento";
 import BoasVindas from "./BoasVindas";
-import DistribuicaoLeads, { type Folga, type Modo } from "./DistribuicaoLeads";
+import DistribuicaoLeads, { type Modo } from "./DistribuicaoLeads";
 import NomeLoja from "./NomeLoja";
 import Permissoes, { type ConfigLoja } from "./Permissoes";
 import RelatorioEquipe, { type NegocioRelatorio } from "./RelatorioEquipe";
@@ -18,9 +18,6 @@ export default async function AdminPage() {
   const loja = await minhaLoja();
   const supabase = await supabaseServidor();
   const souDono = loja.admin;
-
-  // Dia de hoje em Brasília ("2026-12-24"), o mesmo que o banco usa para pular quem está de folga.
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
   const [empresas, membros, convites, config, negocios, fases, whatsapp, ia, folgas] = await Promise.all([
     supabase.from("empresas").select("id, razao_social, cnpj").eq("loja_id", loja.lojaId).order("criada_em"),
@@ -33,8 +30,7 @@ export default async function AdminPage() {
     souDono ? supabase.from("fases").select("id, nome, tipo, alerta_dias").eq("loja_id", loja.lojaId) : null,
     supabase.from("whatsapp_numeros").select("telefone, modo, conectado_em").eq("loja_id", loja.lojaId).maybeSingle(),
     supabase.from("ia_config").select("ligada").eq("loja_id", loja.lojaId).maybeSingle(),
-    // Folgas de toda semana e as datas de hoje em diante (as que já passaram não aparecem).
-    supabase.from("folgas").select("id, usuario_id, dia_semana, dia").eq("loja_id", loja.lojaId).or(`dia.is.null,dia.gte.${hoje}`),
+    supabase.from("folgas").select("usuario_id").eq("loja_id", loja.lojaId), // quem está de folga agora
   ]);
   const falha = empresas.error ?? membros.error ?? convites.error ?? config.error ?? negocios?.error ?? fases?.error ?? folgas.error;
   if (falha || !empresas.data || !membros.data || !convites.data || !config.data) {
@@ -112,7 +108,7 @@ export default async function AdminPage() {
           lojaId={loja.lojaId}
           souDono={souDono}
         />
-        <DistribuicaoLeads inicial={config.data.distribuicao as Modo} vendedores={fila} ultimoId={config.data.ultimo_vendedor_lead} folgasIniciais={(folgas.data ?? []).map((f): Folga => ({ id: f.id, vendedorId: f.usuario_id, diaSemana: f.dia_semana, dia: f.dia }))} hoje={hoje} lojaId={loja.lojaId} souDono={souDono} />
+        <DistribuicaoLeads inicial={config.data.distribuicao as Modo} vendedores={fila} ultimoId={config.data.ultimo_vendedor_lead} deFolgaInicial={(folgas.data ?? []).map((f) => f.usuario_id)} lojaId={loja.lojaId} souDono={souDono} />
         <ApresentacaoOrcamento inicial={config.data.apresentacao_orcamento ?? ""} lojaId={loja.lojaId} souDono={souDono} />
         {/* As regras dos vendedores são decididas pelo dono ou gerente: o vendedor não vê esta parte. */}
         {souDono && (

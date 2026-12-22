@@ -1,16 +1,12 @@
--- Folgas dos vendedores (escala 5x2): no dia de folga, a distribuição automática pula a pessoa e o lead vai para o próximo da fila.
--- Cada linha é uma folga: toda semana num dia fixo (dia_semana, 0 = domingo) OU numa data só (dia).
-create table if not exists public.folgas (
-  id uuid primary key default gen_random_uuid(),
+-- Folga dos vendedores (escala rotativa): dono ou gerente liga o botão "Folga" e a distribuição automática pula a pessoa
+-- até ele ser desligado. Estar na tabela = está de folga.
+drop table if exists public.folgas; -- primeira versão (com dias da semana e datas), que não chegou a ser usada
+create table public.folgas (
   loja_id uuid not null,
   usuario_id uuid not null,
-  dia_semana smallint check (dia_semana between 0 and 6),
-  dia date,
   criado_em timestamptz not null default now(),
-  check (num_nonnulls(dia_semana, dia) = 1),
-  unique (loja_id, usuario_id, dia_semana),
-  unique (loja_id, usuario_id, dia),
-  -- Saiu da equipe: as folgas dela somem junto.
+  primary key (loja_id, usuario_id),
+  -- Saiu da equipe: a folga some junto.
   foreign key (loja_id, usuario_id) references public.membros (loja_id, usuario_id) on delete cascade
 );
 
@@ -88,13 +84,8 @@ begin
         select m.usuario_id into v_vendedor
         from public.membros m
         where m.loja_id = v_loja and m.papel = 'vendedor'
-          -- De folga hoje (horário de Brasília): pula para o próximo. Todos de folga: o lead chega sem responsável.
-          and not exists (
-            select 1 from public.folgas f
-            where f.loja_id = v_loja and f.usuario_id = m.usuario_id
-              and (f.dia = (now() at time zone 'America/Sao_Paulo')::date
-                or f.dia_semana = extract(dow from now() at time zone 'America/Sao_Paulo'))
-          )
+          -- De folga: pula para o próximo. Todos de folga: o lead chega sem responsável.
+          and not exists (select 1 from public.folgas f where f.loja_id = v_loja and f.usuario_id = m.usuario_id)
         order by (m.criado_em, m.usuario_id) <= coalesce(
                    (select (u.criado_em, u.usuario_id) from public.membros u where u.loja_id = v_loja and u.usuario_id = v_ultimo and u.papel = 'vendedor'),
                    (null::timestamptz, null::uuid)) is true,
